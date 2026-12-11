@@ -27,7 +27,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .scroll{overflow-x:auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0!important;padding:3px 0!important;padding-inline-start:8em!important;text-align:start!important}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mu)}.stack td:empty{display:none}}
-.wa{display:grid;grid-template-columns:320px 1fr;height:calc(100vh - 190px);min-height:460px;border:1px solid var(--ln);border-radius:14px;overflow:hidden;background:var(--pn)}
+.wacx{display:grid;grid-template-columns:320px 1fr;height:calc(100vh - 190px);min-height:460px;border:1px solid var(--ln);border-radius:14px;overflow:hidden;background:var(--pn)}
 .wal{border-right:1px solid var(--ln);display:flex;flex-direction:column;min-height:0}.wal>input{margin:10px;width:auto}
 .watags{display:flex;gap:6px;flex-wrap:wrap;padding:0 10px 8px}.watags .tag{cursor:pointer;font:inherit;font-size:12px}
 .walist{overflow:auto;flex:1}.wac{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--ln);padding:10px 12px;color:inherit;cursor:pointer;font:inherit}
@@ -39,13 +39,13 @@ button,input,select,textarea{font:inherit;color:inherit}
 .wamsgs{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:8px}.wahr{font-size:11px;opacity:.6;text-align:right;margin-top:2px}
 .waqr{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}.waqr img{width:260px;height:260px;background:#fff;border-radius:12px;padding:8px}
 .ck2{flex-direction:row!important;align-items:center;gap:8px}.ck2 input{width:auto}
-@media(max-width:760px){.wa{grid-template-columns:1fr;height:calc(100dvh - 300px);min-height:420px}.wa.aberto .wal{display:none}.wa:not(.aberto) .wam{display:none}.wavolta{display:inline-grid}.wa .chatin{position:static}}
-.wa{grid-template-columns:300px 1fr 300px}.wad{border-left:1px solid var(--ln);overflow:auto;padding:12px 14px;min-height:0}.wad h4{margin:16px 0 6px;font-size:13px;color:var(--mu);text-transform:uppercase;letter-spacing:.04em}
+@media(max-width:760px){.wacx{grid-template-columns:1fr;height:calc(100dvh - 300px);min-height:420px}.wacx.aberto .wal{display:none}.wacx:not(.aberto) .wam{display:none}.wavolta{display:inline-grid}.wacx .chatin{position:static}}
+.wacx{grid-template-columns:300px 1fr 300px}.wad{border-left:1px solid var(--ln);overflow:auto;padding:12px 14px;min-height:0}.wad h4{margin:16px 0 6px;font-size:13px;color:var(--mu);text-transform:uppercase;letter-spacing:.04em}
 .wadh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.wadfecha,.wadbtn{display:none}
 .wadl{display:grid;grid-template-columns:96px 1fr;align-items:center;gap:8px;padding:5px 0}.wadl span{color:var(--mu);font-size:14px}.wadl select,.wadl input{width:100%;padding:6px 8px}
 .wadf{display:grid;gap:8px}.wadf label.ck2{display:flex;color:var(--ink)}.wadf label{display:grid;gap:4px;font-size:13px;color:var(--mu)}.wad .watagbar{padding:0;border:0}.wad .nt{font-size:13px}
-@media(max-width:1100px){.wa{grid-template-columns:280px 1fr}.wad{display:none}.wa.det .wad{display:block;position:absolute;inset:0;background:var(--pn);z-index:5}.wa{position:relative}.wadfecha,.wadbtn{display:inline-grid}}
-@media(max-width:760px){.wa{grid-template-columns:1fr}}
+@media(max-width:1100px){.wacx{grid-template-columns:280px 1fr}.wad{display:none}.wacx.det .wad{display:block;position:absolute;inset:0;background:var(--pn);z-index:5}.wacx{position:relative}.wadfecha,.wadbtn{display:inline-grid}}
+@media(max-width:760px){.wacx{grid-template-columns:1fr}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -1501,7 +1501,7 @@ function vWhatsApp(){
   const at=wa.chats.find(c=>c.chatId===wa.atual);
   const topo=`<div class="hd"><div><h2>WhatsApp</h2><p>${conectado?`Conectado${wa.me?' como '+esc(wa.me.pushName||String(wa.me.id||'').split('@')[0]):''}. Só entram no CRM as conversas que você escolher.`:'Conecte o seu WhatsApp lendo o QR code.'}</p></div><div class="bar">${conectado?'<button class="btn g" data-act="wa-sair">Desconectar</button>':'<button class="btn" data-act="wa-conectar">Conectar</button>'}</div></div>`;
   if(!conectado)return topo+`<div class="pn waqr"><div>${wa.qr?`<img src="${esc(wa.qr)}" alt="QR code do WhatsApp">`:`<div class="empty" style="width:260px;height:260px;display:grid;place-items:center">${wa.status==='SCAN_QR_CODE'?'Carregando QR code…':wa.status==='STARTING'?'Iniciando…':'Clique em Conectar'}</div>`}</div><div><h3>Como conectar</h3><ol><li>Clique em <b>Conectar</b>.</li><li>No celular, abra o WhatsApp → <b>Aparelhos conectados</b> → <b>Conectar um aparelho</b>.</li><li>Aponte a câmera para o QR code.</li></ol><p class="sm mu">Status: ${esc(wa.status||'—')}. ${esc(wa.erro||'')}</p><p class="sm" style="color:var(--wa)">Conexão por QR code não é oficial do WhatsApp e pode levar ao bloqueio do número. Evite disparos em massa.</p></div></div>`;
-  return topo+`<div class="wa ${wa.atual?'aberto':''} ${wa.det?'det':''}"><aside class="wal">
+  return topo+`<div class="wacx ${wa.atual?'aberto':''} ${wa.det?'det':''}"><aside class="wal">
     <input id="waBusca" data-keep placeholder="Buscar conversa" value="${esc(wa.busca)}">
     ${tags.length?`<div class="watags"><button class="tag${!wa.tag?' pri':''}" data-act="wa-tag" data-t="">Todas</button>${tags.map(t=>`<button class="tag${wa.tag===t?' pri':''}" data-act="wa-tag" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>`:''}
     <div class="walist">${L.length?L.map(c=>`<button class="wac${c.chatId===wa.atual?' on':''}" data-act="wa-abrir" data-id="${esc(c.chatId)}"><div class="wan"><b>${esc(c.nome||c.numero||'Contato')}</b><span>${esc(hora(c.ultimaEm))}</span></div><div class="wau"><span>${c.ultimaDe==='eu'?'Você: ':''}${esc(String(c.ultima||'').slice(0,60))}</span>${c.naoLidas?`<i>${c.naoLidas}</i>`:''}</div>${(c.etiquetas||[]).length?`<div class="wat">${c.etiquetas.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}</button>`).join(''):'<p class="mu sm" style="padding:10px">Nenhuma conversa ainda. Quando alguém mandar mensagem, ela aparece aqui.</p>'}</div>
