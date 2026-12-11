@@ -50,6 +50,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 .pvw{display:flex;gap:6px;justify-content:center;margin-bottom:8px}.pvf{display:block;margin:0 auto;width:100%;height:68vh;border:1px solid var(--ln);border-radius:10px;background:#fff;transition:width .2s}.pvf.cel{width:390px;max-width:100%}
 nav.side a.sub{display:none;min-height:34px;padding:7px 12px 7px 40px;font-size:14px;font-weight:500;color:var(--mu)}nav.side a.sub.vis{display:flex}nav.side a.sub.on{background:transparent;color:var(--pri);font-weight:700}nav.side a:not(.sub).on+a.sub{margin-top:2px}
 @media(min-width:761px){.subt{display:none}}@media(max-width:760px){nav.side a.sub{display:none!important}}
+.minbtn{align-self:flex-end;background:none;border:0;color:var(--mu);cursor:pointer;padding:4px 6px;border-radius:6px}.minbtn:hover{background:var(--zn);color:var(--ink)}.minbtn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2}
+.shell.min{grid-template-columns:64px minmax(0,1fr)}.shell.min nav.side a{font-size:0;justify-content:center;padding:10px 0}.shell.min nav.side a.sub{display:none}.shell.min .minbtn{align-self:center}.shell.min .minbtn svg{transform:rotate(180deg)}
+@media(max-width:760px){.minbtn{display:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -83,6 +86,7 @@ main{padding:22px clamp(14px,2.4vw,32px) 60px;max-width:1400px;width:100%}
 </header>
 <div class="shell">
 <nav class="side" id="nav">
+  <button class="minbtn" data-act="min-nav" aria-label="Minimizar menu" title="Minimizar menu"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
   <a href="#painel" data-v="painel"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Painel</a>
   <a href="#clientes" data-v="clientes"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-6"/></svg>Clientes</a>
   <a href="#clientes" data-v="clientes" class="sub" data-g="clientes">Lista de clientes</a>
@@ -1601,6 +1605,8 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
 document.addEventListener('input',e=>{if(e.target.id==='waBusca'){wa.busca=e.target.value;render()}});
 document.addEventListener('keydown',e=>{if(e.target.id==='waTxt'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#waForm').requestSubmit()}});
 
+document.addEventListener('click',e=>{if(e.target.closest('[data-act=min-nav]')){const sh=document.querySelector('.shell');sh.classList.toggle('min');try{localStorage.setItem('crm-navmin',sh.classList.contains('min')?'1':'')}catch(x){}}});
+try{if(localStorage.getItem('crm-navmin'))document.querySelector('.shell').classList.add('min')}catch(x){}
 }
 </script>
 </body>
