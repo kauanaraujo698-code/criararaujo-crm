@@ -4,16 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Criar Araújo CRM</title>
-<meta name="claude:search" content="CRM da Criar Araújo, produtora audiovisual e de marketing:  cadastro de clientes, trabalhos, pagamentos, arquivos (PDF, HTML, vídeos, fotos) e anotações. Inclui funil de vendas e quadro kanban para acompanhar o que é feito para cada cliente. Visual de set de filmagem, preto com vermelho REC, com o kanban organizado em pré-produção, gravação, edição e entrega.">
+<link rel="icon" href="logo.png">
+<meta name="claude:search" content="CRM da Criar Araújo, produtora audiovisual e de marketing:  cadastro de clientes, trabalhos, pagamentos, arquivos (PDF, HTML, vídeos, fotos) e anotações. Inclui funil de vendas e quadro kanban para acompanhar o que é feito para cada cliente. Visual de set de filmagem, preto e amarelo com o logo Criar Araújo, com o kanban organizado em pré-produção, gravação, edição e entrega.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: estúdio da Criar Araújo — set de filmagem, direto e confiante
-   IDEA: monitor de câmera / claquete: indicador REC, cenas e takes
+   IDEA: monitor de câmera / claquete, com o logo Criar Araújo no topo
    PICTURE: o próprio sistema (painel, funil, kanban de produção) é a imagem
-   COLOUR+TYPE: preto de estúdio, vermelho REC #e5242b, branco quente; Oswald + Inter
+   COLOUR+TYPE: preto do logo, amarelo Criar #ffde59, branco do “Araújo”; Oswald + Inter
    LAYOUT: faixa de monitor no topo, barra lateral, área de trabalho em grade */
-:root{color-scheme:dark;--bg:#0c0c0e;--pn:#16161a;--ink:#f3f1ec;--mu:#a19e96;--ln:#2b2b31;--zn:#1e1e23;--pri:#e5242b;--strip:#050506;--ok:#3ccf8e;--wa:#f5b82e;--bad:#ff5a5f}
+:root{color-scheme:dark;--bg:#0c0c0e;--pn:#16161a;--ink:#f3f1ec;--mu:#a19e96;--ln:#2b2b31;--zn:#1e1e23;--pri:#ffde59;--strip:#000;--ok:#3ccf8e;--wa:#f5b82e;--bad:#ff5a5f}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Oswald,Inter,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
@@ -28,10 +29,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 <style>
 .top{background:var(--strip);border-bottom:2px solid var(--pri);color:#fff;display:flex;align-items:center;gap:12px;padding:10px max(2vw,14px);position:sticky;top:0;z-index:20}
 .top h1{font-size:20px;flex:1;display:flex;align-items:center;gap:12px;letter-spacing:.02em}
-.top h1 img{height:34px;width:auto;display:block}
-.rec{display:inline-flex;align-items:center;gap:6px;font:600 12px Oswald,sans-serif;color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:5px;padding:3px 8px;letter-spacing:.08em}
-.rec i{width:9px;height:9px;border-radius:50%;background:var(--pri);animation:pisca 1.2s steps(2) infinite}
-@keyframes pisca{50%{opacity:.15}}
+.top h1 img{height:44px;width:auto;display:block}
 .top h1 i{width:26px;height:26px;border:2px solid #fff;border-radius:6px;display:grid;place-items:center;font-style:normal;font-size:13px}
 .qa{display:flex;gap:6px;flex-wrap:wrap}
 .qa button{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:8px;padding:7px 11px;min-height:38px;cursor:pointer;font-weight:500;font-size:14px}
@@ -42,12 +40,12 @@ nav.side{border-right:1px solid var(--ln);background:var(--pn);padding:14px 10px
 nav.side a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:var(--ink);text-decoration:none;font-weight:500;min-height:42px}
 nav.side a svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8}
 nav.side a:hover{background:var(--zn)}
-nav.side a.on{background:var(--pri);color:#fff}
+nav.side a.on{background:var(--pri);color:#111}
 main{padding:22px clamp(14px,2.4vw,32px) 60px;max-width:1400px;width:100%}
 @media(max-width:760px){.shell{display:block}nav.side{position:sticky;top:58px;z-index:15;height:auto;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--ln);padding:6px}nav.side a{flex:none;padding:8px 12px}.modo{display:none}.qa .lb{display:none}}
 </style>
 <header class="top">
-  <h1><img id="logoImg" alt="" hidden><i id="logoTxt">CA</i><span id="nomeApp">Criar Araújo CRM</span><span class="rec"><i></i>REC</span></h1>
+  <h1><img id="logoImg" src="logo.png" alt="Criar Araújo"><i id="logoTxt" hidden>CA</i><span id="nomeApp">Criar Araújo CRM</span></h1>
   <span class="modo" id="modo">Carregando…</span>
   <div class="qa">
     <button data-act="novo-cliente">+ <span class="lb">Cliente</span></button>
@@ -70,7 +68,7 @@ main{padding:22px clamp(14px,2.4vw,32px) 60px;max-width:1400px;width:100%}
 .hd h2{font-size:clamp(24px,3vw,34px)}
 .hd p{margin:4px 0 0;color:var(--mu)}
 .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.btn{background:var(--pri);color:#fff;border:0;border-radius:8px;padding:9px 14px;min-height:42px;cursor:pointer;font-weight:600}
+.btn{background:var(--pri);color:#111;border:0;border-radius:8px;padding:9px 14px;min-height:42px;cursor:pointer;font-weight:600}
 .btn.g{background:var(--zn);color:var(--ink);border:1px solid var(--ln)}
 .btn.d{background:transparent;color:var(--bad);border:1px solid var(--ln)}
 .btn.s{min-height:34px;padding:5px 10px;font-size:13.5px}
@@ -83,7 +81,7 @@ textarea{min-height:90px;resize:vertical}
 .kp .pn{padding:14px 16px}
 .kp b{display:block;font:600 clamp(20px,2.4vw,28px)/1.1 Oswald,sans-serif;white-space:nowrap;margin-top:4px}
 .kp small{color:var(--mu);font-size:13px}
-.kp .hi{background:var(--pri);color:#fff;border-color:transparent}.kp .hi small{color:rgba(255,255,255,.85)}
+.kp .hi{background:var(--pri);color:#111;border-color:transparent}.kp .hi small{color:rgba(0,0,0,.7)}
 .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:14px}
 table{width:100%;border-collapse:collapse}
 th{text-align:left;font-size:13px;color:var(--mu);font-weight:500;padding:8px 10px;border-bottom:1px solid var(--ln)}
@@ -94,7 +92,7 @@ tr.ck{cursor:pointer}tr.ck:hover td{background:var(--zn)}
 .tag.ok{color:var(--ok);border-color:currentColor;background:transparent}
 .tag.wa{color:var(--wa);border-color:currentColor;background:transparent}
 .tag.bad{color:var(--bad);border-color:currentColor;background:transparent}
-.tag.pri{background:var(--pri);color:#fff;border-color:transparent}
+.tag.pri{background:var(--pri);color:#111;border-color:transparent}
 .mu{color:var(--mu)}.sm{font-size:13px}
 .empty{border:1.5px dashed var(--ln);border-radius:12px;padding:28px;text-align:center;color:var(--mu)}
 .empty .btn{margin-top:12px}
@@ -367,7 +365,7 @@ function vCliente(id){
 function vAjustes(){
   return `<div class="hd"><div><h2>Ajustes e backup</h2><p>${modo==='nuvem'?'Seus dados ficam salvos com segurança junto a esta página e aparecem em qualquer dispositivo.':'Modo local: os dados ficam só neste navegador. Abra pelo link publicado para salvar na nuvem.'}</p></div></div>
   <div class="g2"><div class="pn"><h3>Seu negócio</h3><form id="cfg" class="fm"><label class="full">Nome do CRM / empresa<input name="nome" value="${esc(S.config.nome)}"></label><label>Moeda<select name="moeda">${opts([['BRL','Real (R$)'],['PYG','Guarani (₲)'],['USD','Dólar (US$)'],['EUR','Euro (€)'],['ARS','Peso argentino']],S.config.moeda)}</select></label><label class="full">Tipos de serviço (separados por vírgula)<textarea name="servicos">${esc(S.config.servicos)}</textarea></label></form><div class="ft"><button class="btn" data-act="salvar-cfg">Salvar ajustes</button></div></div>
-  <div class="pn"><h3>Logo</h3><div class="bar" style="align-items:center">${S.config.logoId?`<img src="/_blob/${esc(S.config.logoId)}" alt="Logo atual" style="height:64px;background:var(--zn);border-radius:8px;padding:6px">`:'<span class="mu sm">Nenhum logo enviado — aparece “CA” no topo.</span>'}</div><div class="bar" style="margin-top:12px">${assets?`<label class="btn" style="display:inline-flex;align-items:center">Enviar logo (PNG transparente)<input type="file" id="logoUp" accept="image/*" hidden></label>`:'<span class="mu sm">O envio do logo funciona na página publicada.</span>'}${S.config.logoId?'<button class="btn g" data-act="tirar-logo">Remover</button>':''}</div></div>
+  <div class="pn"><h3>Logo</h3><div class="bar" style="align-items:center">${S.config.logoId?`<img src="/_blob/${esc(S.config.logoId)}" alt="Logo atual" style="height:64px;background:#000;border-radius:8px;padding:6px">`:'<img src="logo.png" alt="Logo atual" style="height:64px;background:#000;border-radius:8px;padding:6px"><span class="mu sm">Logo padrão da Criar Araújo. Envie outro para substituir.</span>'}</div><div class="bar" style="margin-top:12px">${assets?`<label class="btn" style="display:inline-flex;align-items:center">Enviar logo (PNG transparente)<input type="file" id="logoUp" accept="image/*" hidden></label>`:'<span class="mu sm">O envio do logo funciona na página publicada.</span>'}${S.config.logoId?'<button class="btn g" data-act="tirar-logo">Remover</button>':''}</div></div>
   <div class="pn"><h3>Backup</h3><p class="mu sm">Copie todos os dados como texto (JSON) para guardar em outro lugar, ou cole um backup para restaurar.</p><div class="bar"><button class="btn" data-act="exportar">Copiar backup</button><button class="btn g" data-act="importar">Restaurar backup</button></div><p class="sm mu" style="margin-top:14px">${S.clientes.length} clientes · ${S.trabalhos.length} trabalhos · ${S.pagamentos.length} pagamentos · ${S.arquivos.length} arquivos · ${S.notas.length} anotações</p></div></div>`;
 }
 
@@ -376,7 +374,7 @@ function rota(){return (location.hash||'#painel').slice(1)}
 function render(){
   if(modo==='carregando')return;
   $('#nomeApp').textContent=S.config.nome||'Criar Araújo CRM';
-  const lg=S.config.logoId?'/_blob/'+S.config.logoId:'';const li=$('#logoImg');if(lg){if(li.getAttribute('src')!==lg)li.src=lg;li.hidden=false;$('#logoTxt').hidden=true}else{li.hidden=true;$('#logoTxt').hidden=false}
+  const lg=S.config.logoId?'/_blob/'+S.config.logoId:'logo.png';const li=$('#logoImg');if(li.getAttribute('src')!==lg)li.src=lg;
   $('#modo').textContent=modo==='nuvem'?'● Salvo na nuvem':'● Modo local (só neste navegador)';
   const r=rota(),v=r.startsWith('c-')?'clientes':r;
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
