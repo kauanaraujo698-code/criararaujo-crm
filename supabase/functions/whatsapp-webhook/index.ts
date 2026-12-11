@@ -47,7 +47,8 @@ Deno.serve(async (req) => {
     if (ev.event === "session.status") { await gravar(user, "wa_status", "atual", { status: ev.payload?.status, me: ev.me || null, em: new Date().toISOString() }); return ok(); }
     if (ev.event !== "message.any" && ev.event !== "message") return ok();
     const p = ev.payload || {};
-    const chatId: string = p.fromMe ? p.to : p.from;
+    const d0 = p._data || {};
+    const chatId: string = p.fromMe ? (d0.key?.remoteJid || d0.Info?.Chat || p.to) : p.from;
     if (!chatId || /@g\.us$|@newsletter$|broadcast/.test(chatId)) return ok();
     const fromMe = !!p.fromMe;
     const d = p._data || {};
@@ -55,7 +56,14 @@ Deno.serve(async (req) => {
     const numero = chatId.endsWith("@c.us") ? chatId.split("@")[0] : (String(d.key?.remoteJidAlt || d.Info?.SenderAlt || "").split("@")[0].replace(/\D/g, "") || "");
     const texto: string = p.body || (p.hasMedia ? "[mídia]" : "");
     const em = new Date((Number(p.timestamp) || Date.now() / 1000) * 1000).toISOString();
-    await gravar(user, "wa_msgs", String(p.id || uid()), { chatId, de: fromMe ? "eu" : "contato", texto, em, midia: !!p.hasMedia }, true);
+    let repetida = false;
+    if (fromMe && texto) {
+      // Mensagem enviada pelo CRM já foi registrada por ele: não duplica.
+      const q = `${SB}/rest/v1/registros?select=id&user_id=eq.${user}&col=eq.wa_msgs&data->>chatId=eq.${encodeURIComponent(chatId)}&data->>de=eq.eu&data->>texto=eq.${encodeURIComponent(texto)}&limit=1`;
+      const r = await fetch(q, { headers: H });
+      repetida = r.ok && ((await r.json()) as unknown[]).length > 0;
+    }
+    if (!repetida) await gravar(user, "wa_msgs", String(p.id || uid()), { chatId, de: fromMe ? "eu" : "contato", texto, em, midia: !!p.hasMedia }, true);
     const atual = (await ler(user, "wa_chats", chatId))[0]?.data;
     const chat: Record<string, unknown> = atual ? { ...atual } : { chatId, nome: nomeContato || numero || chatId, numero, etiquetas: [], naoLidas: 0, criado: em };
     if (nomeContato && (!atual || !atual.nomeEditado)) chat.nome = nomeContato;

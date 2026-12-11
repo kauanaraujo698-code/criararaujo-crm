@@ -1526,7 +1526,7 @@ document.addEventListener('submit',async e=>{
   if(e.target.id==='waTagForm'){e.preventDefault();const v=$('#waTagNova').value.trim();const at=wa.chats.find(x=>x.chatId===wa.atual);if(v&&at&&!(at.etiquetas||[]).includes(v))waSalvarChat(wa.atual,{etiquetas:[...(at.etiquetas||[]),v]})}
   if(e.target.id==='waForm'){e.preventDefault();const t=$('#waTxt');const v=t.value.trim();if(!v||!wa.atual||wa.enviando)return;wa.enviando=true;
     wa.msgs.push({de:'eu',texto:v,em:new Date().toISOString(),id:'tmp'+Date.now()});t.value='';render();const c=$('#waMsgs');if(c)c.scrollTop=c.scrollHeight;
-    try{await chamarFn('whatsapp',{acao:'enviar',chatId:wa.atual,texto:v})}catch(err){toast('Não enviado: '+(err.message||err));const tt=$('#waTxt');if(tt)tt.value=v}
+    try{await chamarFn('whatsapp',{acao:'enviar',chatId:wa.atual,texto:v});await waRegistrar(wa.atual,v)}catch(err){toast('Não enviado: '+(err.message||err));const tt=$('#waTxt');if(tt)tt.value=v}
     wa.enviando=false;setTimeout(()=>waTick(false),1200)}
 });
 function waDet(at,tags){
@@ -1573,16 +1573,19 @@ document.addEventListener('click',async e=>{
     if(c)salvar('notas',{id:uid(),clienteId:c.id,texto:v,criado:new Date().toISOString()});else waSalvarChat(at.chatId,{notas:[...(at.notas||[]),{id:uid(),txt:v,em:new Date().toISOString()}]})}
   if(a==='wa-rmnota'){if(el.dataset.cli)remover('notas',el.dataset.id);else waSalvarChat(at.chatId,{notas:(at.notas||[]).filter(n=>n.id!==el.dataset.id)})}
 });
+async function waRegistrar(chatId,texto){const em=new Date().toISOString();
+  try{await sbSet('wa_msgs','crm_'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),{chatId,de:'eu',texto,em,crm:true});
+    const cur=wa.chats.find(c=>c.chatId===chatId);if(cur)await waSalvarChat(chatId,{ultima:texto,ultimaEm:em,ultimaDe:'eu',naoLidas:0})}catch(e){console.warn(e)}}
 function waChatDo(cid){const c=wa.chats.find(x=>x.clienteId===cid);if(c)return c.chatId;const t=telWa((cli(cid)||{}).telefone);return t?t+'@c.us':''}
 async function waMandar(cid,texto){const chatId=waChatDo(cid);if(!chatId)throw new Error('cliente sem WhatsApp cadastrado');
-  try{await chamarFn('whatsapp',{acao:'enviar',chatId,texto});return 'crm'}
+  try{await chamarFn('whatsapp',{acao:'enviar',chatId,texto});await waRegistrar(chatId,texto);return 'crm'}
   catch(e){const t=telWa((cli(cid)||{}).telefone);if(t){window.open('https://wa.me/'+t+'?text='+encodeURIComponent(texto),'_blank','noopener');return 'wa.me'}throw e}}
 function waContratos(c,at){const CT=S.contratos.filter(o=>o.clienteId===c.id);
   return `<h4>Contratos</h4>${CT.length?CT.map(o=>{const lk=o.assinatura&&(o.assinatura.signatarios||[]).find(x=>x.papel==='contratante');return `<div class="li" style="padding:6px 0"><div><b class="sm">${esc(MOD[o.modelo]?.curto||MOD[o.modelo]?.nome||'Contrato')}</b> ${tagCt(o.status)}</div><div class="bar">${!o.assinatura?`<button class="btn g s" data-act="as-abrir" data-id="${esc(o.id)}">Assinar</button>`:lk&&lk.link&&!lk.assinado?`<button class="btn s" data-act="wa-ctlink" data-id="${esc(o.id)}">Mandar link aqui</button>`:`<button class="btn g s" data-act="as-abrir" data-id="${esc(o.id)}">Ver</button>`}</div></div>`}).join(''):'<p class="mu sm">Nenhum contrato.</p>'}<p class="sm"><a href="#contratos">+ Novo contrato</a></p>`}
 document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
   if(a==='as-wa'){const o=S.contratos.find(x=>x.id===el.dataset.id);if(!o)return;el.disabled=true;try{const r=await waMandar(o.clienteId,el.dataset.t);toast(r==='crm'?'Link enviado pelo WhatsApp do CRM.':'Abrimos o WhatsApp com a mensagem pronta.')}catch(err){toast('WhatsApp: '+(err.message||err))}el.disabled=false}
   if(a==='wa-ctlink'){const o=S.contratos.find(x=>x.id===el.dataset.id);const at=wa.chats.find(x=>x.chatId===wa.atual);const lk=o&&(o.assinatura?.signatarios||[]).find(x=>x.papel==='contratante');if(!o||!at||!lk)return;el.disabled=true;
-    try{await chamarFn('whatsapp',{acao:'enviar',chatId:at.chatId,texto:`Olá, ${(lk.nome||'').split(' ')[0]}! Segue o link para assinar o contrato com a Criar Araújo: ${lk.link}`});toast('Link enviado na conversa.');setTimeout(()=>waTick(false),1200)}catch(err){toast('Não enviado: '+(err.message||err))}el.disabled=false}
+    try{const tx=`Olá, ${(lk.nome||'').split(' ')[0]}! Segue o link para assinar o contrato com a Criar Araújo: ${lk.link}`;await chamarFn('whatsapp',{acao:'enviar',chatId:at.chatId,texto:tx});await waRegistrar(at.chatId,tx);toast('Link enviado na conversa.');setTimeout(()=>waTick(false),1200)}catch(err){toast('Não enviado: '+(err.message||err))}el.disabled=false}
 });
 document.addEventListener('input',e=>{if(e.target.id==='waBusca'){wa.busca=e.target.value;render()}});
 document.addEventListener('keydown',e=>{if(e.target.id==='waTxt'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#waForm').requestSubmit()}});
