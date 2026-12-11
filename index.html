@@ -402,7 +402,7 @@ function vAjustes(){
 function rota(){return (location.hash||'#painel').slice(1)}
 function render(){
   if(modo==='carregando')return;
-  if(modo==='login'){if(!$('#login'))$('#main').innerHTML=vLogin();return}
+  if(modo==='login'){$('#modo').textContent='';if(!$('#login'))$('#main').innerHTML=vLogin();return}
   const li=$('#logoImg');if(!li.dataset.pad)li.dataset.pad=li.src;const lg=logoSrc();if(li.getAttribute('src')!==lg)li.src=lg;
   $('#modo').textContent=modo==='nuvem'?'● Salvo na nuvem':'● Modo local (só neste navegador)';
   const r=rota(),v=r.startsWith('c-')?'clientes':r;
