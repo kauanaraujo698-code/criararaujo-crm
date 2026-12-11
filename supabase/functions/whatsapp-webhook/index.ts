@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
     let repetida = false;
     if (fromMe && texto) {
       // Mensagem enviada pelo CRM já foi registrada por ele: não duplica.
-      const q = `${SB}/rest/v1/registros?select=id&user_id=eq.${user}&col=eq.wa_msgs&data->>chatId=eq.${encodeURIComponent(chatId)}&data->>de=eq.eu&data->>texto=eq.${encodeURIComponent(texto)}&limit=1`;
+      const q = `${SB}/rest/v1/registros?select=id&user_id=eq.${user}&col=eq.wa_msgs&data->>chatId=eq.${encodeURIComponent(chatId)}&data->>de=eq.eu&data->>texto=eq.${encodeURIComponent(texto)}&data->>em=gte.${encodeURIComponent(new Date(Date.now() - 120000).toISOString())}&limit=1`;
       const r = await fetch(q, { headers: H });
       repetida = r.ok && ((await r.json()) as unknown[]).length > 0;
     }

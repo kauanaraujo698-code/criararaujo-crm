@@ -1574,7 +1574,8 @@ document.addEventListener('click',async e=>{
   if(a==='wa-rmnota'){if(el.dataset.cli)remover('notas',el.dataset.id);else waSalvarChat(at.chatId,{notas:(at.notas||[]).filter(n=>n.id!==el.dataset.id)})}
 });
 async function waRegistrar(chatId,texto){const em=new Date().toISOString();
-  try{await sbSet('wa_msgs','crm_'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),{chatId,de:'eu',texto,em,crm:true});
+  try{const {data:ja}=await sb.from('registros').select('id').eq('col','wa_msgs').eq('data->>chatId',chatId).eq('data->>de','eu').eq('data->>texto',texto).gte('data->>em',new Date(Date.now()-120000).toISOString()).limit(1);
+    if(!(ja&&ja.length))await sbSet('wa_msgs','crm_'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),{chatId,de:'eu',texto,em,crm:true});
     const cur=wa.chats.find(c=>c.chatId===chatId);if(cur)await waSalvarChat(chatId,{ultima:texto,ultimaEm:em,ultimaDe:'eu',naoLidas:0})}catch(e){console.warn(e)}}
 function waChatDo(cid){const c=wa.chats.find(x=>x.clienteId===cid);if(c)return c.chatId;const t=telWa((cli(cid)||{}).telefone);return t?t+'@c.us':''}
 async function waMandar(cid,texto){const chatId=waChatDo(cid);if(!chatId)throw new Error('cliente sem WhatsApp cadastrado');
