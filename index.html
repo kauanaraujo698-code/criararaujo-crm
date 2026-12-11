@@ -27,6 +27,19 @@ button,input,select,textarea{font:inherit;color:inherit}
 .scroll{overflow-x:auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0!important;padding:3px 0!important;padding-inline-start:8em!important;text-align:start!important}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mu)}.stack td:empty{display:none}}
+.wa{display:grid;grid-template-columns:320px 1fr;height:calc(100vh - 190px);min-height:460px;border:1px solid var(--ln);border-radius:14px;overflow:hidden;background:var(--pn)}
+.wal{border-right:1px solid var(--ln);display:flex;flex-direction:column;min-height:0}.wal>input{margin:10px;width:auto}
+.watags{display:flex;gap:6px;flex-wrap:wrap;padding:0 10px 8px}.watags .tag{cursor:pointer;font:inherit;font-size:12px}
+.walist{overflow:auto;flex:1}.wac{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--ln);padding:10px 12px;color:inherit;cursor:pointer;font:inherit}
+.wac:hover,.wac.on{background:var(--zn)}.wan,.wau{display:flex;justify-content:space-between;gap:8px}.wan span,.wau span{color:var(--mu);font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.wau i{font-style:normal;background:var(--ok);color:#111;border-radius:999px;font-size:11px;padding:1px 7px;font-weight:700}.wat{display:flex;gap:4px;margin-top:4px;flex-wrap:wrap}.wat .tag{font-size:11px}
+.wam{display:flex;flex-direction:column;min-height:0;min-width:0}.wah{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--ln)}.wavolta{display:none}
+.watagbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 14px;border-bottom:1px solid var(--ln)}.watagbar .tx{background:none;border:0;color:inherit;cursor:pointer;padding:0 2px}
+.watagin input{width:130px;padding:4px 8px;font-size:13px}
+.wamsgs{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:8px}.wahr{font-size:11px;opacity:.6;text-align:right;margin-top:2px}
+.waqr{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}.waqr img{width:260px;height:260px;background:#fff;border-radius:12px;padding:8px}
+.ck2{flex-direction:row!important;align-items:center;gap:8px}.ck2 input{width:auto}
+@media(max-width:760px){.wa{grid-template-columns:1fr;height:calc(100dvh - 300px);min-height:420px}.wa.aberto .wal{display:none}.wa:not(.aberto) .wam{display:none}.wavolta{display:inline-grid}.wa .chatin{position:static}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -63,6 +76,7 @@ main{padding:22px clamp(14px,2.4vw,32px) 60px;max-width:1400px;width:100%}
   <a href="#painel" data-v="painel"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Painel</a>
   <a href="#clientes" data-v="clientes"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-6"/></svg>Clientes</a>
   <a href="#prospeccao" data-v="prospeccao"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg>Prospecção</a>
+  <a href="#whatsapp" data-v="whatsapp"><svg viewBox="0 0 24 24"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c.3 2 2.5 4.3 5 5l1-1.3"/></svg>WhatsApp</a>
   <a href="#funil" data-v="funil"><svg viewBox="0 0 24 24"><path d="M3 4h18l-7 8v7l-4 2v-9z"/></svg>Funil de vendas</a>
   <a href="#kanban" data-v="kanban"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="5" height="18" rx="1"/><rect x="10" y="3" width="5" height="12" rx="1"/><rect x="17" y="3" width="4" height="8" rx="1"/></svg>Kanban</a>
   <a href="#pagamentos" data-v="pagamentos"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Pagamentos</a>
@@ -327,7 +341,7 @@ const supaAssets={
 };
 async function sbSet(col,id,d){const {error}=await sb.from('registros').upsert({col,id,data:d,user_id:sbUser.id,atualizado:new Date().toISOString()},{onConflict:'user_id,col,id'});if(error)throw error}
 async function carregarSupa(){
-  const {data,error}=await sb.from('registros').select('col,id,data');
+  const {data,error}=await sb.from('registros').select('col,id,data').in('col',[...COLS,'config']);
   if(error){toast('Erro ao carregar: '+error.message);return}
   COLS.forEach(c=>S[c]=[]);
   (data||[]).forEach(r=>{if(r.col==='config')Object.assign(S.config,r.data);else if(S[r.col])S[r.col].push({...r.data,id:r.id})});
@@ -509,7 +523,7 @@ function vCliente(id){
   const pago=P.filter(p=>p.status==='pago').reduce((s,p)=>s+(+p.valor||0),0),pend=P.filter(p=>p.status!=='pago').reduce((s,p)=>s+(+p.valor||0),0);
   const tabs=[['trabalhos',`Trabalhos (${T.length})`],['servicos',`Serviços feitos (${T.filter(t=>t.status==='concluido').length})`],['pagamentos',`Pagamentos (${P.length})`],['arquivos',`Arquivos (${A.length})`],['notas',`Anotações (${N.length})`],['contas',`Contas (${S.contas.filter(a=>a.clienteId===id).length})`],['contratos',`Contratos (${S.contratos.filter(o=>o.clienteId===id).length})`],['dados','Dados']];
   if(aba==='contas')corpo=`<div class="bar" style="justify-content:flex-end;margin-bottom:10px"><button class="btn" data-act="nova-conta" data-cli="${esc(id)}">+ Conta</button></div>`+listaContas(S.contas.filter(a=>a.clienteId===id),false);
-  if(aba==='contratos'){const CT=S.contratos.filter(o=>o.clienteId===id);corpo=`<div class="mods" style="margin-bottom:14px">${MODK.map(k=>`<button class="mod" data-act="ct-novo" data-k="${k}" data-cli="${esc(id)}"><b>${esc(MOD[k].curto||MOD[k].nome)}</b><small>gerar para este cliente →</small></button>`).join('')}</div>`+(CT.length?CT.map(o=>`<div class="li"><div><b>${esc(MOD[o.modelo]?.nome||o.modelo)}</b><div class="sm mu">${esc(fd(o.atualizado))}</div></div><div class="bar">${tagCt(o.status)}<button class="btn g s" data-act="ct-abrir" data-id="${esc(o.id)}">Abrir</button><button class="btn s" data-act="ct-pdf-id" data-id="${esc(o.id)}">PDF</button></div></div>`).join(''):vazio('Nenhum contrato deste cliente ainda.'))}
+  if(aba==='contratos'){const CT=S.contratos.filter(o=>o.clienteId===id);corpo=`<div class="mods" style="margin-bottom:14px">${MODK.map(k=>`<button class="mod" data-act="ct-novo" data-k="${k}" data-cli="${esc(id)}"><b>${esc(MOD[k].curto||MOD[k].nome)}</b><small>gerar para este cliente →</small></button>`).join('')}</div>`+(CT.length?CT.map(o=>`<div class="li"><div><b>${esc(MOD[o.modelo]?.nome||o.modelo)}</b><div class="sm mu">${esc(fd(o.atualizado))}</div></div><div class="bar">${tagCt(o.status)}<button class="btn g s" data-act="ct-abrir" data-id="${esc(o.id)}">Abrir</button><button class="btn s" data-act="ct-pdf-id" data-id="${esc(o.id)}">PDF</button><button class="btn g s" data-act="as-abrir" data-id="${esc(o.id)}">${o.assinatura?'Assinaturas':'Assinar'}</button></div></div>`).join(''):vazio('Nenhum contrato deste cliente ainda.'))}
   let corpo='';
   if(aba==='trabalhos')corpo=quadroTrab(T,false,id);
   if(aba==='servicos'){const D=T.filter(t=>t.status==='concluido').sort((a,b)=>(b.concluidoEm||'').localeCompare(a.concluidoEm||''));corpo=D.length?`<div class="pn" style="padding:4px 8px"><table class="stack"><thead><tr><th>Serviço</th><th>Concluído em</th><th>Arquivos</th><th class="num">Valor</th><th></th></tr></thead><tbody>${D.map(t=>{const temPag=P.some(p=>p.trabalhoId===t.id);return `<tr><td><b>${esc(t.titulo)}</b>${t.servico?` <span class="tag">${esc(t.servico)}</span>`:''}${t.descricao?`<div class="sm mu" style="white-space:pre-wrap">${esc(t.descricao)}</div>`:''}</td><td>${esc(fd(t.concluidoEm))}</td><td>${S.arquivos.filter(a=>a.trabalhoId===t.id).length}</td><td class="num">${esc(money(t.valor))}</td><td class="num">${temPag?'<span class="tag ok">Cobrado</span>':`<button class="btn s" data-act="cobrar" data-id="${esc(t.id)}">Gerar cobrança</button>`} <button class="btn g s" data-act="edit-trab" data-id="${esc(t.id)}">Editar</button></td></tr>`}).join('')}</tbody></table></div>`:vazio('Nenhum serviço concluído ainda. Mova um trabalho para “Concluído” no kanban para registrá-lo aqui.')}
@@ -725,7 +739,7 @@ function vContratos(){
       return `<label>${esc(l)}<input id="${id}" data-v="${k}" type="${tp==='money'||tp==='num'?'number':tp==='date'?'date':'text'}"${tp==='money'?' step="0.01" min="0" inputmode="decimal"':''} value="${esc(v??'')}"${ct.livre?' disabled':''}></label>`}).join('');
     return `<p style="margin:0 0 8px"><a href="#contratos" data-act="ct-voltar" class="sm">← Contratos</a></p>
     <div class="hd"><div><h2>${esc(m.nome)}</h2><p>${ct.livre?'Edição livre: clique no documento e altere o texto como quiser.':'Escolha o cliente: os dados dele entram sozinhos. Ajuste os campos e veja a prévia.'}</p></div>
-    <div class="bar">${ct.livre?'<button class="btn g" data-act="ct-campos">Voltar aos campos</button>':'<button class="btn g" data-act="ct-livre">Editar texto livremente</button>'}<button class="btn g" data-act="ct-salvar">Salvar</button><button class="btn" data-act="ct-pdf">Baixar PDF</button></div></div>
+    <div class="bar">${ct.livre?'<button class="btn g" data-act="ct-campos">Voltar aos campos</button>':'<button class="btn g" data-act="ct-livre">Editar texto livremente</button>'}<button class="btn g" data-act="ct-salvar">Salvar</button><button class="btn" data-act="ct-pdf">Baixar PDF</button><button class="btn g" data-act="ct-assinar">Enviar para assinatura</button></div></div>
     <div class="ctg"><div class="pn ctf"><div class="fm" style="grid-template-columns:1fr">
       <label>Cliente*<select id="ctCli">${opts(S.clientes.map(c=>[c.id,c.nome+(c.empresa?' – '+c.empresa:'')]).sort((a,b)=>a[1].localeCompare(b[1])),ct.clienteId,'Escolha o cliente…')}</select></label>
       ${ct.clienteId&&cli(ct.clienteId)&&(!cli(ct.clienteId).documento||!cli(ct.clienteId).endereco)?`<p class="sm" style="color:var(--wa);margin:0">Faltam CPF/CNPJ ou endereço deste cliente. <a href="#" data-act="edit-cliente" data-id="${esc(ct.clienteId)}">Completar cadastro</a></p>`:''}
@@ -738,7 +752,7 @@ function vContratos(){
   return `<div class="hd"><div><h2>Contratos</h2><p>Escolha um modelo, selecione o cliente e o contrato sai preenchido. Edite e baixe em PDF.</p></div></div>
   <div class="mods">${MODK.map(k=>{const n=S.contratos.filter(o=>o.modelo===k).length;return `<button class="mod" data-act="ct-novo" data-k="${k}"><b>${esc(MOD[k].curto||MOD[k].nome)}</b><span>${esc(MOD[k].desc)}</span><small>${n} contrato(s) · usar modelo →</small></button>`}).join('')}</div>
   <div class="hd" style="margin-top:22px"><div><h2 style="font-size:22px">Contratos salvos</h2></div><select id="fCli" style="width:auto">${opts(S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1])),fCli,'Todos os clientes')}</select></div>
-  ${L.length?`<div class="pn" style="padding:4px 8px"><table class="stack"><thead><tr><th>Cliente</th><th>Modelo</th><th>Status</th><th>Atualizado</th><th></th></tr></thead><tbody>${L.map(o=>`<tr><td><b>${esc(cliNome(o.clienteId))}</b></td><td>${esc(MOD[o.modelo]?.curto||MOD[o.modelo]?.nome||o.modelo)}</td><td>${tagCt(o.status)}</td><td>${esc(fd(o.atualizado))}</td><td class="num"><button class="btn g s" data-act="ct-abrir" data-id="${esc(o.id)}">Abrir</button> <button class="btn s" data-act="ct-pdf-id" data-id="${esc(o.id)}">PDF</button> <button class="ic" data-act="ct-del" data-id="${esc(o.id)}" aria-label="Excluir contrato">✕</button></td></tr>`).join('')}</tbody></table></div>`:vazio('Nenhum contrato salvo ainda. Escolha um modelo acima.')}`;
+  ${L.length?`<div class="pn" style="padding:4px 8px"><table class="stack"><thead><tr><th>Cliente</th><th>Modelo</th><th>Status</th><th>Atualizado</th><th></th></tr></thead><tbody>${L.map(o=>`<tr><td><b>${esc(cliNome(o.clienteId))}</b></td><td>${esc(MOD[o.modelo]?.curto||MOD[o.modelo]?.nome||o.modelo)}</td><td>${tagCt(o.status)}</td><td>${esc(fd(o.atualizado))}</td><td class="num"><button class="btn g s" data-act="ct-abrir" data-id="${esc(o.id)}">Abrir</button> <button class="btn s" data-act="ct-pdf-id" data-id="${esc(o.id)}">PDF</button> <button class="btn g s" data-act="as-abrir" data-id="${esc(o.id)}">${o.assinatura?'Assinaturas':'Assinar'}</button> <button class="ic" data-act="ct-del" data-id="${esc(o.id)}" aria-label="Excluir contrato">✕</button></td></tr>`).join('')}</tbody></table></div>`:vazio('Nenhum contrato salvo ainda. Escolha um modelo acima.')}`;
 }
 
 /* ---------- Recibos ---------- */
@@ -1019,6 +1033,7 @@ document.addEventListener('click',async e=>{
   if(a==='ct-campos'){confirmar('Voltar aos campos descarta as edições feitas direto no texto. Continuar?',()=>{ct.livre=false;ct.html=null;render()});const b=$('#cfOk');if(b)b.textContent='Descartar edições'}
   if(a==='ct-salvar')salvarContrato();
   if(a==='ct-pdf'){if(!ct.clienteId){toast('Escolha o cliente do contrato.');return}const o=salvarContrato();if(o)baixarPDF(o.html,nomeArq(`Contrato ${MOD[o.modelo].curto||MOD[o.modelo].nome} - ${cliNome(o.clienteId)}`)+'.pdf')}
+  if(a==='ct-assinar'){if(!ct.clienteId){toast('Escolha o cliente do contrato.');return}const o=salvarContrato();if(o)abrirAssinatura(o.id)}
   if(a==='ct-pdf-id'){e.preventDefault();const o=S.contratos.find(x=>x.id===id);if(o)baixarPDF(o.html,nomeArq(`Contrato ${MOD[o.modelo]?.curto||MOD[o.modelo]?.nome||''} - ${cliNome(o.clienteId)}`)+'.pdf')}
   if(a==='ct-del'){const o=S.contratos.find(x=>x.id===id);if(o){remover('contratos',id);toast('Contrato excluído.',()=>salvar('contratos',o))}}
   if(a==='recibo'){e.preventDefault();verRecibo(id)}
@@ -1205,7 +1220,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='prForm'){e.preventDefau
 ACOES.prospectar=a=>{const n=NICHOS.find(x=>norm(x[0]).includes(norm(a.nicho||'').split(' ')[0]));if(n)prosp.nicho=n[0];else{prosp.nicho=NICHOS[NICHOS.length-1][0];prosp.termo=a.nicho||''}if(a.cidade)prosp.cidade=a.cidade;setTimeout(buscarLeads,50);return {txt:'Prospecção iniciada: '+(a.nicho||prosp.nicho)+' em '+prosp.cidade,go:'prospeccao'}};
 
 /* ================= MENU DO CELULAR ================= */
-const MAIS=[['funil','Funil de vendas'],['prospeccao','Prospecção'],['contratos','Contratos'],['relatorios','Relatórios'],['contas','Contas dos clientes'],['arquivos','Arquivos'],['tendencias','Tendências IA'],['ia','Criar IA'],['ajustes','Ajustes e backup']];
+const MAIS=[['funil','Funil de vendas'],['prospeccao','Prospecção'],['whatsapp','WhatsApp'],['contratos','Contratos'],['relatorios','Relatórios'],['contas','Contas dos clientes'],['arquivos','Arquivos'],['tendencias','Tendências IA'],['ia','Criar IA'],['ajustes','Ajustes e backup']];
 function abrirMais(){abrir(`<h2>Menu</h2><div class="maisg">${MAIS.map(([k,l])=>`<a href="#${k}" class="mais" data-act="fechar-nav">${document.querySelector('#nav a[data-v="'+k+'"] svg')?.outerHTML||''}<span>${esc(l)}</span></a>`).join('')}</div><div class="ft"><button class="btn g" data-act="fechar">Fechar</button></div>`)}
 function abrirNovo(){abrir(`<h2>Adicionar</h2><div class="maisg"><button class="mais" data-act="novo-cliente">＋<span>Cliente</span></button><button class="mais" data-act="novo-trab">＋<span>Trabalho</span></button><button class="mais" data-act="novo-pag">＋<span>Pagamento</span></button><a class="mais" href="#contratos" data-act="fechar-nav">＋<span>Contrato</span></a><a class="mais" href="#prospeccao" data-act="fechar-nav">＋<span>Prospectar leads</span></a><button class="mais" data-act="nova-conta">＋<span>Conta de cliente</span></button></div><div class="ft"><button class="btn g" data-act="fechar">Fechar</button></div>`)}
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
@@ -1235,7 +1250,7 @@ function render(){
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
   const ae=document.activeElement,aid=ae&&ae.id,sel=ae&&ae.selectionStart,keep={};
   document.querySelectorAll('[data-keep]').forEach(e=>keep[e.id]=e.value);
-  const V={painel:vPainel,clientes:vClientes,funil:vFunil,kanban:vKanban,pagamentos:vPagamentos,arquivos:vArquivos,ajustes:vAjustes,contratos:vContratos,relatorios:vRelatorios,contas:vContas,recibos:()=>{pagAba='recibos';return vPagamentos()},tendencias:vTendencias,ia:vIA,prospeccao:vProspeccao};
+  const V={painel:vPainel,clientes:vClientes,funil:vFunil,kanban:vKanban,pagamentos:vPagamentos,arquivos:vArquivos,ajustes:vAjustes,contratos:vContratos,relatorios:vRelatorios,contas:vContas,recibos:()=>{pagAba='recibos';return vPagamentos()},tendencias:vTendencias,ia:vIA,prospeccao:vProspeccao,whatsapp:vWhatsApp};
   $('#main').innerHTML=r.startsWith('c-')?vCliente(r.slice(2)):(V[r]||vPainel)();
   for(const k in keep){const e=document.getElementById(k);if(e)e.value=keep[k]}
   if(aid){const e=document.getElementById(aid);if(e&&e!==document.activeElement&&e.closest('#main')){e.focus();try{e.setSelectionRange(sel,sel)}catch(x){}}}
@@ -1373,6 +1388,144 @@ async function init(){
 }
 init();
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.claude){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+/* ================= ASSINATURA DIGITAL (Autentique) ================= */
+async function pdfBase64(html){
+  const wrap=document.createElement('div');wrap.style.cssText='position:fixed;left:-10000px;top:0;width:794px;background:#fff';
+  wrap.innerHTML=`<div class="paper pdf">${html}</div>`;document.body.appendChild(wrap);
+  try{await libPDF();const el=wrap.firstElementChild;el.querySelectorAll('[contenteditable]').forEach(x=>x.removeAttribute('contenteditable'));
+    const blob=await window.html2pdf().set({margin:[0,0,8,0],image:{type:'jpeg',quality:.92},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',windowWidth:794},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:['tr','li','h2','.assn','.avoid']}}).from(el).outputPdf('blob');
+    const buf=new Uint8Array(await blob.arrayBuffer());let s='';for(let i=0;i<buf.length;i+=32768)s+=String.fromCharCode.apply(null,buf.subarray(i,i+32768));return btoa(s)}
+  finally{wrap.remove()}
+}
+async function chamarFn(nome,body){
+  const {data,error}=await sb.functions.invoke(nome,{body});
+  if(error){let msg=error.message||'erro';try{const b=await error.context.json();if(b&&b.error)msg=b.error}catch(e){}throw new Error(msg)}
+  if(data&&data.error&&!data.documento&&data.configurado!==false)throw new Error(data.error);
+  return data;
+}
+function abrirAssinatura(id){
+  const o=S.contratos.find(x=>x.id===id);if(!o)return;
+  if(!iaServidor()){toast('A assinatura digital funciona no site/app do CRM (com login).');return}
+  const c=cli(o.clienteId)||{},E=emp(),A=o.assinatura;
+  if(A&&A.id){
+    abrir(`<h2>Assinatura – ${esc(cliNome(o.clienteId))}</h2><p class="sm mu" style="margin-top:-6px">Enviado em ${esc(fd(A.enviadoEm))} pelo Autentique. ${o.status==='assinado'?'<span class="tag ok">Assinado por todos</span>':''}</p>
+    <div id="asLista">${(A.signatarios||[]).map(s=>linhaSig(s,o)).join('')}</div>
+    ${A.pdfAssinado&&/^https:\/\//.test(A.pdfAssinado)?`<p><a class="btn" href="${esc(A.pdfAssinado)}" target="_blank" rel="noopener">Baixar PDF assinado</a></p>`:''}
+    <div class="ft"><button class="btn g" data-act="fechar">Fechar</button><button class="btn" data-act="as-status" data-id="${esc(o.id)}">Atualizar status</button></div>`);
+    return;
+  }
+  abrir(`<h2>Enviar para assinatura</h2><p class="sm mu" style="margin-top:-6px">O contrato vira PDF e vai para o Autentique. Cada pessoa recebe um link para assinar pelo celular. Deixe o e-mail vazio para receber só o link e mandar você mesmo pelo WhatsApp.</p>
+  <form id="asForm" class="fm">
+    <label class="full"><b>Contratante</b></label>
+    <label>Nome<input name="n0" value="${esc(c.responsavel||c.nome||'')}" required></label><label>E-mail (opcional)<input name="e0" type="email" value="${esc(c.email||'')}"></label>
+    <label class="full ck2"><input type="checkbox" name="eu" checked> Eu (${esc(E.rep)}) também assino pelo Autentique</label>
+    <label class="full"><b>Testemunhas (opcional)</b></label>
+    <label>Testemunha 1<input name="t1n" placeholder="Nome"></label><label>E-mail<input name="t1e" type="email"></label>
+    <label>Testemunha 2<input name="t2n" placeholder="Nome"></label><label>E-mail<input name="t2e" type="email"></label>
+  </form><p id="asErr" class="sm" style="color:var(--bad)"></p>
+  <div class="ft"><button class="btn g" data-act="fechar">Cancelar</button><button class="btn" id="asEnviar" data-id="${esc(o.id)}">Gerar PDF e enviar</button></div>`);
+  $('#asEnviar').onclick=()=>enviarAssinatura(o.id);
+}
+function linhaSig(s,o){
+  const st=s.assinado?'<span class="tag ok">assinou</span>':s.recusado?'<span class="tag bad">recusou</span>':s.visto?'<span class="tag wa">abriu</span>':'<span class="tag">aguardando</span>';
+  const msg=`Olá, ${(s.nome||'').split(' ')[0]}! Segue o link para assinar o contrato com a Criar Araújo: ${s.link}`;
+  const tel=s.papel==='contratante'?telWa((cli(o.clienteId)||{}).telefone):'';
+  return `<div class="li"><div><b>${esc(s.nome||s.email||'Signatário')}</b> ${st}<div class="sm mu">${esc(s.papel||'')}${s.email?' · '+esc(s.email):''}</div></div><div class="bar">${s.link&&!s.assinado?`<button class="btn g s" data-act="as-copiar" data-t="${esc(s.link)}">Copiar link</button>${tel?`<a class="btn s" href="https://wa.me/${tel}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a>`:''}`:''}</div></div>`;
+}
+async function enviarAssinatura(id){
+  const o=S.contratos.find(x=>x.id===id);const f=$('#asForm');const b=$('#asEnviar');const err=$('#asErr');
+  const sig=[{nome:f.n0.value.trim(),email:f.e0.value.trim(),papel:'contratante'}];
+  if(!sig[0].nome){err.textContent='Informe o nome do contratante.';return}
+  if(f.eu.checked)sig.push({nome:emp().rep,email:'',papel:'contratada'});
+  [['t1n','t1e'],['t2n','t2e']].forEach(([n,e])=>{if(f[n].value.trim()||f[e].value.trim())sig.push({nome:f[n].value.trim(),email:f[e].value.trim(),papel:'testemunha',acao:'testemunha'})});
+  b.disabled=true;b.textContent='Gerando PDF…';err.textContent='';
+  try{
+    const pdf=await pdfBase64(o.html);b.textContent='Enviando ao Autentique…';
+    const nome=`Contrato ${MOD[o.modelo]?.curto||MOD[o.modelo]?.nome||''} – ${cliNome(o.clienteId)}`;
+    const r=await chamarFn('assinatura',{acao:'criar',nome,pdf,signatarios:sig.map(s=>({nome:s.nome,email:s.email,acao:s.acao}))});
+    const doc=r.documento;const sigs=(doc.signatures||[]);
+    const lista=sig.map((s,i)=>{const m=sigs.find(x=>(s.email&&x.email===s.email)||(!s.email&&x.name===s.nome))||sigs[i]||{};return {...s,publicId:m.public_id,link:m.link?.short_link||''}});
+    sigs.forEach(x=>{if(!lista.some(l=>l.publicId===x.public_id))lista.push({nome:x.name||x.email,email:x.email,papel:'outro',publicId:x.public_id,link:x.link?.short_link||''})});
+    const n={...o,status:'enviado',assinatura:{id:doc.id,enviadoEm:new Date().toISOString(),signatarios:lista},atualizado:new Date().toISOString()};
+    salvar('contratos',n);toast('Contrato enviado para assinatura.');abrirAssinatura(id);
+  }catch(e){err.textContent=e.message||String(e);b.disabled=false;b.textContent='Gerar PDF e enviar'}
+}
+async function statusAssinatura(id,silencioso){
+  const o=S.contratos.find(x=>x.id===id);if(!o||!o.assinatura?.id)return;
+  try{
+    const r=await chamarFn('assinatura',{acao:'status',id:o.assinatura.id});const doc=r.documento;if(!doc)throw new Error('Documento não encontrado no Autentique.');
+    const lista=(o.assinatura.signatarios||[]).map(s=>{const m=(doc.signatures||[]).find(x=>x.public_id===s.publicId)||{};return {...s,link:m.link?.short_link||s.link,assinado:!!m.signed,recusado:!!m.rejected,visto:!!m.viewed}});
+    const reais=lista.filter(s=>s.papel!=='outro');const todos=reais.length&&reais.every(s=>s.assinado);
+    const n={...o,assinatura:{...o.assinatura,signatarios:lista,pdfAssinado:doc.files?.signed||o.assinatura.pdfAssinado||''},status:todos?'assinado':(lista.some(s=>s.recusado)?'cancelado':o.status),atualizado:new Date().toISOString()};
+    salvar('contratos',n);if(!silencioso){toast(todos?'Todos assinaram! ✓':'Status atualizado.');abrirAssinatura(id)}
+  }catch(e){if(!silencioso)toast('Assinatura: '+(e.message||e))}
+}
+
+/* ================= WHATSAPP (QR code via WAHA) ================= */
+let wa={status:'',me:null,qr:'',configurado:null,chats:[],atual:'',msgs:[],tag:'',busca:'',carregando:false,erro:'',enviando:false};
+let waTimer=null;
+const waAtivo=()=>rota()==='whatsapp'&&iaServidor();
+async function waStatus(){try{const r=await chamarFn('whatsapp',{acao:'status'});wa.configurado=r.configurado!==false;wa.status=r.status||'';wa.me=r.me||null;wa.erro=r.configurado===false?r.error:(r.error||'');if(wa.status==='SCAN_QR_CODE'){const q=await chamarFn('whatsapp',{acao:'qr'}).catch(()=>null);wa.qr=q&&q.imagem||wa.qr}else wa.qr=''}catch(e){wa.erro=e.message||String(e)}}
+async function waChats(){const {data}=await sb.from('registros').select('id,data').eq('col','wa_chats');const novos=(data||[]).map(r=>({...r.data,chatId:r.id}));const antes=new Set(wa.chats.map(c=>c.chatId));const temNovo=wa.chats.length&&novos.some(c=>!antes.has(c.chatId));wa.chats=novos.sort((a,b)=>String(b.ultimaEm||'').localeCompare(String(a.ultimaEm||'')));if(temNovo)carregarSupa()}
+async function waMsgs(){if(!wa.atual){wa.msgs=[];return}const {data}=await sb.from('registros').select('id,data').eq('col','wa_msgs').filter('data->>chatId','eq',wa.atual).limit(500);wa.msgs=(data||[]).map(r=>({...r.data,id:r.id})).sort((a,b)=>String(a.em).localeCompare(String(b.em)))}
+async function waTick(primeira){
+  if(!waAtivo()){clearInterval(waTimer);waTimer=null;return}
+  const caixa=$('#waMsgs');const noFim=caixa?caixa.scrollHeight-caixa.scrollTop-caixa.clientHeight<60:true;
+  await Promise.all([waStatus(),waChats(),waMsgs()]);
+  if(!waAtivo())return;
+  const txt=$('#waTxt');const v=txt?txt.value:'';const foco=document.activeElement&&document.activeElement.id==='waTxt';
+  const sigAgora=JSON.stringify([wa.status,wa.qr,wa.erro,wa.chats,wa.msgs.map(m=>m.id)]);if(!primeira&&sigAgora===wa.sig)return;wa.sig=sigAgora;
+  render();const t2=$('#waTxt');if(t2){t2.value=v;if(foco)t2.focus()}
+  const c2=$('#waMsgs');if(c2&&(noFim||primeira))c2.scrollTop=c2.scrollHeight;
+}
+function waIniciar(){if(waTimer||!iaServidor())return;waTick(true);waTimer=setInterval(()=>waTick(false),4000)}
+window.addEventListener('hashchange',()=>{if(rota()==='whatsapp')waIniciar()});
+async function waSalvarChat(chatId,mudar){const {data}=await sb.from('registros').select('data').eq('col','wa_chats').eq('id',chatId).limit(1);const cur=(data&&data[0]&&data[0].data)||wa.chats.find(c=>c.chatId===chatId)||{};const n={...cur,...mudar};delete n.chatId;await sbSet('wa_chats',chatId,n);const i=wa.chats.findIndex(c=>c.chatId===chatId);if(i>=0)wa.chats[i]={...wa.chats[i],...mudar};render()}
+const hora=s=>{const d=new Date(s);if(isNaN(d))return '';const h=new Date();return d.toDateString()===h.toDateString()?d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})};
+function vWhatsApp(){
+  if(!iaServidor())return `<div class="hd"><div><h2>WhatsApp</h2></div></div><div class="empty">O WhatsApp funciona no site/app do CRM, com a sua conta logada.</div>`;
+  if(!waTimer)setTimeout(waIniciar,0);
+  if(wa.configurado===null)return `<div class="hd"><div><h2>WhatsApp</h2><p>Conectando…</p></div></div><div class="empty">Verificando a conexão com o servidor do WhatsApp…</div>`;
+  if(wa.configurado===false)return `<div class="hd"><div><h2>WhatsApp</h2><p>Receba e responda mensagens dentro do CRM.</p></div></div>
+    <div class="pn"><h3>Falta ligar o servidor do WhatsApp</h3><p>Para conectar por QR code, o CRM precisa de um servidor <b>WAHA</b> ligado 24 horas (é ele que mantém o WhatsApp Web aberto). Depois de publicar o WAHA, cadastre no Supabase (Edge Functions → Secrets) os segredos <code>WAHA_URL</code> (endereço do servidor) e <code>WAHA_API_KEY</code> (a chave que você definiu no WAHA). Volte aqui e clique em Conectar.</p><p class="sm mu">${esc(wa.erro||'')}</p></div>`;
+  const conectado=wa.status==='WORKING';
+  const tags=[...new Set(wa.chats.flatMap(c=>c.etiquetas||[]))].sort();
+  const q=norm(wa.busca);
+  const L=wa.chats.filter(c=>(!wa.tag||(c.etiquetas||[]).includes(wa.tag))&&(!q||norm(c.nome+' '+(c.numero||'')+' '+(c.ultima||'')).includes(q)));
+  const at=wa.chats.find(c=>c.chatId===wa.atual);
+  const topo=`<div class="hd"><div><h2>WhatsApp</h2><p>${conectado?`Conectado${wa.me?' como '+esc(wa.me.pushName||String(wa.me.id||'').split('@')[0]):''}. Novas conversas viram lead e cartão no Kanban automaticamente.`:'Conecte o seu WhatsApp lendo o QR code.'}</p></div><div class="bar">${conectado?'<button class="btn g" data-act="wa-sair">Desconectar</button>':'<button class="btn" data-act="wa-conectar">Conectar</button>'}</div></div>`;
+  if(!conectado)return topo+`<div class="pn waqr"><div>${wa.qr?`<img src="${esc(wa.qr)}" alt="QR code do WhatsApp">`:`<div class="empty" style="width:260px;height:260px;display:grid;place-items:center">${wa.status==='SCAN_QR_CODE'?'Carregando QR code…':wa.status==='STARTING'?'Iniciando…':'Clique em Conectar'}</div>`}</div><div><h3>Como conectar</h3><ol><li>Clique em <b>Conectar</b>.</li><li>No celular, abra o WhatsApp → <b>Aparelhos conectados</b> → <b>Conectar um aparelho</b>.</li><li>Aponte a câmera para o QR code.</li></ol><p class="sm mu">Status: ${esc(wa.status||'—')}. ${esc(wa.erro||'')}</p><p class="sm" style="color:var(--wa)">Conexão por QR code não é oficial do WhatsApp e pode levar ao bloqueio do número. Evite disparos em massa.</p></div></div>`;
+  return topo+`<div class="wa ${wa.atual?'aberto':''}"><aside class="wal">
+    <input id="waBusca" data-keep placeholder="Buscar conversa" value="${esc(wa.busca)}">
+    ${tags.length?`<div class="watags"><button class="tag${!wa.tag?' pri':''}" data-act="wa-tag" data-t="">Todas</button>${tags.map(t=>`<button class="tag${wa.tag===t?' pri':''}" data-act="wa-tag" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>`:''}
+    <div class="walist">${L.length?L.map(c=>`<button class="wac${c.chatId===wa.atual?' on':''}" data-act="wa-abrir" data-id="${esc(c.chatId)}"><div class="wan"><b>${esc(c.nome||c.numero||'Contato')}</b><span>${esc(hora(c.ultimaEm))}</span></div><div class="wau"><span>${c.ultimaDe==='eu'?'Você: ':''}${esc(String(c.ultima||'').slice(0,60))}</span>${c.naoLidas?`<i>${c.naoLidas}</i>`:''}</div>${(c.etiquetas||[]).length?`<div class="wat">${c.etiquetas.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}</button>`).join(''):'<p class="mu sm" style="padding:10px">Nenhuma conversa ainda. Quando alguém mandar mensagem, ela aparece aqui.</p>'}</div>
+  </aside><section class="wam">${at?`<header class="wah"><button class="ic wavolta" data-act="wa-voltar" aria-label="Voltar">←</button><div style="flex:1;min-width:0"><b>${esc(at.nome||at.numero)}</b><div class="sm mu">${esc(at.numero?'+'+at.numero:'')}${at.clienteId&&cli(at.clienteId)?` · <a href="#c-${esc(at.clienteId)}">ver cliente</a>`:''}${at.trabalhoId&&trab(at.trabalhoId)?` · <a href="#kanban">no kanban: ${esc(lab(ST,trab(at.trabalhoId).status))}</a>`:''}</div></div></header>
+    <div class="watagbar">${(at.etiquetas||[]).map(t=>`<span class="tag pri">${esc(t)} <button class="tx" data-act="wa-rmtag" data-t="${esc(t)}" aria-label="Remover etiqueta">×</button></span>`).join('')}<form id="waTagForm" class="watagin"><input id="waTagNova" placeholder="+ etiqueta" list="waTagsDl"><datalist id="waTagsDl">${['Novo lead','Orçamento','Negociando','Cliente','Suporte','Urgente'].concat(tags).filter((v,i,a)=>a.indexOf(v)===i).map(t=>`<option value="${esc(t)}">`).join('')}</datalist></form></div>
+    <div class="wamsgs" id="waMsgs">${wa.msgs.length?wa.msgs.map(m=>`<div class="msg ${m.de==='eu'?'user':'assistant'}"><div class="bub">${md(m.texto||'')}<div class="wahr">${esc(hora(m.em))}</div></div></div>`).join(''):'<p class="mu sm">Sem mensagens carregadas.</p>'}</div>
+    <form id="waForm" class="chatin"><textarea id="waTxt" data-keep rows="2" placeholder="Escreva uma resposta…"></textarea><button class="btn" type="submit"${wa.enviando?' disabled':''}>Enviar</button></form>`:'<div class="empty" style="margin:auto">Escolha uma conversa.</div>'}</section></div>`;
+}
+document.addEventListener('click',async e=>{
+  const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
+  if(a==='as-abrir'){e.preventDefault();abrirAssinatura(el.dataset.id)}
+  if(a==='as-status'){el.disabled=true;el.textContent='Consultando…';await statusAssinatura(el.dataset.id)}
+  if(a==='as-copiar'){navigator.clipboard.writeText(el.dataset.t).then(()=>toast('Link copiado.'),()=>toast('Não foi possível copiar.'))}
+  if(a==='wa-conectar'){el.disabled=true;el.textContent='Conectando…';try{await chamarFn('whatsapp',{acao:'conectar'});toast('Leia o QR code com o seu WhatsApp.');}catch(err){toast('WhatsApp: '+(err.message||err))}waTick(true)}
+  if(a==='wa-sair'){confirmar('Desconectar o WhatsApp do CRM? As conversas salvas continuam aqui.',async()=>{try{await chamarFn('whatsapp',{acao:'sair'});toast('WhatsApp desconectado.')}catch(err){toast(err.message||String(err))}waTick(false)});const b=$('#cfOk');if(b)b.textContent='Desconectar'}
+  if(a==='wa-abrir'){wa.atual=el.dataset.id;wa.msgs=[];render();await waMsgs();render();const c=$('#waMsgs');if(c)c.scrollTop=c.scrollHeight;const at=wa.chats.find(x=>x.chatId===wa.atual);if(at&&at.naoLidas)waSalvarChat(wa.atual,{naoLidas:0})}
+  if(a==='wa-voltar'){wa.atual='';render()}
+  if(a==='wa-tag'){wa.tag=el.dataset.t;render()}
+  if(a==='wa-rmtag'){const at=wa.chats.find(x=>x.chatId===wa.atual);if(at)waSalvarChat(wa.atual,{etiquetas:(at.etiquetas||[]).filter(t=>t!==el.dataset.t)})}
+});
+document.addEventListener('submit',async e=>{
+  if(e.target.id==='waTagForm'){e.preventDefault();const v=$('#waTagNova').value.trim();const at=wa.chats.find(x=>x.chatId===wa.atual);if(v&&at&&!(at.etiquetas||[]).includes(v))waSalvarChat(wa.atual,{etiquetas:[...(at.etiquetas||[]),v]})}
+  if(e.target.id==='waForm'){e.preventDefault();const t=$('#waTxt');const v=t.value.trim();if(!v||!wa.atual||wa.enviando)return;wa.enviando=true;
+    wa.msgs.push({de:'eu',texto:v,em:new Date().toISOString(),id:'tmp'+Date.now()});t.value='';render();const c=$('#waMsgs');if(c)c.scrollTop=c.scrollHeight;
+    try{await chamarFn('whatsapp',{acao:'enviar',chatId:wa.atual,texto:v})}catch(err){toast('Não enviado: '+(err.message||err));const tt=$('#waTxt');if(tt)tt.value=v}
+    wa.enviando=false;setTimeout(()=>waTick(false),1200)}
+});
+document.addEventListener('input',e=>{if(e.target.id==='waBusca'){wa.busca=e.target.value;render()}});
+document.addEventListener('keydown',e=>{if(e.target.id==='waTxt'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#waForm').requestSubmit()}});
+
 }
 </script>
 </body>
