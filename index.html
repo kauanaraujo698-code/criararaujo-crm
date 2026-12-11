@@ -48,6 +48,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 @media(max-width:760px){.wacx{grid-template-columns:1fr}}
 .subt{display:flex;gap:6px;overflow-x:auto;margin:-6px 0 18px;padding-bottom:2px;border-bottom:1px solid var(--ln)}.subt a{padding:9px 14px;color:var(--mu);text-decoration:none;font-weight:600;white-space:nowrap;border-bottom:2px solid transparent;margin-bottom:-1px}.subt a:hover{color:var(--ink)}.subt a.on{color:var(--pri);border-bottom-color:var(--pri)}
 .pvw{display:flex;gap:6px;justify-content:center;margin-bottom:8px}.pvf{display:block;margin:0 auto;width:100%;height:68vh;border:1px solid var(--ln);border-radius:10px;background:#fff;transition:width .2s}.pvf.cel{width:390px;max-width:100%}
+nav.side a.sub{display:none;min-height:34px;padding:7px 12px 7px 40px;font-size:14px;font-weight:500;color:var(--mu)}nav.side a.sub.vis{display:flex}nav.side a.sub.on{background:transparent;color:var(--pri);font-weight:700}nav.side a:not(.sub).on+a.sub{margin-top:2px}
+@media(min-width:761px){.subt{display:none}}@media(max-width:760px){nav.side a.sub{display:none!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -83,7 +85,15 @@ main{padding:22px clamp(14px,2.4vw,32px) 60px;max-width:1400px;width:100%}
 <nav class="side" id="nav">
   <a href="#painel" data-v="painel"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Painel</a>
   <a href="#clientes" data-v="clientes"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-6"/></svg>Clientes</a>
+  <a href="#clientes" data-v="clientes" class="sub" data-g="clientes">Lista de clientes</a>
+  <a href="#contratos" data-v="contratos" class="sub" data-g="clientes">Contratos</a>
+  <a href="#pagamentos" data-v="pagamentos" class="sub" data-g="clientes">Pagamentos</a>
+  <a href="#contas" data-v="contas" class="sub" data-g="clientes">Contas dos clientes</a>
   <a href="#funil" data-v="funil"><svg viewBox="0 0 24 24"><path d="M3 4h18l-7 8v7l-4 2v-9z"/></svg>Funil de vendas</a>
+  <a href="#funil" data-v="funil" class="sub" data-g="funil">Funil</a>
+  <a href="#kanban" data-v="kanban" class="sub" data-g="funil">Kanban</a>
+  <a href="#prospeccao" data-v="prospeccao" class="sub" data-g="funil">Prospecção</a>
+  <a href="#whatsapp" data-v="whatsapp" class="sub" data-g="funil">WhatsApp</a>
   <a href="#arquivos" data-v="arquivos"><svg viewBox="0 0 24 24"><path d="M4 4h6l2 2h8v14H4z"/></svg>Arquivos</a>
   <a href="#relatorios" data-v="relatorios"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Relatórios</a>
   <a href="#tendencias" data-v="tendencias"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Tendências IA</a>
@@ -1252,7 +1262,7 @@ function render(){
   $('#modo').textContent=modo==='nuvem'?'● Salvo na nuvem':'● Modo local (só neste navegador)';
   const r=rota(),v0=r.startsWith('c-')?'clientes':r==='recibos'?'pagamentos':r,grp=Object.keys(GRUPOS).find(g=>GRUPOS[g].some(x=>x[0]===v0)),v=grp||v0;
   document.querySelectorAll('.bnav a[data-v]').forEach(a=>a.classList.toggle('on',a.dataset.v===v||a.dataset.v===v0));const bm=document.querySelector('.bnav [data-act=m-mais]');if(bm)bm.classList.toggle('on',!['painel','clientes','kanban','pagamentos'].includes(v));
-  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
+  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.classList.contains('sub')?a.dataset.v===v0:a.dataset.v===v));document.querySelectorAll('#nav a.sub').forEach(a=>a.classList.toggle('vis',a.dataset.g===grp));
   const ae=document.activeElement,aid=ae&&ae.id,sel=ae&&ae.selectionStart,keep={};
   document.querySelectorAll('[data-keep]').forEach(e=>keep[e.id]=e.value);
   const V={painel:vPainel,clientes:vClientes,funil:vFunil,kanban:vKanban,pagamentos:vPagamentos,arquivos:vArquivos,ajustes:vAjustes,contratos:vContratos,relatorios:vRelatorios,contas:vContas,recibos:()=>{pagAba='recibos';return vPagamentos()},tendencias:vTendencias,ia:vIA,prospeccao:vProspeccao,whatsapp:vWhatsApp};
