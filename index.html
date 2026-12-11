@@ -46,6 +46,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .wadf{display:grid;gap:8px}.wadf label.ck2{display:flex;color:var(--ink)}.wadf label{display:grid;gap:4px;font-size:13px;color:var(--mu)}.wad .watagbar{padding:0;border:0}.wad .nt{font-size:13px}
 @media(max-width:1100px){.wacx{grid-template-columns:280px 1fr}.wad{display:none}.wacx.det .wad{display:block;position:absolute;inset:0;background:var(--pn);z-index:5}.wacx{position:relative}.wadfecha,.wadbtn{display:inline-grid}}
 @media(max-width:760px){.wacx{grid-template-columns:1fr}}
+.subt{display:flex;gap:6px;overflow-x:auto;margin:-6px 0 18px;padding-bottom:2px;border-bottom:1px solid var(--ln)}.subt a{padding:9px 14px;color:var(--mu);text-decoration:none;font-weight:600;white-space:nowrap;border-bottom:2px solid transparent;margin-bottom:-1px}.subt a:hover{color:var(--ink)}.subt a.on{color:var(--pri);border-bottom-color:var(--pri)}
+.pvw{display:flex;gap:6px;justify-content:center;margin-bottom:8px}.pvf{display:block;margin:0 auto;width:100%;height:68vh;border:1px solid var(--ln);border-radius:10px;background:#fff;transition:width .2s}.pvf.cel{width:390px;max-width:100%}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -81,15 +83,9 @@ main{padding:22px clamp(14px,2.4vw,32px) 60px;max-width:1400px;width:100%}
 <nav class="side" id="nav">
   <a href="#painel" data-v="painel"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Painel</a>
   <a href="#clientes" data-v="clientes"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-6"/></svg>Clientes</a>
-  <a href="#prospeccao" data-v="prospeccao"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg>Prospecção</a>
-  <a href="#whatsapp" data-v="whatsapp"><svg viewBox="0 0 24 24"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c.3 2 2.5 4.3 5 5l1-1.3"/></svg>WhatsApp</a>
   <a href="#funil" data-v="funil"><svg viewBox="0 0 24 24"><path d="M3 4h18l-7 8v7l-4 2v-9z"/></svg>Funil de vendas</a>
-  <a href="#kanban" data-v="kanban"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="5" height="18" rx="1"/><rect x="10" y="3" width="5" height="12" rx="1"/><rect x="17" y="3" width="4" height="8" rx="1"/></svg>Kanban</a>
-  <a href="#pagamentos" data-v="pagamentos"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Pagamentos</a>
   <a href="#arquivos" data-v="arquivos"><svg viewBox="0 0 24 24"><path d="M4 4h6l2 2h8v14H4z"/></svg>Arquivos</a>
-  <a href="#contratos" data-v="contratos"><svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h6"/></svg>Contratos</a>
   <a href="#relatorios" data-v="relatorios"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Relatórios</a>
-  <a href="#contas" data-v="contas"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".8"/></svg>Contas dos clientes</a>
   <a href="#tendencias" data-v="tendencias"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Tendências IA</a>
   <a href="#ia" data-v="ia"><svg viewBox="0 0 24 24"><path d="M12 3l2.2 5.6L20 11l-5.8 2.4L12 19l-2.2-5.6L4 11l5.8-2.4z"/></svg>Criar IA</a>
   <a href="#ajustes" data-v="ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Ajustes e backup</a>
@@ -240,8 +236,8 @@ a{color:var(--pri)}
 <nav class="bnav" aria-label="Navegação">
   <a href="#painel" data-v="painel"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Painel</a>
   <a href="#clientes" data-v="clientes"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-6"/></svg>Clientes</a>
-  <a href="#kanban" data-v="kanban"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="5" height="18" rx="1"/><rect x="10" y="3" width="5" height="12" rx="1"/><rect x="17" y="3" width="4" height="8" rx="1"/></svg>Kanban</a>
-  <a href="#pagamentos" data-v="pagamentos"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Pagamentos</a>
+  <a href="#funil" data-v="funil"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="5" height="18" rx="1"/><rect x="10" y="3" width="5" height="12" rx="1"/><rect x="17" y="3" width="4" height="8" rx="1"/></svg>Funil</a>
+  <a href="#whatsapp" data-v="whatsapp"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>WhatsApp</a>
   <a href="#" data-act="m-mais"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>Mais</a>
 </nav>
 <style>
@@ -426,6 +422,7 @@ function enviar(){
     const n=Math.max(1,Math.min(60,parseInt(o.parcelas)||1));delete o.parcelas;
     if(novo&&n>1){const base=o.vencimento||hoje();for(let i=0;i<n;i++){const d=new Date(base+'T12:00');d.setMonth(d.getMonth()+i);salvar('pagamentos',{...o,id:uid(),descricao:(o.descricao||'Parcela')+` (${i+1}/${n})`,vencimento:dstr(d),status:i===0?o.status:'pendente',pagoEm:i===0?o.pagoEm:''})}}
     else salvar('pagamentos',o)}
+  if(tipo==='conta')salvar('contas',o);
   if(tipo==='link'){salvar('arquivos',{id:o.id,clienteId:obj.clienteId,trabalhoId:obj.trabalhoId||'',nome:o.nome,link:o.link,tipo:'link',criado:o.criado})}
   fechar();toast(novo?'Salvo.':'Alterações salvas.');
 }
@@ -519,7 +516,8 @@ function gradeArq(L){
 function vArquivos(){
   let L=S.arquivos.slice().sort((a,b)=>(b.criado||'').localeCompare(a.criado||''));
   if(fCli)L=L.filter(a=>a.clienteId===fCli);if(fTipo)L=L.filter(a=>a.tipo===fTipo);
-  return `<div class="hd"><div><h2>Arquivos</h2><p>Fotos, vídeos, PDFs, HTML e links de todos os clientes. Para enviar, abra o cliente e vá em “Arquivos”.</p></div></div>
+  return `<div class="hd"><div><h2>Arquivos</h2><p>Fotos, vídeos, PDFs, sites em HTML e links. Clique num site para ver a pré-visualização aqui mesmo.</p></div></div>
+  ${assets?`<div class="drop" id="drop" data-cli="${esc(fCli)}" style="margin-bottom:14px"><b>Enviar imagens, vídeos, PDFs ou sites (HTML)</b><div class="sm mu" style="margin:4px 0 10px">Arraste aqui ou escolha · até 50 MB por arquivo</div><div class="bar" style="justify-content:center"><select id="upCli" data-keep style="width:auto;max-width:260px">${opts(S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1])),fCli,'Escolha o cliente')}</select><label class="btn" style="display:inline-flex;align-items:center">Escolher arquivos<input type="file" id="upl" multiple accept="image/*,video/*,application/pdf,.pdf,.html,.htm" hidden></label><button class="btn g" data-act="novo-link-geral">+ Link de site</button></div><div class="sm mu" id="uplSt" style="margin-top:8px"></div></div>`:''}
   <div class="bar" style="margin-bottom:12px"><select id="fCli" style="flex:0 1 260px">${opts(S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1])),fCli,'Todos os clientes')}</select><select id="fTipo" style="flex:0 1 180px">${opts([['foto','Fotos'],['vídeo','Vídeos'],['pdf','PDF'],['html','HTML'],['link','Links'],['outro','Outros']],fTipo,'Todos os tipos')}</select></div>${gradeArq(L)}`;
 }
 
@@ -534,7 +532,7 @@ function vCliente(id){
   if(aba==='trabalhos')corpo=quadroTrab(T,false,id);
   if(aba==='servicos'){const D=T.filter(t=>t.status==='concluido').sort((a,b)=>(b.concluidoEm||'').localeCompare(a.concluidoEm||''));corpo=D.length?`<div class="pn" style="padding:4px 8px"><table class="stack"><thead><tr><th>Serviço</th><th>Concluído em</th><th>Arquivos</th><th class="num">Valor</th><th></th></tr></thead><tbody>${D.map(t=>{const temPag=P.some(p=>p.trabalhoId===t.id);return `<tr><td><b>${esc(t.titulo)}</b>${t.servico?` <span class="tag">${esc(t.servico)}</span>`:''}${t.descricao?`<div class="sm mu" style="white-space:pre-wrap">${esc(t.descricao)}</div>`:''}</td><td>${esc(fd(t.concluidoEm))}</td><td>${S.arquivos.filter(a=>a.trabalhoId===t.id).length}</td><td class="num">${esc(money(t.valor))}</td><td class="num">${temPag?'<span class="tag ok">Cobrado</span>':`<button class="btn s" data-act="cobrar" data-id="${esc(t.id)}">Gerar cobrança</button>`} <button class="btn g s" data-act="edit-trab" data-id="${esc(t.id)}">Editar</button></td></tr>`}).join('')}</tbody></table></div>`:vazio('Nenhum serviço concluído ainda. Mova um trabalho para “Concluído” no kanban para registrá-lo aqui.')}
   if(aba==='pagamentos')corpo=`<div class="bar" style="justify-content:flex-end;margin-bottom:10px"><button class="btn" data-act="novo-pag" data-cli="${esc(id)}">+ Pagamento</button></div>`+tabelaPag(P.slice().sort((a,b)=>(b.vencimento||'').localeCompare(a.vencimento||'')),false);
-  if(aba==='arquivos')corpo=`<div class="drop" id="drop" data-cli="${esc(id)}">${assets?`<b>Arraste fotos, vídeos, PDFs ou HTML aqui</b><div class="sm mu" style="margin:4px 0 10px">até 32 MB por arquivo</div><div class="bar" style="justify-content:center"><select id="arqTrab" style="width:auto;max-width:280px">${opts(T.map(t=>[t.id,t.titulo]),'','Sem trabalho específico')}</select><label class="btn" style="display:inline-flex;align-items:center">Escolher arquivos<input type="file" id="upl" multiple accept="image/*,video/*,application/pdf,.html,.htm,text/html" hidden></label><button class="btn g" data-act="add-link" data-cli="${esc(id)}">+ Link externo</button></div><div id="uplSt" class="sm mu" style="margin-top:8px"></div>`:`<b>Envio de arquivos indisponível nesta visualização</b><div class="sm mu" style="margin:4px 0 10px">${modo==='local'?'Abra o CRM pelo link publicado para enviar arquivos.':'Apenas o dono ou editores podem enviar arquivos.'} Você ainda pode guardar links (Drive, YouTube…).</div><button class="btn g" data-act="add-link" data-cli="${esc(id)}">+ Link externo</button>`}</div>`+gradeArq(A.sort((a,b)=>(b.criado||'').localeCompare(a.criado||'')));
+  if(aba==='arquivos')corpo=`<div class="drop" id="drop" data-cli="${esc(id)}">${assets?`<b>Arraste fotos, vídeos, PDFs ou HTML aqui</b><div class="sm mu" style="margin:4px 0 10px">até 50 MB por arquivo</div><div class="bar" style="justify-content:center"><select id="arqTrab" style="width:auto;max-width:280px">${opts(T.map(t=>[t.id,t.titulo]),'','Sem trabalho específico')}</select><label class="btn" style="display:inline-flex;align-items:center">Escolher arquivos<input type="file" id="upl" multiple accept="image/*,video/*,application/pdf,.html,.htm,text/html" hidden></label><button class="btn g" data-act="add-link" data-cli="${esc(id)}">+ Link externo</button></div><div id="uplSt" class="sm mu" style="margin-top:8px"></div>`:`<b>Envio de arquivos indisponível nesta visualização</b><div class="sm mu" style="margin:4px 0 10px">${modo==='local'?'Abra o CRM pelo link publicado para enviar arquivos.':'Apenas o dono ou editores podem enviar arquivos.'} Você ainda pode guardar links (Drive, YouTube…).</div><button class="btn g" data-act="add-link" data-cli="${esc(id)}">+ Link externo</button>`}</div>`+gradeArq(A.sort((a,b)=>(b.criado||'').localeCompare(a.criado||'')));
   if(aba==='notas')corpo=`<div class="pn" style="margin-bottom:12px"><textarea id="notaTxt" data-keep placeholder="Escreva uma anotação: ligação, reunião, pedido do cliente…"></textarea><div class="bar" style="justify-content:flex-end;margin-top:8px"><button class="btn" data-act="add-nota" data-cli="${esc(id)}">Salvar anotação</button></div></div>${N.length?N.map(n=>`<div class="nt"><div class="mu"><span>${esc(new Date(n.criado).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}))}</span><button class="ic" data-act="del-nota" data-id="${esc(n.id)}" aria-label="Excluir anotação">✕</button></div>${esc(n.texto)}</div>`).join(''):vazio('Nenhuma anotação ainda.')}`;
   if(aba==='dados')corpo=`<div class="pn"><div class="info">${[['Nome',c.nome],['Empresa',c.empresa],['E-mail',c.email],['Telefone / WhatsApp',c.telefone],['CPF / CNPJ / RUC',c.documento],['Cidade',c.cidade],['Endereço',c.endereco],['Como chegou',c.origem],['Etapa',lab(ETAPAS,c.etapa)],['Valor estimado',c.valor?money(c.valor):''],['Etiquetas',c.tags],['Cadastrado em',c.criado?new Date(c.criado).toLocaleDateString('pt-BR'):'']].map(([l,v])=>`<div><small>${esc(l)}</small>${esc(v||'—')}</div>`).join('')}</div>${c.obs?`<p style="white-space:pre-wrap;margin-top:14px">${esc(c.obs)}</p>`:''}<div class="bar" style="margin-top:14px"><button class="btn" data-act="edit-cliente" data-id="${esc(id)}">Editar dados</button><button class="btn d" data-act="del-cliente" data-id="${esc(id)}">Excluir cliente</button></div></div>`;
   return `<p style="margin:0 0 8px"><a href="#clientes" class="sm">← Clientes</a></p>
@@ -581,16 +579,16 @@ let libP=null;
 function libPDF(){if(window.html2pdf)return Promise.resolve();if(!libP)libP=new Promise((ok,er)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';s.onload=ok;s.onerror=()=>{libP=null;er(new Error('não foi possível carregar o gerador de PDF'))};document.head.appendChild(s)});return libP}
 async function baixarPDF(html,nome){
   toast('Gerando PDF…');
-  const wrap=document.createElement('div');wrap.style.cssText='position:fixed;left:-10000px;top:0;width:794px;background:#fff';
+  const wrap=document.createElement('div');wrap.style.cssText='position:absolute;left:0;top:0;width:794px;background:#fff;z-index:-1;pointer-events:none';const sx=window.scrollX,sy=window.scrollY;window.scrollTo(0,0);
   wrap.innerHTML=`<div class="paper pdf">${html}</div>`;document.body.appendChild(wrap);
   try{
     await libPDF();
     const el=wrap.firstElementChild;el.querySelectorAll('[contenteditable]').forEach(x=>x.removeAttribute('contenteditable'));
-    const w=window.html2pdf().set({margin:[0,0,8,0],filename:nome,image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',windowWidth:794},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:['tr','li','h2','.ass','.avoid']}}).from(el);
+    const w=window.html2pdf().set({margin:[0,0,8,0],filename:nome,image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',windowWidth:794,scrollX:0,scrollY:0,height:el.scrollHeight,windowHeight:Math.max(el.scrollHeight,window.innerHeight)},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:['tr','li','h2','.ass','.avoid']}}).from(el);
     let dl=null;if(window.claude&&window.claude.use){try{dl=await window.claude.use('downloads')}catch(e){}}
     if(dl){const blob=await w.outputPdf('blob');await dl.save({filename:nome,data:blob})}else await w.save();
     toast('PDF pronto: '+nome);
-  }catch(e){toast('Erro ao gerar PDF: '+(e.message||e))}finally{wrap.remove()}
+  }catch(e){toast('Erro ao gerar PDF: '+(e.message||e))}finally{wrap.remove();window.scrollTo(sx,sy)}
 }
 const cab=(rot)=>`<div class="ph"><img src="${esc(docSrc())}" alt="Criar Araújo"><span>${esc(rot)}</span></div>`;
 
@@ -1226,7 +1224,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='prForm'){e.preventDefau
 ACOES.prospectar=a=>{const n=NICHOS.find(x=>norm(x[0]).includes(norm(a.nicho||'').split(' ')[0]));if(n)prosp.nicho=n[0];else{prosp.nicho=NICHOS[NICHOS.length-1][0];prosp.termo=a.nicho||''}if(a.cidade)prosp.cidade=a.cidade;setTimeout(buscarLeads,50);return {txt:'Prospecção iniciada: '+(a.nicho||prosp.nicho)+' em '+prosp.cidade,go:'prospeccao'}};
 
 /* ================= MENU DO CELULAR ================= */
-const MAIS=[['funil','Funil de vendas'],['prospeccao','Prospecção'],['whatsapp','WhatsApp'],['contratos','Contratos'],['relatorios','Relatórios'],['contas','Contas dos clientes'],['arquivos','Arquivos'],['tendencias','Tendências IA'],['ia','Criar IA'],['ajustes','Ajustes e backup']];
+const MAIS=[['funil','Funil de vendas'],['kanban','Kanban'],['prospeccao','Prospecção'],['pagamentos','Pagamentos'],['contratos','Contratos'],['contas','Contas dos clientes'],['relatorios','Relatórios'],['arquivos','Arquivos'],['tendencias','Tendências IA'],['ia','Criar IA'],['ajustes','Ajustes e backup']];
 function abrirMais(){abrir(`<h2>Menu</h2><div class="maisg">${MAIS.map(([k,l])=>`<a href="#${k}" class="mais" data-act="fechar-nav">${document.querySelector('#nav a[data-v="'+k+'"] svg')?.outerHTML||''}<span>${esc(l)}</span></a>`).join('')}</div><div class="ft"><button class="btn g" data-act="fechar">Fechar</button></div>`)}
 function abrirNovo(){abrir(`<h2>Adicionar</h2><div class="maisg"><button class="mais" data-act="novo-cliente">＋<span>Cliente</span></button><button class="mais" data-act="novo-trab">＋<span>Trabalho</span></button><button class="mais" data-act="novo-pag">＋<span>Pagamento</span></button><a class="mais" href="#contratos" data-act="fechar-nav">＋<span>Contrato</span></a><a class="mais" href="#prospeccao" data-act="fechar-nav">＋<span>Prospectar leads</span></a><button class="mais" data-act="nova-conta">＋<span>Conta de cliente</span></button></div><div class="ft"><button class="btn g" data-act="fechar">Fechar</button></div>`)}
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
@@ -1246,18 +1244,19 @@ let rzT;window.addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(a
 
 /* ---------- render ---------- */
 function rota(){return (location.hash||'#painel').slice(1)}
+const GRUPOS={funil:[['funil','Funil'],['kanban','Kanban'],['prospeccao','Prospecção'],['whatsapp','WhatsApp']],clientes:[['clientes','Clientes'],['contratos','Contratos'],['pagamentos','Pagamentos'],['contas','Contas dos clientes']]};
 function render(){
   if(modo==='carregando')return;
   if(modo==='login'){$('#modo').textContent='';if(!$('#login'))$('#main').innerHTML=vLogin();return}
   const li=$('#logoImg');if(!li.dataset.pad)li.dataset.pad=li.src;const lg=logoSrc();if(li.getAttribute('src')!==lg)li.src=lg;
   $('#modo').textContent=modo==='nuvem'?'● Salvo na nuvem':'● Modo local (só neste navegador)';
-  const r=rota(),v=r.startsWith('c-')?'clientes':r==='recibos'?'pagamentos':r;
-  document.querySelectorAll('.bnav a[data-v]').forEach(a=>a.classList.toggle('on',a.dataset.v===v));const bm=document.querySelector('.bnav [data-act=m-mais]');if(bm)bm.classList.toggle('on',!['painel','clientes','kanban','pagamentos'].includes(v));
+  const r=rota(),v0=r.startsWith('c-')?'clientes':r==='recibos'?'pagamentos':r,grp=Object.keys(GRUPOS).find(g=>GRUPOS[g].some(x=>x[0]===v0)),v=grp||v0;
+  document.querySelectorAll('.bnav a[data-v]').forEach(a=>a.classList.toggle('on',a.dataset.v===v||a.dataset.v===v0));const bm=document.querySelector('.bnav [data-act=m-mais]');if(bm)bm.classList.toggle('on',!['painel','clientes','kanban','pagamentos'].includes(v));
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
   const ae=document.activeElement,aid=ae&&ae.id,sel=ae&&ae.selectionStart,keep={};
   document.querySelectorAll('[data-keep]').forEach(e=>keep[e.id]=e.value);
   const V={painel:vPainel,clientes:vClientes,funil:vFunil,kanban:vKanban,pagamentos:vPagamentos,arquivos:vArquivos,ajustes:vAjustes,contratos:vContratos,relatorios:vRelatorios,contas:vContas,recibos:()=>{pagAba='recibos';return vPagamentos()},tendencias:vTendencias,ia:vIA,prospeccao:vProspeccao,whatsapp:vWhatsApp};
-  $('#main').innerHTML=r.startsWith('c-')?vCliente(r.slice(2)):(V[r]||vPainel)();
+  $('#main').innerHTML=(grp&&!r.startsWith('c-')?`<nav class="subt">${GRUPOS[grp].map(([k,l])=>`<a href="#${k}"${k===v0?' class="on"':''}>${l}</a>`).join('')}</nav>`:'')+(r.startsWith('c-')?vCliente(r.slice(2)):(V[r]||vPainel)());
   for(const k in keep){const e=document.getElementById(k);if(e)e.value=keep[k]}
   if(aid){const e=document.getElementById(aid);if(e&&e!==document.activeElement&&e.closest('#main')){e.focus();try{e.setSelectionRange(sel,sel)}catch(x){}}}
   ajustarPapel();
@@ -1278,7 +1277,7 @@ function excluirCliente(id){
 }
 function excluirSimples(col,id,nome){const o=S[col].find(x=>x.id===id);if(!o)return;fechar();remover(col,id);toast(nome+' excluído.',()=>salvar(col,o))}
 async function enviarArquivos(files,cid){
-  if(!assets||!files.length)return;const tid=$('#arqTrab')?.value||'';const st=$('#uplSt');let n=0;
+  if(!assets||!files.length)return;const uc=$('#upCli');if(uc)cid=uc.value;if(!cid){toast('Escolha o cliente antes de enviar.');return}const tid=$('#arqTrab')?.value||'';const st=$('#uplSt');let n=0;
   for(const f of files){
     if(st)st.textContent=`Enviando ${f.name} (${n+1}/${files.length})…`;
     try{const r=await assets.upload(f);await salvar('arquivos',{id:uid(),clienteId:cid,trabalhoId:tid,nome:f.name,tipo:tipoArq(r.contentType||f.type,f.name),assetId:r.id,url:r.url||'',storage:r.supa?'supa':'',tamanho:r.sizeBytes,criado:new Date().toISOString()});n++}
@@ -1287,8 +1286,8 @@ async function enviarArquivos(files,cid){
   const s2=$('#uplSt');if(s2)s2.textContent=n?`${n} arquivo(s) enviado(s).`:'';
 }
 function verArq(id){
-  const a=S.arquivos.find(x=>x.id===id);if(!a)return;const u=urlArq(a);
-  let body=a.tipo==='foto'?`<img src="${esc(u)}" alt="${esc(a.nome)}">`:a.tipo==='vídeo'?`<video src="${esc(u)}" controls playsinline></video>`:a.tipo==='pdf'?`<iframe src="${esc(u)}" title="${esc(a.nome)}"></iframe>`:`<div class="empty">${a.tipo==='link'?'Link externo':'Arquivo '+esc((a.tipo||'').toUpperCase())}<br><span class="sm">${esc(a.nome)}</span></div>`;
+  const a=S.arquivos.find(x=>x.id===id);if(!a)return;const u=urlArq(a);if(a.tipo==='html')setTimeout(async()=>{const f=$('#pvf');if(!f)return;try{f.srcdoc=await (await fetch(u)).text()}catch(e){f.srcdoc='<p style="font:14px sans-serif;padding:20px">Não foi possível carregar o arquivo.</p>'}},0);
+  let body=a.tipo==='foto'?`<img src="${esc(u)}" alt="${esc(a.nome)}">`:a.tipo==='vídeo'?`<video src="${esc(u)}" controls playsinline></video>`:a.tipo==='pdf'?`<iframe src="${esc(u)}" title="${esc(a.nome)}"></iframe>`:(a.tipo==='html'||(a.tipo==='link'&&/^https:\/\//i.test(u)))?`<div class="pvw"><button class="btn g s" data-act="pv-tam" data-t="pc">Computador</button><button class="btn g s" data-act="pv-tam" data-t="cel">Celular</button>${a.tipo==='link'?`<span class="sm mu" style="align-self:center">Se o site não aparecer, ele bloqueia pré-visualização: use “Abrir”.</span>`:''}</div><iframe class="pvf" id="pvf" title="Pré-visualização de ${esc(a.nome)}" sandbox="allow-scripts allow-forms allow-popups"${a.tipo==='link'?` src="${esc(u)}"`:''}></iframe>`:`<div class="empty">${a.tipo==='link'?'Link externo':'Arquivo '+esc((a.tipo||'').toUpperCase())}<br><span class="sm">${esc(a.nome)}</span></div>`;
   const link=a.tipo==='link'?(/^https:\/\//i.test(u)?u:''):u;
   abrir(`<h2>${esc(a.nome)}</h2><p class="mu sm" style="margin-top:-8px">${esc(cliNome(a.clienteId))}${a.trabalhoId&&trab(a.trabalhoId)?' · '+esc(trab(a.trabalhoId).titulo):''}${a.tamanho?' · '+(a.tamanho/1048576).toFixed(1)+' MB':''} · ${esc(fd(a.criado))}</p><div class="viewer">${body}</div><div class="ft"><button class="btn d" data-act="del-arq" data-id="${esc(a.id)}" style="margin-right:auto">Excluir</button>${link?`<a class="btn g" href="${esc(link)}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Abrir em nova aba</a>`:''}<button class="btn" data-act="fechar">Fechar</button></div>`,true);
 }
@@ -1333,6 +1332,8 @@ document.addEventListener('click',e=>{
   if(a==='aba'){aba=el.dataset.k;render()}
   if(a==='add-nota'){const t=$('#notaTxt');const v=t.value.trim();if(!v){t.focus();return}t.value='';salvar('notas',{id:uid(),clienteId:el.dataset.cli,texto:v,criado:new Date().toISOString()})}
   if(a==='del-nota')excluirSimples('notas',id,'Anotação');
+  if(a==='novo-link-geral'){const cid=$('#upCli')?.value;if(!cid){toast('Escolha o cliente primeiro.');return}form('link',null,{clienteId:cid,trabalhoId:''})}
+  if(a==='pv-tam'){const f=$('#pvf');if(f)f.classList.toggle('cel',el.dataset.t==='cel')}
   if(a==='add-link')form('link',null,{clienteId:el.dataset.cli,trabalhoId:$('#arqTrab')?.value||''});
   if(a==='ver-arq')verArq(id);
   if(a==='del-arq'){const f=S.arquivos.find(x=>x.id===id);confirmar(`Excluir “${f.nome}” definitivamente?`,()=>{remover('arquivos',id);if(f.assetId&&assets)assets.delete(f.assetId).catch(()=>{});toast('Arquivo excluído.')})}
@@ -1396,12 +1397,12 @@ init();
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.claude){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 /* ================= ASSINATURA DIGITAL (Autentique) ================= */
 async function pdfBase64(html){
-  const wrap=document.createElement('div');wrap.style.cssText='position:fixed;left:-10000px;top:0;width:794px;background:#fff';
+  const wrap=document.createElement('div');wrap.style.cssText='position:absolute;left:0;top:0;width:794px;background:#fff;z-index:-1;pointer-events:none';const sx=window.scrollX,sy=window.scrollY;window.scrollTo(0,0);
   wrap.innerHTML=`<div class="paper pdf">${html}</div>`;document.body.appendChild(wrap);
   try{await libPDF();const el=wrap.firstElementChild;el.querySelectorAll('[contenteditable]').forEach(x=>x.removeAttribute('contenteditable'));
-    const blob=await window.html2pdf().set({margin:[0,0,8,0],image:{type:'jpeg',quality:.92},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',windowWidth:794},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:['tr','li','h2','.assn','.avoid']}}).from(el).outputPdf('blob');
+    const blob=await window.html2pdf().set({margin:[0,0,8,0],image:{type:'jpeg',quality:.92},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',windowWidth:794,scrollX:0,scrollY:0,height:el.scrollHeight,windowHeight:Math.max(el.scrollHeight,window.innerHeight)},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:['tr','li','h2','.assn','.avoid']}}).from(el).outputPdf('blob');
     const buf=new Uint8Array(await blob.arrayBuffer());let s='';for(let i=0;i<buf.length;i+=32768)s+=String.fromCharCode.apply(null,buf.subarray(i,i+32768));return btoa(s)}
-  finally{wrap.remove()}
+  finally{wrap.remove();window.scrollTo(sx,sy)}
 }
 async function chamarFn(nome,body){
   const {data,error}=await sb.functions.invoke(nome,{body});
@@ -1436,7 +1437,7 @@ function linhaSig(s,o){
   const st=s.assinado?'<span class="tag ok">assinou</span>':s.recusado?'<span class="tag bad">recusou</span>':s.visto?'<span class="tag wa">abriu</span>':'<span class="tag">aguardando</span>';
   const msg=`Olá, ${(s.nome||'').split(' ')[0]}! Segue o link para assinar o contrato com a Criar Araújo: ${s.link}`;
   const tel=s.papel==='contratante'?telWa((cli(o.clienteId)||{}).telefone):'';
-  return `<div class="li"><div><b>${esc(s.nome||s.email||'Signatário')}</b> ${st}<div class="sm mu">${esc(s.papel||'')}${s.email?' · '+esc(s.email):''}</div></div><div class="bar">${s.link&&!s.assinado?`<button class="btn g s" data-act="as-copiar" data-t="${esc(s.link)}">Copiar link</button>${tel?`<a class="btn s" href="https://wa.me/${tel}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a>`:''}`:''}</div></div>`;
+  return `<div class="li"><div><b>${esc(s.nome||s.email||'Signatário')}</b> ${st}<div class="sm mu">${esc(s.papel||'')}${s.email?' · '+esc(s.email):''}</div></div><div class="bar">${s.link&&!s.assinado?`<button class="btn g s" data-act="as-copiar" data-t="${esc(s.link)}">Copiar link</button>${s.papel==='contratante'&&(waChatDo(o.clienteId)||tel)?`<button class="btn s" data-act="as-wa" data-id="${esc(o.id)}" data-t="${esc(msg)}">Enviar no WhatsApp</button>`:''}`:''}</div></div>`;
 }
 async function enviarAssinatura(id){
   const o=S.contratos.find(x=>x.id===id);const f=$('#asForm');const b=$('#asEnviar');const err=$('#asErr');
@@ -1548,7 +1549,7 @@ function waDet(at,tags){
     ${linha('Valor',`<input data-wacli="valor" type="number" min="0" step="0.01" placeholder="+ valor" value="${esc(c.valor||'')}">`)}
     ${linha('Responsável',`<input data-wacli="atendente" placeholder="Quem atende" value="${esc(c.atendente||'')}">`)}
     ${linha('Criado',esc(fd(c.criado)||'—'))}
-    <p class="sm" style="margin:6px 0 0"><a href="#c-${esc(c.id)}">Abrir ficha do cliente →</a> · <a href="#" data-act="wa-desv">desvincular</a></p>${etiq}${anot}`;
+    <p class="sm" style="margin:6px 0 0"><a href="#c-${esc(c.id)}">Abrir ficha do cliente →</a> · <a href="#" data-act="wa-desv">desvincular</a></p>${waContratos(c,at)}${etiq}${anot}`;
 }
 async function waCriarCard(at,clienteId){const id=uid();await salvar('trabalhos',{id,clienteId,titulo:'WhatsApp – '+(cli(clienteId)?.nome||at.nome),status:'afazer',prioridade:'media',descricao:'Conversa do WhatsApp. Última mensagem: '+String(at.ultima||'').slice(0,400),criado:new Date().toISOString(),origem:'whatsapp',waChat:at.chatId});return id}
 document.addEventListener('change',e=>{
@@ -1571,6 +1572,17 @@ document.addEventListener('click',async e=>{
   if(a==='wa-nota'){const t=$('#waNota');const v=t.value.trim();if(!v){t.focus();return}t.value='';const c=cli(at.clienteId);
     if(c)salvar('notas',{id:uid(),clienteId:c.id,texto:v,criado:new Date().toISOString()});else waSalvarChat(at.chatId,{notas:[...(at.notas||[]),{id:uid(),txt:v,em:new Date().toISOString()}]})}
   if(a==='wa-rmnota'){if(el.dataset.cli)remover('notas',el.dataset.id);else waSalvarChat(at.chatId,{notas:(at.notas||[]).filter(n=>n.id!==el.dataset.id)})}
+});
+function waChatDo(cid){const c=wa.chats.find(x=>x.clienteId===cid);if(c)return c.chatId;const t=telWa((cli(cid)||{}).telefone);return t?t+'@c.us':''}
+async function waMandar(cid,texto){const chatId=waChatDo(cid);if(!chatId)throw new Error('cliente sem WhatsApp cadastrado');
+  try{await chamarFn('whatsapp',{acao:'enviar',chatId,texto});return 'crm'}
+  catch(e){const t=telWa((cli(cid)||{}).telefone);if(t){window.open('https://wa.me/'+t+'?text='+encodeURIComponent(texto),'_blank','noopener');return 'wa.me'}throw e}}
+function waContratos(c,at){const CT=S.contratos.filter(o=>o.clienteId===c.id);
+  return `<h4>Contratos</h4>${CT.length?CT.map(o=>{const lk=o.assinatura&&(o.assinatura.signatarios||[]).find(x=>x.papel==='contratante');return `<div class="li" style="padding:6px 0"><div><b class="sm">${esc(MOD[o.modelo]?.curto||MOD[o.modelo]?.nome||'Contrato')}</b> ${tagCt(o.status)}</div><div class="bar">${!o.assinatura?`<button class="btn g s" data-act="as-abrir" data-id="${esc(o.id)}">Assinar</button>`:lk&&lk.link&&!lk.assinado?`<button class="btn s" data-act="wa-ctlink" data-id="${esc(o.id)}">Mandar link aqui</button>`:`<button class="btn g s" data-act="as-abrir" data-id="${esc(o.id)}">Ver</button>`}</div></div>`}).join(''):'<p class="mu sm">Nenhum contrato.</p>'}<p class="sm"><a href="#contratos">+ Novo contrato</a></p>`}
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
+  if(a==='as-wa'){const o=S.contratos.find(x=>x.id===el.dataset.id);if(!o)return;el.disabled=true;try{const r=await waMandar(o.clienteId,el.dataset.t);toast(r==='crm'?'Link enviado pelo WhatsApp do CRM.':'Abrimos o WhatsApp com a mensagem pronta.')}catch(err){toast('WhatsApp: '+(err.message||err))}el.disabled=false}
+  if(a==='wa-ctlink'){const o=S.contratos.find(x=>x.id===el.dataset.id);const at=wa.chats.find(x=>x.chatId===wa.atual);const lk=o&&(o.assinatura?.signatarios||[]).find(x=>x.papel==='contratante');if(!o||!at||!lk)return;el.disabled=true;
+    try{await chamarFn('whatsapp',{acao:'enviar',chatId:at.chatId,texto:`Olá, ${(lk.nome||'').split(' ')[0]}! Segue o link para assinar o contrato com a Criar Araújo: ${lk.link}`});toast('Link enviado na conversa.');setTimeout(()=>waTick(false),1200)}catch(err){toast('Não enviado: '+(err.message||err))}el.disabled=false}
 });
 document.addEventListener('input',e=>{if(e.target.id==='waBusca'){wa.busca=e.target.value;render()}});
 document.addEventListener('keydown',e=>{if(e.target.id==='waTxt'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#waForm').requestSubmit()}});
