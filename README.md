@@ -1,5 +1,9 @@
 # Criar Araújo CRM
 
-CRM para a Criar Araújo (produção audiovisual e marketing): clientes, trabalhos, pagamentos, arquivos (fotos, vídeos, PDF, HTML), anotações, funil de vendas e kanban de produção (Pré-produção → Gravação → Edição → Entregue).
+CRM da Criar Araújo (produção audiovisual e marketing): clientes, trabalhos, pagamentos, arquivos (fotos, vídeos, PDF, HTML), anotações, funil de vendas e kanban de produção (Pré-produção → Gravação → Edição → Entregue).
 
-É uma página única (`index.html`). Publicada como artefato no Claude, ela salva os dados na nuvem e aceita envio de arquivos. Aberta direto no navegador, funciona em modo local (os dados ficam só naquele navegador e não dá para enviar arquivos).
+**Acesse:** https://kauanaraujo698-code.github.io/criararaujo-crm/
+
+- Login com e-mail e senha; dados e arquivos salvos no Supabase (projeto `criararaujo-crm`), protegidos por regras de segurança: cada conta só vê os próprios dados.
+- A chave usada no código é a chave pública (anon) do Supabase, feita para ficar no navegador.
+- Também funciona como artefato no Claude, salvando no armazenamento do próprio Claude.

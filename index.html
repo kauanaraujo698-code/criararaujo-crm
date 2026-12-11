@@ -155,6 +155,7 @@ tr.ck{cursor:pointer}tr.ck:hover td{background:var(--zn)}
 <div class="ov-bg" id="ov"><div class="md" id="md" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="tbtn" hidden>Desfazer</button></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -181,30 +182,59 @@ const trab=id=>S.trabalhos.find(t=>t.id===id);
 const cliNome=id=>cli(id)?.nome||'Sem cliente';
 const atrasado=p=>p.status!=='pago'&&p.vencimento&&p.vencimento<hoje();
 const servicos=()=>String(S.config.servicos||'').split(',').map(s=>s.trim()).filter(Boolean);
-const urlArq=a=>a.url||(a.assetId?'/_blob/'+a.assetId:a.link||'');
+const urlArq=a=>a.storage==='supa'?(SIGN[a.assetId]||''):(a.url||(a.assetId?'/_blob/'+a.assetId:a.link||''));
+const logoSrc=()=>{const pd=document.getElementById('logoImg').dataset.pad;return S.config.logoPath?(SIGN[S.config.logoPath]||pd):S.config.logoId?'/_blob/'+S.config.logoId:pd};
 const tipoArq=(ct,nome)=>{ct=ct||'';nome=(nome||'').toLowerCase();if(ct.startsWith('image/'))return'foto';if(ct.startsWith('video/'))return'vídeo';if(ct.includes('pdf')||nome.endsWith('.pdf'))return'pdf';if(ct.includes('html')||/\.html?$/.test(nome))return'html';return'outro'};
 
 /* ---------- armazenamento ---------- */
 function lsLoad(){try{const o=JSON.parse(localStorage.getItem(LS)||'{}');COLS.forEach(c=>S[c]=o[c]||[]);if(o.config)Object.assign(S.config,o.config)}catch(e){}}
 function lsSave(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+/* Supabase (versão do GitHub Pages) */
+const SUPA_URL='https://aacqnlqoodsqnoitoesn.supabase.co',SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhY3FubHFvb2RzcW5vaXRvZXNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5ODM4NzgsImV4cCI6MjExMjU1OTg3OH0.gthGZWKdTd0tjx5En-yef7HTh1uLk9O57ouAtwU3I2A';
+let sb=null,sbUser=null;const SIGN={};
+const BKT='arquivos';
+const supaAssets={
+  async upload(f){const safe=f.name.normalize('NFD').replace(/[^\w.-]+/g,'_').slice(-80);const p=sbUser.id+'/'+Date.now()+'-'+safe;const {error}=await sb.storage.from(BKT).upload(p,f,{contentType:f.type||undefined});if(error)throw error;const {data}=await sb.storage.from(BKT).createSignedUrl(p,86400);if(data)SIGN[p]=data.signedUrl;return {id:p,url:'',sizeBytes:f.size,contentType:f.type,supa:true}},
+  async delete(p){await sb.storage.from(BKT).remove([p])}
+};
+async function sbSet(col,id,d){const {error}=await sb.from('registros').upsert({col,id,data:d,user_id:sbUser.id,atualizado:new Date().toISOString()},{onConflict:'user_id,col,id'});if(error)throw error}
+async function carregarSupa(){
+  const {data,error}=await sb.from('registros').select('col,id,data');
+  if(error){toast('Erro ao carregar: '+error.message);return}
+  COLS.forEach(c=>S[c]=[]);
+  (data||[]).forEach(r=>{if(r.col==='config')Object.assign(S.config,r.data);else if(S[r.col])S[r.col].push({...r.data,id:r.id})});
+  render();assinar();
+}
+async function assinar(){
+  const ps=[...S.arquivos.filter(a=>a.storage==='supa').map(a=>a.assetId),S.config.logoPath].filter(p=>p&&!SIGN[p]);
+  if(!ps.length||!sb)return;
+  const {data}=await sb.storage.from(BKT).createSignedUrls(ps,86400);
+  (data||[]).forEach(d=>{if(d.signedUrl)SIGN[d.path]=d.signedUrl});render();
+}
 async function salvar(col,obj){
   const i=S[col].findIndex(x=>x.id===obj.id);if(i>=0)S[col][i]=obj;else S[col].push(obj);
   render();
-  if(db){try{const {id,...d}=obj;await db.doc(col+'/'+id).set(d)}catch(e){toast('Não foi possível salvar: '+(e.message||e))}}else lsSave();
+  try{const {id,...d}=obj;if(db)await db.doc(col+'/'+id).set(d);else if(sb){await sbSet(col,id,d);if(col==='arquivos')assinar()}else lsSave()}catch(e){toast('Não foi possível salvar: '+(e.message||e))}
 }
 async function remover(col,id){
   S[col]=S[col].filter(x=>x.id!==id);render();
-  if(db){try{await db.doc(col+'/'+id).delete()}catch(e){toast('Não foi possível excluir: '+(e.message||e))}}else lsSave();
+  try{if(db)await db.doc(col+'/'+id).delete();else if(sb){const {error}=await sb.from('registros').delete().match({col,id});if(error)throw error}else lsSave()}catch(e){toast('Não foi possível excluir: '+(e.message||e))}
 }
 async function salvarConfig(c){
   Object.assign(S.config,c);render();
-  if(db){try{await db.doc('config/geral').set({...S.config})}catch(e){toast('Erro: '+(e.message||e))}}else lsSave();
+  try{if(db)await db.doc('config/geral').set({...S.config});else if(sb){await sbSet('config','geral',{...S.config});assinar()}else lsSave()}catch(e){toast('Erro: '+(e.message||e))}
 }
 function ouvir(){
   COLS.forEach(c=>{try{db.collection(c).onSnapshot(sn=>{S[c]=sn.docs.map(d=>({...d.data(),id:d.id}));render()},e=>toast('Erro ao ler '+c+': '+(e.message||e)))}catch(e){}});
   try{db.doc('config/geral').onSnapshot(sn=>{if(sn.exists)Object.assign(S.config,sn.data());render()},()=>{})}catch(e){}
 }
-
+function vLogin(){
+  return `<div class="pn" style="max-width:420px;margin:6vh auto"><img src="${$('#logoImg').dataset.pad||$('#logoImg').src}" alt="Criar Araújo" style="height:70px;display:block;margin:0 auto 14px"><h2 style="font-size:24px;text-align:center;margin-bottom:6px">Entrar no CRM</h2><p class="mu sm" style="text-align:center;margin:0 0 16px">Seus dados ficam salvos na nuvem e aparecem em qualquer dispositivo.</p>
+  <form id="login" class="fm" style="grid-template-columns:1fr"><label>E-mail<input type="email" name="email" autocomplete="email" required></label><label>Senha<input type="password" name="senha" autocomplete="current-password" minlength="6" required></label><button class="btn" type="submit" data-m="entrar">Entrar</button><div class="bar" style="justify-content:space-between"><button class="btn g s" type="button" data-act="criar-conta">Criar conta</button><button class="btn g s" type="button" data-act="esqueci">Esqueci a senha</button></div></form><p id="lmsg" class="sm" style="margin:12px 0 0"></p></div>`;
+}
+function lval(){const f=$('#login');return {email:f.email.value.trim(),senha:f.senha.value}}
+function lmsg(t,bad){const m=$('#lmsg');if(m){m.textContent=t;m.style.color=bad?'var(--bad)':'var(--ok)'}}
+const voltar=()=>location.origin+location.pathname;
 /* ---------- toast / modal ---------- */
 let tT,undoFn=null;
 function toast(m,undo){$('#tmsg').textContent=m;undoFn=undo||null;$('#tbtn').hidden=!undo;$('#toast').classList.add('on');clearTimeout(tT);tT=setTimeout(()=>$('#toast').classList.remove('on'),undo?7000:3500)}
@@ -362,17 +392,18 @@ function vCliente(id){
 }
 
 function vAjustes(){
-  return `<div class="hd"><div><h2>Ajustes e backup</h2><p>${modo==='nuvem'?'Seus dados ficam salvos com segurança junto a esta página e aparecem em qualquer dispositivo.':'Modo local: os dados ficam só neste navegador. Abra pelo link publicado para salvar na nuvem.'}</p></div></div>
+  return `<div class="hd"><div><h2>Ajustes e backup</h2><p>${modo==='nuvem'?'Seus dados ficam salvos na nuvem e aparecem em qualquer dispositivo.'+(sbUser?' Conectado como '+esc(sbUser.email)+'.':''):'Modo local: os dados ficam só neste navegador. Abra pelo link publicado para salvar na nuvem.'}</p></div></div>
   <div class="g2"><div class="pn"><h3>Seu negócio</h3><form id="cfg" class="fm"><label class="full">Nome do CRM / empresa<input name="nome" value="${esc(S.config.nome)}"></label><label>Moeda<select name="moeda">${opts([['BRL','Real (R$)'],['PYG','Guarani (₲)'],['USD','Dólar (US$)'],['EUR','Euro (€)'],['ARS','Peso argentino']],S.config.moeda)}</select></label><label class="full">Tipos de serviço (separados por vírgula)<textarea name="servicos">${esc(S.config.servicos)}</textarea></label></form><div class="ft"><button class="btn" data-act="salvar-cfg">Salvar ajustes</button></div></div>
-  <div class="pn"><h3>Logo</h3><div class="bar" style="align-items:center">${S.config.logoId?`<img src="/_blob/${esc(S.config.logoId)}" alt="Logo atual" style="height:64px;background:#000;border-radius:8px;padding:6px">`:'<img src="'+$('#logoImg').dataset.pad+'" alt="Logo atual" style="height:64px;background:#000;border-radius:8px;padding:6px"><span class="mu sm">Logo padrão da Criar Araújo. Envie outro para substituir.</span>'}</div><div class="bar" style="margin-top:12px">${assets?`<label class="btn" style="display:inline-flex;align-items:center">Enviar logo (PNG transparente)<input type="file" id="logoUp" accept="image/*" hidden></label>`:'<span class="mu sm">O envio do logo funciona na página publicada.</span>'}${S.config.logoId?'<button class="btn g" data-act="tirar-logo">Remover</button>':''}</div></div>
-  <div class="pn"><h3>Backup</h3><p class="mu sm">Copie todos os dados como texto (JSON) para guardar em outro lugar, ou cole um backup para restaurar.</p><div class="bar"><button class="btn" data-act="exportar">Copiar backup</button><button class="btn g" data-act="importar">Restaurar backup</button></div><p class="sm mu" style="margin-top:14px">${S.clientes.length} clientes · ${S.trabalhos.length} trabalhos · ${S.pagamentos.length} pagamentos · ${S.arquivos.length} arquivos · ${S.notas.length} anotações</p></div></div>`;
+  <div class="pn"><h3>Logo</h3><div class="bar" style="align-items:center">${S.config.logoId||S.config.logoPath?`<img src="${esc(logoSrc())}" alt="Logo atual" style="height:64px;background:#000;border-radius:8px;padding:6px">`:'<img src="'+$('#logoImg').dataset.pad+'" alt="Logo atual" style="height:64px;background:#000;border-radius:8px;padding:6px"><span class="mu sm">Logo padrão da Criar Araújo. Envie outro para substituir.</span>'}</div><div class="bar" style="margin-top:12px">${assets?`<label class="btn" style="display:inline-flex;align-items:center">Enviar logo (PNG transparente)<input type="file" id="logoUp" accept="image/*" hidden></label>`:'<span class="mu sm">O envio do logo funciona na página publicada.</span>'}${S.config.logoId||S.config.logoPath?'<button class="btn g" data-act="tirar-logo">Remover</button>':''}</div></div>
+  <div class="pn"><h3>Backup</h3><p class="mu sm">Copie todos os dados como texto (JSON) para guardar em outro lugar, ou cole um backup para restaurar.</p><div class="bar"><button class="btn" data-act="exportar">Copiar backup</button>${sbUser?'<button class="btn d" data-act="sair">Sair da conta</button>':''}<button class="btn g" data-act="importar">Restaurar backup</button></div><p class="sm mu" style="margin-top:14px">${S.clientes.length} clientes · ${S.trabalhos.length} trabalhos · ${S.pagamentos.length} pagamentos · ${S.arquivos.length} arquivos · ${S.notas.length} anotações</p></div></div>`;
 }
 
 /* ---------- render ---------- */
 function rota(){return (location.hash||'#painel').slice(1)}
 function render(){
   if(modo==='carregando')return;
-  const li=$('#logoImg');if(!li.dataset.pad)li.dataset.pad=li.src;const lg=S.config.logoId?'/_blob/'+S.config.logoId:li.dataset.pad;if(li.getAttribute('src')!==lg)li.src=lg;
+  if(modo==='login'){if(!$('#login'))$('#main').innerHTML=vLogin();return}
+  const li=$('#logoImg');if(!li.dataset.pad)li.dataset.pad=li.src;const lg=logoSrc();if(li.getAttribute('src')!==lg)li.src=lg;
   $('#modo').textContent=modo==='nuvem'?'● Salvo na nuvem':'● Modo local (só neste navegador)';
   const r=rota(),v=r.startsWith('c-')?'clientes':r;
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
@@ -402,7 +433,7 @@ async function enviarArquivos(files,cid){
   if(!assets||!files.length)return;const tid=$('#arqTrab')?.value||'';const st=$('#uplSt');let n=0;
   for(const f of files){
     if(st)st.textContent=`Enviando ${f.name} (${n+1}/${files.length})…`;
-    try{const r=await assets.upload(f);await salvar('arquivos',{id:uid(),clienteId:cid,trabalhoId:tid,nome:f.name,tipo:tipoArq(r.contentType||f.type,f.name),assetId:r.id,url:r.url,tamanho:r.sizeBytes,criado:new Date().toISOString()});n++}
+    try{const r=await assets.upload(f);await salvar('arquivos',{id:uid(),clienteId:cid,trabalhoId:tid,nome:f.name,tipo:tipoArq(r.contentType||f.type,f.name),assetId:r.id,url:r.url||'',storage:r.supa?'supa':'',tamanho:r.sizeBytes,criado:new Date().toISOString()});n++}
     catch(e){toast(`${f.name}: ${e.message||'não foi possível enviar'}`)}
   }
   const s2=$('#uplSt');if(s2)s2.textContent=n?`${n} arquivo(s) enviado(s).`:'';
@@ -458,11 +489,17 @@ document.addEventListener('click',e=>{
   if(a==='ver-arq')verArq(id);
   if(a==='del-arq'){const f=S.arquivos.find(x=>x.id===id);confirmar(`Excluir “${f.nome}” definitivamente?`,()=>{remover('arquivos',id);if(f.assetId&&assets)assets.delete(f.assetId).catch(()=>{});toast('Arquivo excluído.')})}
   if(a==='exemplo')exemplo();
-  if(a==='tirar-logo'){salvarConfig({logoId:''});toast('Logo removido.')}
+  if(a==='sair'&&sb){sb.auth.signOut()}
+  if(a==='criar-conta'&&sb){const v=lval();if(!v.email||v.senha.length<6){lmsg('Informe e-mail e uma senha com 6+ caracteres.',1);return}lmsg('Criando conta…');sb.auth.signUp({email:v.email,password:v.senha,options:{emailRedirectTo:voltar()}}).then(({data,error})=>{if(error)lmsg(error.message,1);else if(!data.session)lmsg('Conta criada! Abra o e-mail de confirmação que enviamos e depois volte aqui para entrar.')})}
+  if(a==='esqueci'&&sb){const v=lval();if(!v.email){lmsg('Digite seu e-mail acima.',1);return}sb.auth.resetPasswordForEmail(v.email,{redirectTo:voltar()}).then(({error})=>lmsg(error?error.message:'Enviamos um link para redefinir a senha.',!!error))}
+  if(a==='nova-senha'&&sb){const s=$('#ns').value;if(s.length<6){$('#nserr').textContent='Mínimo 6 caracteres.';return}sb.auth.updateUser({password:s}).then(({error})=>{if(error)$('#nserr').textContent=error.message;else{fechar();toast('Senha alterada.')}})}
+  if(a==='tirar-logo'){salvarConfig({logoId:'',logoPath:''});toast('Logo removido.')}
   if(a==='salvar-cfg'){const o={};$('#cfg').querySelectorAll('[name]').forEach(x=>o[x.name]=x.value.trim());salvarConfig(o);toast('Ajustes salvos.')}
   if(a==='exportar'){const txt=JSON.stringify({config:S.config,...Object.fromEntries(COLS.map(c=>[c,S[c]]))},null,1);abrir(`<h2>Backup</h2><p class="mu sm">Guarde este texto num arquivo .json ou numa nota.</p><textarea id="bk" style="min-height:260px;font-size:12px" readonly>${esc(txt)}</textarea><div class="ft"><button class="btn g" data-act="fechar">Fechar</button><button class="btn" id="cpy">Copiar</button></div>`);$('#cpy').onclick=()=>{navigator.clipboard.writeText(txt).then(()=>toast('Backup copiado.'),()=>{$('#bk').select();toast('Selecionado — use Ctrl+C para copiar.')})}}
   if(a==='importar'){abrir(`<h2>Restaurar backup</h2><p class="mu sm">Cole o texto do backup. Os registros serão adicionados ou atualizados (nada é apagado).</p><textarea id="imp" style="min-height:220px;font-size:12px"></textarea><p id="ierr" class="sm" style="color:var(--bad)"></p><div class="ft"><button class="btn g" data-act="fechar">Cancelar</button><button class="btn" id="impOk">Restaurar</button></div>`);$('#impOk').onclick=()=>{try{const o=JSON.parse($('#imp').value);let n=0;COLS.forEach(c=>(o[c]||[]).forEach(x=>{if(x&&x.id){salvar(c,x);n++}}));if(o.config)salvarConfig(o.config);fechar();toast(n+' registros restaurados.')}catch(err){$('#ierr').textContent='Texto inválido: não é um backup JSON.'}}}
 });
+document.addEventListener('submit',e=>{if(e.target.id!=='login'||!sb)return;e.preventDefault();const v=lval();lmsg('Entrando…');sb.auth.signInWithPassword({email:v.email,password:v.senha}).then(({error})=>{if(error)lmsg(error.message==='Invalid login credentials'?'E-mail ou senha incorretos.':error.message,1)})});
+document.addEventListener('visibilitychange',()=>{if(sb&&sbUser&&document.visibilityState==='visible')carregarSupa()});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.fl[data-act]')){verArq(e.target.dataset.id)}});
 document.addEventListener('input',e=>{if(e.target.id==='busca'){busca=e.target.value;render()}});
 document.addEventListener('change',e=>{
@@ -472,7 +509,7 @@ document.addEventListener('change',e=>{
   if(t.id==='fPag'){fPag=t.value;render()}
   if(t.id==='fTipo'){fTipo=t.value;render()}
   if(t.id==='etapaCli'){moverCli(t.dataset.id,t.value);toast('Etapa atualizada.')}
-  if(t.id==='logoUp'&&t.files[0]&&assets){const f=t.files[0];toast('Enviando logo…');assets.upload(f).then(r=>{salvarConfig({logoId:r.id});toast('Logo atualizado.')},err=>toast(err.message||'Não foi possível enviar o logo.'));t.value=''}
+  if(t.id==='logoUp'&&t.files[0]&&assets){const f=t.files[0];toast('Enviando logo…');assets.upload(f).then(r=>{salvarConfig(r.supa?{logoPath:r.id,logoId:''}:{logoId:r.id,logoPath:''});toast('Logo atualizado.')},err=>toast(err.message||'Não foi possível enviar o logo.'));t.value=''}
   if(t.id==='upl'){enviarArquivos([...t.files],$('#drop').dataset.cli);t.value=''}
 });
 /* arrastar e soltar */
@@ -495,6 +532,15 @@ async function init(){
     try{db=await c.use('db')}catch(e){db=null}
     clearTimeout(tm);
     if(db){modo='nuvem';try{assets=await c.use('assets')}catch(e){assets=null}ouvir()}else{modo='local';lsLoad()}
+  }else if(SUPA_URL.startsWith('https://')&&window.supabase){
+    sb=window.supabase.createClient(SUPA_URL,SUPA_KEY);
+    modo='login';
+    sb.auth.onAuthStateChange((ev,ses)=>{
+      if(ev==='PASSWORD_RECOVERY')setTimeout(()=>abrir(`<h2>Nova senha</h2><label class="sm">Digite a nova senha<input type="password" id="ns" minlength="6" autocomplete="new-password"></label><p id="nserr" class="sm" style="color:var(--bad)"></p><div class="ft"><button class="btn" data-act="nova-senha">Salvar senha</button></div>`),0);
+      if(ses&&ses.user){if(!sbUser||sbUser.id!==ses.user.id){sbUser=ses.user;modo='nuvem';assets=supaAssets;$('#main').innerHTML='<div class="empty">Carregando seus dados…</div>';setTimeout(carregarSupa,0)}}
+      else{sbUser=null;assets=null;modo='login';COLS.forEach(c=>S[c]=[]);$('#main').innerHTML='';render()}
+    });
+    return;
   }else{modo='local';lsLoad()}
   render();
 }
