@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Criar Araújo CRM</title>
+<meta name="claude:search" content="CRM da Criar Araújo, produtora audiovisual e de marketing:  cadastro de clientes, trabalhos, pagamentos, arquivos (PDF, HTML, vídeos, fotos) e anotações. Inclui funil de vendas e quadro kanban para acompanhar o que é feito para cada cliente. Visual de set de filmagem, preto com vermelho REC, com o kanban organizado em pré-produção, gravação, edição e entrega.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: estúdio da Criar Araújo — set de filmagem, direto e confiante
+   IDEA: monitor de câmera / claquete: indicador REC, cenas e takes
+   PICTURE: o próprio sistema (painel, funil, kanban de produção) é a imagem
+   COLOUR+TYPE: preto de estúdio, vermelho REC #e5242b, branco quente; Oswald + Inter
+   LAYOUT: faixa de monitor no topo, barra lateral, área de trabalho em grade */
+:root{color-scheme:dark;--bg:#0c0c0e;--pn:#16161a;--ink:#f3f1ec;--mu:#a19e96;--ln:#2b2b31;--zn:#1e1e23;--pri:#e5242b;--strip:#050506;--ok:#3ccf8e;--wa:#f5b82e;--bad:#ff5a5f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Oswald,Inter,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0!important;padding:3px 0!important;padding-inline-start:8em!important;text-align:start!important}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mu)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<style>
+.top{background:var(--strip);border-bottom:2px solid var(--pri);color:#fff;display:flex;align-items:center;gap:12px;padding:10px max(2vw,14px);position:sticky;top:0;z-index:20}
+.top h1{font-size:20px;flex:1;display:flex;align-items:center;gap:12px;letter-spacing:.02em}
+.top h1 img{height:34px;width:auto;display:block}
+.rec{display:inline-flex;align-items:center;gap:6px;font:600 12px Oswald,sans-serif;color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:5px;padding:3px 8px;letter-spacing:.08em}
+.rec i{width:9px;height:9px;border-radius:50%;background:var(--pri);animation:pisca 1.2s steps(2) infinite}
+@keyframes pisca{50%{opacity:.15}}
+.top h1 i{width:26px;height:26px;border:2px solid #fff;border-radius:6px;display:grid;place-items:center;font-style:normal;font-size:13px}
+.qa{display:flex;gap:6px;flex-wrap:wrap}
+.qa button{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:8px;padding:7px 11px;min-height:38px;cursor:pointer;font-weight:500;font-size:14px}
+.qa button:hover{background:rgba(255,255,255,.24)}
+.modo{font-size:12px;opacity:.85;white-space:nowrap}
+.shell{display:grid;grid-template-columns:210px minmax(0,1fr);min-height:calc(100vh - 58px)}
+nav.side{border-right:1px solid var(--ln);background:var(--pn);padding:14px 10px;display:flex;flex-direction:column;gap:2px;position:sticky;top:58px;height:calc(100vh - 58px)}
+nav.side a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:var(--ink);text-decoration:none;font-weight:500;min-height:42px}
+nav.side a svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8}
+nav.side a:hover{background:var(--zn)}
+nav.side a.on{background:var(--pri);color:#fff}
+main{padding:22px clamp(14px,2.4vw,32px) 60px;max-width:1400px;width:100%}
+@media(max-width:760px){.shell{display:block}nav.side{position:sticky;top:58px;z-index:15;height:auto;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--ln);padding:6px}nav.side a{flex:none;padding:8px 12px}.modo{display:none}.qa .lb{display:none}}
+</style>
+<header class="top">
+  <h1><img id="logoImg" alt="" hidden><i id="logoTxt">CA</i><span id="nomeApp">Criar Araújo CRM</span><span class="rec"><i></i>REC</span></h1>
+  <span class="modo" id="modo">Carregando…</span>
+  <div class="qa">
+    <button data-act="novo-cliente">+ <span class="lb">Cliente</span></button>
+    <button data-act="novo-trab">+ <span class="lb">Trabalho</span></button>
+    <button data-act="novo-pag">+ <span class="lb">Pagamento</span></button>
+  </div>
+</header>
+<div class="shell">
+<nav class="side" id="nav">
+  <a href="#painel" data-v="painel"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Painel</a>
+  <a href="#clientes" data-v="clientes"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-6"/></svg>Clientes</a>
+  <a href="#funil" data-v="funil"><svg viewBox="0 0 24 24"><path d="M3 4h18l-7 8v7l-4 2v-9z"/></svg>Funil de vendas</a>
+  <a href="#kanban" data-v="kanban"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="5" height="18" rx="1"/><rect x="10" y="3" width="5" height="12" rx="1"/><rect x="17" y="3" width="4" height="8" rx="1"/></svg>Kanban</a>
+  <a href="#pagamentos" data-v="pagamentos"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Pagamentos</a>
+  <a href="#arquivos" data-v="arquivos"><svg viewBox="0 0 24 24"><path d="M4 4h6l2 2h8v14H4z"/></svg>Arquivos</a>
+  <a href="#ajustes" data-v="ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Ajustes e backup</a>
+</nav>
+<style>
+.hd{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.hd h2{font-size:clamp(24px,3vw,34px)}
+.hd p{margin:4px 0 0;color:var(--mu)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{background:var(--pri);color:#fff;border:0;border-radius:8px;padding:9px 14px;min-height:42px;cursor:pointer;font-weight:600}
+.btn.g{background:var(--zn);color:var(--ink);border:1px solid var(--ln)}
+.btn.d{background:transparent;color:var(--bad);border:1px solid var(--ln)}
+.btn.s{min-height:34px;padding:5px 10px;font-size:13.5px}
+.btn:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.ic:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+input,select,textarea{background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:9px 11px;min-height:42px;font-size:16px;width:100%}
+textarea{min-height:90px;resize:vertical}
+.pn{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:16px}
+.pn h3{font-size:16px;margin-bottom:12px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+.kp .pn{padding:14px 16px}
+.kp b{display:block;font:600 clamp(20px,2.4vw,28px)/1.1 Oswald,sans-serif;white-space:nowrap;margin-top:4px}
+.kp small{color:var(--mu);font-size:13px}
+.kp .hi{background:var(--pri);color:#fff;border-color:transparent}.kp .hi small{color:rgba(255,255,255,.85)}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:14px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:13px;color:var(--mu);font-weight:500;padding:8px 10px;border-bottom:1px solid var(--ln)}
+td{padding:10px;border-bottom:1px solid var(--ln);vertical-align:middle}
+tr.ck{cursor:pointer}tr.ck:hover td{background:var(--zn)}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:12.5px;padding:2px 8px;border-radius:99px;background:var(--zn);border:1px solid var(--ln);white-space:nowrap}
+.tag.ok{color:var(--ok);border-color:currentColor;background:transparent}
+.tag.wa{color:var(--wa);border-color:currentColor;background:transparent}
+.tag.bad{color:var(--bad);border-color:currentColor;background:transparent}
+.tag.pri{background:var(--pri);color:#fff;border-color:transparent}
+.mu{color:var(--mu)}.sm{font-size:13px}
+.empty{border:1.5px dashed var(--ln);border-radius:12px;padding:28px;text-align:center;color:var(--mu)}
+.empty .btn{margin-top:12px}
+.li{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--ln);align-items:center}
+.li:last-child{border:0}
+.rows .r{display:grid;grid-template-columns:52px minmax(0,1fr) 110px;gap:10px;align-items:center;margin:7px 0;font-size:13.5px}
+.rows .t{height:22px;background:var(--zn);border-radius:5px;overflow:hidden}
+.rows .t i{display:block;height:100%;background:var(--pri);border-radius:5px}
+</style>
+<main id="main"><div class="empty">Carregando seus dados…</div></main>
+</div>
+<style>
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(250px,1fr);gap:12px;overflow-x:auto;padding-bottom:10px;scroll-snap-type:x proximity}
+.col{background:var(--zn);border:1px solid var(--ln);border-radius:12px;padding:10px;min-height:300px;scroll-snap-align:start;display:flex;flex-direction:column;gap:8px}
+.col.ov{outline:2px dashed var(--pri);outline-offset:-4px}
+.col>header{display:flex;justify-content:space-between;align-items:baseline;gap:6px;padding:2px 4px 6px;border-bottom:2px solid var(--pri)}
+.col>header h3{font-size:15px}
+.col>header span{font-size:12.5px;color:var(--mu);white-space:nowrap}
+.cd{background:var(--pn);border:1px solid var(--ln);border-radius:10px;padding:10px 12px;cursor:grab;box-shadow:0 1px 0 var(--ln)}
+.cd:hover{border-color:var(--pri)}
+.cd b{display:block;font-weight:600;line-height:1.3}
+.cd .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:12.5px;color:var(--mu);align-items:center}
+.cd .mv{display:flex;justify-content:space-between;margin-top:8px;gap:4px}
+.ic{background:transparent;border:1px solid var(--ln);border-radius:7px;min-width:34px;min-height:32px;cursor:pointer;color:var(--mu)}
+.ic:hover{color:var(--pri);border-color:var(--pri)}
+.pr-alta{border-left:4px solid var(--bad)}.pr-media{border-left:4px solid var(--wa)}.pr-baixa{border-left:4px solid var(--ln)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--ln);margin:16px 0;overflow-x:auto}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;cursor:pointer;font-weight:500;color:var(--mu);white-space:nowrap;min-height:44px}
+.tabs button.on{color:var(--pri);border-color:var(--pri)}
+.info{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:2px 18px}
+.info div{padding:8px 0;border-bottom:1px solid var(--ln)}
+.info small{display:block;color:var(--mu);font-size:12.5px}
+.files{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.fl{background:var(--pn);border:1px solid var(--ln);border-radius:10px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column}
+.fl:hover{border-color:var(--pri)}
+.fl .th{aspect-ratio:4/3;background:var(--zn);display:grid;place-items:center;font:700 22px Oswald,sans-serif;color:var(--pri);overflow:hidden}
+.fl .th img,.fl .th video{width:100%;height:100%;object-fit:cover}
+.fl .nm{padding:8px 10px;font-size:13px;overflow-wrap:anywhere}
+.nt{border-left:3px solid var(--pri);background:var(--zn);padding:10px 14px;border-radius:0 8px 8px 0;margin:10px 0;white-space:pre-wrap}
+.nt .mu{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;white-space:normal}
+.drop{border:2px dashed var(--ln);border-radius:12px;padding:18px;text-align:center;margin-bottom:14px}
+.drop.ov{border-color:var(--pri);background:var(--zn)}
+</style>
+<style>
+.ov-bg{position:fixed;inset:0;background:rgba(5,10,30,.55);display:none;align-items:flex-start;justify-content:center;z-index:50;padding:5vh 12px;overflow-y:auto}
+.ov-bg.on{display:flex}
+.md{background:var(--pn);border-radius:14px;width:min(640px,100%);padding:20px;border:1px solid var(--ln)}
+.md.wide{width:min(980px,100%)}
+.md h2{font-size:22px;margin-bottom:14px}
+.fm{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fm label{display:flex;flex-direction:column;gap:4px;font-size:13.5px;font-weight:500}
+.fm .full{grid-column:1/-1}
+@media(max-width:560px){.fm{grid-template-columns:1fr}}
+.md .ft{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;flex-wrap:wrap}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:10px;display:none;gap:14px;align-items:center;z-index:60;max-width:92vw}
+.toast.on{display:flex}
+.toast button{background:none;border:0;color:var(--bg);font-weight:700;text-decoration:underline;cursor:pointer;min-height:32px}
+.viewer img,.viewer video{max-width:100%;max-height:70vh;display:block;margin:auto;border-radius:8px}
+.viewer iframe{width:100%;height:70vh;border:1px solid var(--ln);border-radius:8px;background:#fff}
+</style>
+<div class="ov-bg" id="ov"><div class="md" id="md" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast"><span id="tmsg"></span><button id="tbtn" hidden>Desfazer</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const pad=n=>String(n).padStart(2,'0');
+const dstr=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const hoje=()=>dstr(new Date());
+const fd=s=>s?String(s).slice(0,10).split('-').reverse().join('/'):'—';
+const COLS=['clientes','trabalhos','pagamentos','notas','arquivos'];
+const S={clientes:[],trabalhos:[],pagamentos:[],notas:[],arquivos:[],config:{moeda:'BRL',nome:'Criar Araújo CRM',servicos:'Produção audiovisual, Tráfego pago, Social media, Logotipo e identidade visual, Fotografia, Edição de vídeo'}};
+const ETAPAS=[['lead','Lead'],['contato','Contato feito'],['proposta','Proposta enviada'],['negociacao','Negociação'],['fechado','Cliente ativo'],['perdido','Perdido']];
+const ST=[['afazer','Pré-produção'],['andamento','Gravação / produção'],['revisao','Edição / revisão'],['concluido','Entregue']];
+const PRI=[['baixa','Baixa'],['media','Média'],['alta','Alta']];
+const MET=['Pix','Transferência','Dinheiro','Cartão','Boleto','Outro'].map(x=>[x,x]);
+const ORI=['Indicação','Instagram','Site','WhatsApp','Google','Outro'].map(x=>[x,x]);
+const lab=(arr,k)=>(arr.find(a=>a[0]===k)||[k,k||'—'])[1];
+let db=null,assets=null,modo='carregando',aba='trabalhos',busca='',fEtapa='',fCli='',fPag='todos',fTipo='';
+const LS='crm-dados-v1';
+
+const money=v=>{try{return new Intl.NumberFormat('pt-BR',{style:'currency',currency:S.config.moeda||'BRL',maximumFractionDigits:S.config.moeda==='PYG'?0:2}).format(+v||0)}catch(e){return (+v||0).toFixed(2)}};
+const cli=id=>S.clientes.find(c=>c.id===id);
+const trab=id=>S.trabalhos.find(t=>t.id===id);
+const cliNome=id=>cli(id)?.nome||'Sem cliente';
+const atrasado=p=>p.status!=='pago'&&p.vencimento&&p.vencimento<hoje();
+const servicos=()=>String(S.config.servicos||'').split(',').map(s=>s.trim()).filter(Boolean);
+const urlArq=a=>a.url||(a.assetId?'/_blob/'+a.assetId:a.link||'');
+const tipoArq=(ct,nome)=>{ct=ct||'';nome=(nome||'').toLowerCase();if(ct.startsWith('image/'))return'foto';if(ct.startsWith('video/'))return'vídeo';if(ct.includes('pdf')||nome.endsWith('.pdf'))return'pdf';if(ct.includes('html')||/\.html?$/.test(nome))return'html';return'outro'};
+
+/* ---------- armazenamento ---------- */
+function lsLoad(){try{const o=JSON.parse(localStorage.getItem(LS)||'{}');COLS.forEach(c=>S[c]=o[c]||[]);if(o.config)Object.assign(S.config,o.config)}catch(e){}}
+function lsSave(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+async function salvar(col,obj){
+  const i=S[col].findIndex(x=>x.id===obj.id);if(i>=0)S[col][i]=obj;else S[col].push(obj);
+  render();
+  if(db){try{const {id,...d}=obj;await db.doc(col+'/'+id).set(d)}catch(e){toast('Não foi possível salvar: '+(e.message||e))}}else lsSave();
+}
+async function remover(col,id){
+  S[col]=S[col].filter(x=>x.id!==id);render();
+  if(db){try{await db.doc(col+'/'+id).delete()}catch(e){toast('Não foi possível excluir: '+(e.message||e))}}else lsSave();
+}
+async function salvarConfig(c){
+  Object.assign(S.config,c);render();
+  if(db){try{await db.doc('config/geral').set({...S.config})}catch(e){toast('Erro: '+(e.message||e))}}else lsSave();
+}
+function ouvir(){
+  COLS.forEach(c=>{try{db.collection(c).onSnapshot(sn=>{S[c]=sn.docs.map(d=>({...d.data(),id:d.id}));render()},e=>toast('Erro ao ler '+c+': '+(e.message||e)))}catch(e){}});
+  try{db.doc('config/geral').onSnapshot(sn=>{if(sn.exists)Object.assign(S.config,sn.data());render()},()=>{})}catch(e){}
+}
+
+/* ---------- toast / modal ---------- */
+let tT,undoFn=null;
+function toast(m,undo){$('#tmsg').textContent=m;undoFn=undo||null;$('#tbtn').hidden=!undo;$('#toast').classList.add('on');clearTimeout(tT);tT=setTimeout(()=>$('#toast').classList.remove('on'),undo?7000:3500)}
+$('#tbtn').onclick=()=>{if(undoFn)undoFn();undoFn=null;$('#toast').classList.remove('on')};
+function abrir(html,wide){$('#md').className='md'+(wide?' wide':'');$('#md').innerHTML=html;$('#ov').classList.add('on');setTimeout(()=>{const f=$('#md input,#md select,#md textarea');if(f)f.focus()},30)}
+function fechar(){$('#ov').classList.remove('on');$('#md').innerHTML=''}
+$('#ov').addEventListener('mousedown',e=>{if(e.target.id==='ov')fechar()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#ov').classList.contains('on'))fechar()});
+function confirmar(msg,ok){abrir(`<h2>Confirmar</h2><p>${esc(msg)}</p><div class="ft"><button class="btn g" data-act="fechar">Cancelar</button><button class="btn" id="cfOk" style="background:var(--bad)">Excluir</button></div>`);$('#cfOk').onclick=()=>{fechar();ok()}}
+
+/* ---------- formulários ---------- */
+const opts=(arr,v,vazio)=>(vazio!==undefined?`<option value="">${esc(vazio)}</option>`:'')+arr.map(([k,l])=>`<option value="${esc(k)}"${k===v?' selected':''}>${esc(l)}</option>`).join('');
+const F={
+  cliente:{t:'cliente',campos:()=>[['nome','Nome*','text',1],['empresa','Empresa'],['email','E-mail','email'],['telefone','Telefone / WhatsApp','tel'],['documento','CPF / CNPJ / RUC'],['cidade','Cidade'],['endereco','Endereço','text',0,1],['origem','Como chegou','sel',0,0,ORI,'—'],['etapa','Etapa do funil','sel',0,0,ETAPAS],['valor','Valor estimado do negócio','number'],['tags','Etiquetas (separadas por vírgula)','text',0,1],['obs','Observações','area',0,1]]},
+  trabalho:{t:'trabalho',campos:()=>[['clienteId','Cliente*','sel',1,1,S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1])),'Escolha…'],['titulo','Título do trabalho*','text',1,1],['servico','Tipo de serviço','sel',0,0,servicos().map(s=>[s,s]),'—'],['status','Status','sel',0,0,ST],['prioridade','Prioridade','sel',0,0,PRI],['prazo','Prazo','date'],['inicio','Data de início','date'],['valor','Valor do trabalho','number'],['descricao','Descrição / o que foi feito','area',0,1]]},
+  pagamento:{t:'pagamento',campos:()=>[['clienteId','Cliente*','sel',1,1,S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1])),'Escolha…'],['trabalhoId','Trabalho relacionado','sel',0,1,S.trabalhos.map(t=>[t.id,cliNome(t.clienteId)+' — '+t.titulo]),'Nenhum'],['descricao','Descrição','text',0,1],['valor','Valor*','number',1],['vencimento','Vencimento','date'],['status','Status','sel',0,0,[['pendente','Pendente'],['pago','Pago']]],['pagoEm','Pago em','date'],['metodo','Forma de pagamento','sel',0,0,MET,'—'],['parcelas','Repetir (nº de parcelas mensais)','number']]},
+  link:{t:'link',campos:()=>[['nome','Nome*','text',1,1],['link','Endereço (https://…)*','url',1,1]]}
+};
+const TIT={cliente:'cliente',trabalho:'trabalho',pagamento:'pagamento',link:'link externo'};
+let fCtx=null;
+function form(tipo,obj,def){
+  const novo=!obj;obj=obj||{...def};fCtx={tipo,obj,novo};
+  const campos=F[tipo].campos().filter(c=>!(c[0]==='parcelas'&&!novo));
+  const h=campos.map(([k,l,t,req,full,arr,vazio])=>{
+    const v=obj[k]??'';const a=`name="${k}" id="f_${k}"${req?' required':''}`;
+    let inp=t==='sel'?`<select ${a}>${opts(arr,v,vazio)}</select>`:t==='area'?`<textarea ${a}>${esc(v)}</textarea>`:`<input type="${t||'text'}" ${a} value="${esc(v)}"${t==='number'?' step="any" min="0" inputmode="decimal"':''}>`;
+    return `<label class="${full?'full':''}">${esc(l)}${inp}</label>`}).join('');
+  abrir(`<h2>${novo?'Novo':'Editar'} ${TIT[tipo]}</h2><form id="fm" class="fm" novalidate>${h}</form><p id="ferr" class="sm" style="color:var(--bad)"></p><div class="ft">${!novo&&tipo!=='link'?`<button class="btn d" data-act="del-${tipo}" data-id="${esc(obj.id)}" style="margin-right:auto">Excluir</button>`:''}<button class="btn g" data-act="fechar">Cancelar</button><button class="btn" form="fm" type="submit">Salvar</button></div>`);
+  $('#fm').onsubmit=e=>{e.preventDefault();enviar()};
+}
+function enviar(){
+  const {tipo,obj,novo}=fCtx;const o={...obj};let erro='';
+  $('#fm').querySelectorAll('[name]').forEach(el=>{let v=el.value.trim();if(el.type==='number')v=v===''?'':+v;o[el.name]=v;if(el.required&&(v===''||v==null))erro='Preencha os campos com *.'});
+  if(tipo==='link'&&o.link&&!/^https:\/\//i.test(o.link))erro='O endereço precisa começar com https://';
+  if(erro){$('#ferr').textContent=erro;return}
+  if(novo){o.id=uid();o.criado=new Date().toISOString()}
+  if(tipo==='cliente'){o.etapa=o.etapa||'lead';salvar('clientes',o)}
+  if(tipo==='trabalho'){if(o.status==='concluido'&&!o.concluidoEm)o.concluidoEm=hoje();if(o.status!=='concluido')o.concluidoEm='';salvar('trabalhos',o)}
+  if(tipo==='pagamento'){
+    if(o.status==='pago'&&!o.pagoEm)o.pagoEm=hoje();if(o.status!=='pago')o.pagoEm='';
+    const n=Math.max(1,Math.min(60,parseInt(o.parcelas)||1));delete o.parcelas;
+    if(novo&&n>1){const base=o.vencimento||hoje();for(let i=0;i<n;i++){const d=new Date(base+'T12:00');d.setMonth(d.getMonth()+i);salvar('pagamentos',{...o,id:uid(),descricao:(o.descricao||'Parcela')+` (${i+1}/${n})`,vencimento:dstr(d),status:i===0?o.status:'pendente',pagoEm:i===0?o.pagoEm:''})}}
+    else salvar('pagamentos',o)}
+  if(tipo==='link'){salvar('arquivos',{id:o.id,clienteId:obj.clienteId,trabalhoId:obj.trabalhoId||'',nome:o.nome,link:o.link,tipo:'link',criado:o.criado})}
+  fechar();toast(novo?'Salvo.':'Alterações salvas.');
+}
+
+/* ---------- views ---------- */
+const vazio=(msg,act,lb)=>`<div class="empty">${esc(msg)}${act?`<br><button class="btn" data-act="${act}">${esc(lb)}</button>`:''}</div>`;
+const tagPag=p=>p.status==='pago'?'<span class="tag ok">Pago</span>':atrasado(p)?'<span class="tag bad">Atrasado</span>':'<span class="tag wa">Pendente</span>';
+const tagSt=s=>`<span class="tag${s==='concluido'?' ok':s==='andamento'?' pri':''}">${esc(lab(ST,s))}</span>`;
+
+function vPainel(){
+  if(!S.clientes.length)return `<div class="hd"><div><h2>Bem-vindo ao seu CRM</h2><p>Comece cadastrando seu primeiro cliente. Depois adicione trabalhos, pagamentos, arquivos e anotações.</p></div></div>
+  <div class="empty"><b style="color:var(--ink);font-size:17px">Nenhum cliente ainda</b><br>Cadastre clientes, acompanhe o funil de vendas e organize cada trabalho no kanban.<br><button class="btn" data-act="novo-cliente">+ Cadastrar primeiro cliente</button> <button class="btn g" data-act="exemplo">Ver com dados de exemplo</button></div>`;
+  const h=hoje(),mes=h.slice(0,7);const P=S.pagamentos;
+  const rec=P.filter(p=>p.status==='pago'&&(p.pagoEm||'').startsWith(mes)).reduce((s,p)=>s+(+p.valor||0),0);
+  const pend=P.filter(p=>p.status!=='pago');const aRec=pend.reduce((s,p)=>s+(+p.valor||0),0);
+  const atr=pend.filter(atrasado);const vAtr=atr.reduce((s,p)=>s+(+p.valor||0),0);
+  const ativos=S.trabalhos.filter(t=>t.status!=='concluido');
+  const abertos=S.clientes.filter(c=>!['fechado','perdido'].includes(c.etapa));const vFun=abertos.reduce((s,c)=>s+(+c.valor||0),0);
+  const meses=[];for(let i=5;i>=0;i--){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);const k=dstr(d).slice(0,7);meses.push([k,d.toLocaleDateString('pt-BR',{month:'short'}).replace('.',''),P.filter(p=>p.status==='pago'&&(p.pagoEm||'').startsWith(k)).reduce((s,p)=>s+(+p.valor||0),0)])}
+  const mx=Math.max(1,...meses.map(m=>m[2]));
+  const venc=pend.slice().sort((a,b)=>(a.vencimento||'9').localeCompare(b.vencimento||'9')).slice(0,6);
+  const praz=ativos.filter(t=>t.prazo).sort((a,b)=>a.prazo.localeCompare(b.prazo)).slice(0,6);
+  return `<div class="hd"><div><h2>${atr.length?`${atr.length} pagamento${atr.length>1?'s':''} em atraso somando ${esc(money(vAtr))}`:`${esc(money(rec))} recebidos este mês`}</h2><p>${ativos.length} trabalhos em andamento · ${abertos.length} oportunidades abertas no funil</p></div></div>
+  <div class="kp">
+   <div class="pn hi"><small>Recebido no mês</small><b>${esc(money(rec))}</b></div>
+   <div class="pn"><small>A receber</small><b>${esc(money(aRec))}</b><small>${pend.length} lançamento(s)</small></div>
+   <div class="pn"><small>Em atraso</small><b style="color:${atr.length?'var(--bad)':'inherit'}">${esc(money(vAtr))}</b><small>${atr.length} lançamento(s)</small></div>
+   <div class="pn"><small>Trabalhos ativos</small><b>${ativos.length}</b><small>${S.trabalhos.filter(t=>t.status==='concluido').length} concluídos</small></div>
+   <div class="pn"><small>Funil em aberto</small><b>${esc(money(vFun))}</b><small>${S.clientes.filter(c=>c.etapa==='fechado').length} clientes ativos</small></div>
+  </div>
+  <div class="g2">
+   <div class="pn"><h3>Receita recebida — últimos 6 meses</h3><div class="rows">${meses.map(m=>`<div class="r"><span class="mu">${esc(m[1])}</span><span class="t"><i style="width:${(m[2]/mx*100).toFixed(1)}%"></i></span><span class="num">${esc(money(m[2]))}</span></div>`).join('')}</div></div>
+   <div class="pn"><h3>Próximos recebimentos <a href="#pagamentos" class="sm">ver todos</a></h3>${venc.length?venc.map(p=>`<div class="li"><div><b>${esc(cliNome(p.clienteId))}</b><div class="sm mu">${esc(p.descricao||'—')} · vence ${esc(fd(p.vencimento))}</div></div><div class="num">${esc(money(p.valor))}<br>${tagPag(p)}</div></div>`).join(''):'<p class="mu">Nada pendente. </p>'}</div>
+   <div class="pn"><h3>Prazos dos trabalhos <a href="#kanban" class="sm">abrir kanban</a></h3>${praz.length?praz.map(t=>`<div class="li"><div><b>${esc(t.titulo)}</b><div class="sm mu">${esc(cliNome(t.clienteId))} · ${esc(lab(ST,t.status))}</div></div><span class="tag${t.prazo<h?' bad':''}">${esc(fd(t.prazo))}</span></div>`).join(''):'<p class="mu">Nenhum trabalho com prazo definido.</p>'}</div>
+   <div class="pn"><h3>Funil de vendas <a href="#funil" class="sm">abrir funil</a></h3><div class="rows">${ETAPAS.map(([k,l])=>{const n=S.clientes.filter(c=>(c.etapa||'lead')===k).length;return `<div class="r" style="grid-template-columns:120px minmax(0,1fr) 40px"><span class="mu">${esc(l)}</span><span class="t"><i style="width:${(n/Math.max(1,S.clientes.length)*100).toFixed(1)}%;${k==='perdido'?'background:var(--mu)':''}"></i></span><span class="num">${n}</span></div>`}).join('')}</div></div>
+  </div>`;
+}
+
+function vClientes(){
+  const q=busca.toLowerCase();
+  const L=S.clientes.filter(c=>(!fEtapa||c.etapa===fEtapa)&&(!q||[c.nome,c.empresa,c.email,c.telefone,c.cidade,c.tags,c.documento].join(' ').toLowerCase().includes(q))).sort((a,b)=>(a.nome||'').localeCompare(b.nome||''));
+  return `<div class="hd"><div><h2>Clientes</h2><p>${S.clientes.length} cadastrados</p></div><button class="btn" data-act="novo-cliente">+ Novo cliente</button></div>
+  <div class="bar" style="margin-bottom:12px"><input id="busca" data-keep placeholder="Buscar por nome, empresa, e-mail, telefone, etiqueta…" value="${esc(busca)}" style="flex:1 1 260px"><select id="fEtapa" style="flex:0 1 200px">${opts(ETAPAS,fEtapa,'Todas as etapas')}</select></div>
+  ${!S.clientes.length?vazio('Nenhum cliente cadastrado.','novo-cliente','+ Cadastrar cliente'):!L.length?vazio('Nenhum cliente encontrado com esse filtro.'):`<div class="pn" style="padding:4px 8px"><table class="stack"><thead><tr><th>Cliente</th><th>Contato</th><th>Etapa</th><th>Trabalhos ativos</th><th class="num">A receber</th></tr></thead><tbody>${L.map(c=>{const at=S.trabalhos.filter(t=>t.clienteId===c.id&&t.status!=='concluido').length;const ar=S.pagamentos.filter(p=>p.clienteId===c.id&&p.status!=='pago').reduce((s,p)=>s+(+p.valor||0),0);return `<tr class="ck" data-go="c-${esc(c.id)}"><td><b>${esc(c.nome)}</b>${c.empresa?`<div class="sm mu">${esc(c.empresa)}</div>`:''}</td><td class="sm">${esc(c.telefone||'')}${c.email?`<div class="mu">${esc(c.email)}</div>`:''}</td><td><span class="tag${c.etapa==='fechado'?' ok':''}">${esc(lab(ETAPAS,c.etapa))}</span></td><td>${at}</td><td class="num">${esc(money(ar))}</td></tr>`}).join('')}</tbody></table></div>`}`;
+}
+
+function cardTrab(t,mostrarCli){
+  const i=ST.findIndex(s=>s[0]===t.status);
+  const nArq=S.arquivos.filter(a=>a.trabalhoId===t.id).length;
+  return `<div class="cd pr-${esc(t.prioridade||'baixa')}" draggable="true" data-drag="trab" data-id="${esc(t.id)}" data-act="edit-trab">
+   <b>${esc(t.titulo)}</b>${mostrarCli?`<div class="sm mu">${esc(cliNome(t.clienteId))}</div>`:''}
+   <div class="meta">${t.servico?`<span class="tag">${esc(t.servico)}</span>`:''}${t.prazo?`<span class="${t.prazo<hoje()&&t.status!=='concluido'?'tag bad':''}">Prazo ${esc(fd(t.prazo))}</span>`:''}${t.valor?`<span>${esc(money(t.valor))}</span>`:''}${nArq?`<span>${nArq} arquivo(s)</span>`:''}</div>
+   <div class="mv"><button class="ic" data-act="mov-trab" data-d="-1" data-id="${esc(t.id)}" aria-label="Mover para a esquerda" ${i<=0?'disabled':''}>←</button><button class="ic" data-act="mov-trab" data-d="1" data-id="${esc(t.id)}" aria-label="Mover para a direita" ${i>=ST.length-1?'disabled':''}>→</button></div></div>`;
+}
+const quadroTrab=(L,mostrarCli,def)=>`<div class="board">${ST.map(([k,l])=>{const C=L.filter(t=>(t.status||'afazer')===k);return `<section class="col" data-drop="trab" data-k="${k}"><header><h3>${esc(l)}</h3><span>${C.length} · ${esc(money(C.reduce((s,t)=>s+(+t.valor||0),0)))}</span></header>${C.map(t=>cardTrab(t,mostrarCli)).join('')}<button class="btn g s" data-act="novo-trab" data-st="${k}"${def?` data-cli="${esc(def)}"`:''}>+ Adicionar</button></section>`}).join('')}</div>`;
+
+function vKanban(){
+  const L=S.trabalhos.filter(t=>!fCli||t.clienteId===fCli);
+  return `<div class="hd"><div><h2>Kanban de trabalhos</h2><p>Arraste os cartões entre colunas ou use as setas. Clique para editar.</p></div><div class="bar"><select id="fCli" style="width:auto">${opts(S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1])),fCli,'Todos os clientes')}</select><button class="btn" data-act="novo-trab"${fCli?` data-cli="${esc(fCli)}"`:''}>+ Trabalho</button></div></div>
+  ${!S.clientes.length?vazio('Cadastre um cliente antes de criar trabalhos.','novo-cliente','+ Cadastrar cliente'):quadroTrab(L,!fCli,fCli)}`;
+}
+
+function vFunil(){
+  const tot=S.clientes.length,fech=S.clientes.filter(c=>c.etapa==='fechado').length,perd=S.clientes.filter(c=>c.etapa==='perdido').length;
+  const conv=fech+perd?Math.round(fech/(fech+perd)*100):0;
+  return `<div class="hd"><div><h2>Funil de vendas</h2><p>${tot} contatos · taxa de fechamento ${conv}% (fechados ÷ decididos)</p></div><button class="btn" data-act="novo-cliente">+ Novo lead</button></div>
+  ${!tot?vazio('Nenhum lead no funil ainda.','novo-cliente','+ Adicionar lead'):`<div class="board">${ETAPAS.map(([k,l],i)=>{const C=S.clientes.filter(c=>(c.etapa||'lead')===k);return `<section class="col" data-drop="cli" data-k="${k}"><header><h3>${esc(l)}</h3><span>${C.length} · ${esc(money(C.reduce((s,c)=>s+(+c.valor||0),0)))}</span></header>${C.map(c=>`<div class="cd" draggable="true" data-drag="cli" data-id="${esc(c.id)}" data-go="c-${esc(c.id)}"><b>${esc(c.nome)}</b>${c.empresa?`<div class="sm mu">${esc(c.empresa)}</div>`:''}<div class="meta">${c.valor?`<span>${esc(money(c.valor))}</span>`:''}${c.origem?`<span class="tag">${esc(c.origem)}</span>`:''}</div><div class="mv"><button class="ic" data-act="mov-cli" data-d="-1" data-id="${esc(c.id)}" aria-label="Etapa anterior" ${i===0?'disabled':''}>←</button><button class="ic" data-act="mov-cli" data-d="1" data-id="${esc(c.id)}" aria-label="Próxima etapa" ${i===ETAPAS.length-1?'disabled':''}>→</button></div></div>`).join('')}</section>`}).join('')}</div>`}`;
+}
+
+function tabelaPag(L,mostrarCli){
+  if(!L.length)return vazio('Nenhum pagamento aqui.');
+  return `<div class="pn" style="padding:4px 8px"><table class="stack"><thead><tr>${mostrarCli?'<th>Cliente</th>':''}<th>Descrição</th><th>Vencimento</th><th>Status</th><th class="num">Valor</th><th></th></tr></thead><tbody>${L.map(p=>`<tr>${mostrarCli?`<td><a href="#c-${esc(p.clienteId)}">${esc(cliNome(p.clienteId))}</a></td>`:''}<td>${esc(p.descricao||'—')}${p.trabalhoId&&trab(p.trabalhoId)?`<div class="sm mu">${esc(trab(p.trabalhoId).titulo)}</div>`:''}</td><td>${esc(fd(p.vencimento))}${p.pagoEm?`<div class="sm mu">pago ${esc(fd(p.pagoEm))}${p.metodo?' · '+esc(p.metodo):''}</div>`:''}</td><td>${tagPag(p)}</td><td class="num"><b>${esc(money(p.valor))}</b></td><td class="num">${p.status!=='pago'?`<button class="btn s" data-act="pagar" data-id="${esc(p.id)}">Marcar pago</button> `:''}<button class="btn g s" data-act="edit-pag" data-id="${esc(p.id)}">Editar</button></td></tr>`).join('')}</tbody></table></div>`;
+}
+function vPagamentos(){
+  let L=S.pagamentos.slice();
+  if(fPag==='pendente')L=L.filter(p=>p.status!=='pago'&&!atrasado(p));if(fPag==='atrasado')L=L.filter(atrasado);if(fPag==='pago')L=L.filter(p=>p.status==='pago');
+  if(fCli)L=L.filter(p=>p.clienteId===fCli);
+  L.sort((a,b)=>(b.vencimento||'').localeCompare(a.vencimento||''));
+  const soma=L.reduce((s,p)=>s+(+p.valor||0),0);
+  return `<div class="hd"><div><h2>Pagamentos</h2><p>${L.length} lançamento(s) · total ${esc(money(soma))}</p></div><button class="btn" data-act="novo-pag"${fCli?` data-cli="${esc(fCli)}"`:''}>+ Pagamento</button></div>
+  <div class="bar" style="margin-bottom:12px"><select id="fPag" style="flex:0 1 200px">${opts([['todos','Todos'],['pendente','Pendentes'],['atrasado','Atrasados'],['pago','Pagos']],fPag)}</select><select id="fCli" style="flex:0 1 260px">${opts(S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1])),fCli,'Todos os clientes')}</select></div>
+  ${!S.clientes.length?vazio('Cadastre um cliente antes de lançar pagamentos.','novo-cliente','+ Cadastrar cliente'):tabelaPag(L,true)}`;
+}
+
+function gradeArq(L){
+  if(!L.length)return vazio('Nenhum arquivo ainda.');
+  return `<div class="files">${L.map(a=>{const u=urlArq(a);const th=a.tipo==='foto'?`<img src="${esc(u)}" alt="" loading="lazy">`:a.tipo==='vídeo'?`<video src="${esc(u)}" preload="metadata" muted></video>`:esc(a.tipo==='link'?'LINK':(a.tipo||'arq').toUpperCase());return `<div class="fl" data-act="ver-arq" data-id="${esc(a.id)}" tabindex="0"><div class="th">${th}</div><div class="nm"><b>${esc(a.nome)}</b><div class="mu">${esc(cliNome(a.clienteId))}${a.trabalhoId&&trab(a.trabalhoId)?' · '+esc(trab(a.trabalhoId).titulo):''}</div></div></div>`}).join('')}</div>`;
+}
+function vArquivos(){
+  let L=S.arquivos.slice().sort((a,b)=>(b.criado||'').localeCompare(a.criado||''));
+  if(fCli)L=L.filter(a=>a.clienteId===fCli);if(fTipo)L=L.filter(a=>a.tipo===fTipo);
+  return `<div class="hd"><div><h2>Arquivos</h2><p>Fotos, vídeos, PDFs, HTML e links de todos os clientes. Para enviar, abra o cliente e vá em “Arquivos”.</p></div></div>
+  <div class="bar" style="margin-bottom:12px"><select id="fCli" style="flex:0 1 260px">${opts(S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1])),fCli,'Todos os clientes')}</select><select id="fTipo" style="flex:0 1 180px">${opts([['foto','Fotos'],['vídeo','Vídeos'],['pdf','PDF'],['html','HTML'],['link','Links'],['outro','Outros']],fTipo,'Todos os tipos')}</select></div>${gradeArq(L)}`;
+}
+
+function vCliente(id){
+  const c=cli(id);if(!c)return vazio('Cliente não encontrado.')+'<p><a href="#clientes">← Voltar para clientes</a></p>';
+  const T=S.trabalhos.filter(t=>t.clienteId===id),P=S.pagamentos.filter(p=>p.clienteId===id),N=S.notas.filter(n=>n.clienteId===id).sort((a,b)=>(b.criado||'').localeCompare(a.criado||'')),A=S.arquivos.filter(a=>a.clienteId===id);
+  const pago=P.filter(p=>p.status==='pago').reduce((s,p)=>s+(+p.valor||0),0),pend=P.filter(p=>p.status!=='pago').reduce((s,p)=>s+(+p.valor||0),0);
+  const tabs=[['trabalhos',`Trabalhos (${T.length})`],['servicos',`Serviços feitos (${T.filter(t=>t.status==='concluido').length})`],['pagamentos',`Pagamentos (${P.length})`],['arquivos',`Arquivos (${A.length})`],['notas',`Anotações (${N.length})`],['dados','Dados']];
+  let corpo='';
+  if(aba==='trabalhos')corpo=quadroTrab(T,false,id);
+  if(aba==='servicos'){const D=T.filter(t=>t.status==='concluido').sort((a,b)=>(b.concluidoEm||'').localeCompare(a.concluidoEm||''));corpo=D.length?`<div class="pn" style="padding:4px 8px"><table class="stack"><thead><tr><th>Serviço</th><th>Concluído em</th><th>Arquivos</th><th class="num">Valor</th><th></th></tr></thead><tbody>${D.map(t=>{const temPag=P.some(p=>p.trabalhoId===t.id);return `<tr><td><b>${esc(t.titulo)}</b>${t.servico?` <span class="tag">${esc(t.servico)}</span>`:''}${t.descricao?`<div class="sm mu" style="white-space:pre-wrap">${esc(t.descricao)}</div>`:''}</td><td>${esc(fd(t.concluidoEm))}</td><td>${S.arquivos.filter(a=>a.trabalhoId===t.id).length}</td><td class="num">${esc(money(t.valor))}</td><td class="num">${temPag?'<span class="tag ok">Cobrado</span>':`<button class="btn s" data-act="cobrar" data-id="${esc(t.id)}">Gerar cobrança</button>`} <button class="btn g s" data-act="edit-trab" data-id="${esc(t.id)}">Editar</button></td></tr>`}).join('')}</tbody></table></div>`:vazio('Nenhum serviço concluído ainda. Mova um trabalho para “Concluído” no kanban para registrá-lo aqui.')}
+  if(aba==='pagamentos')corpo=`<div class="bar" style="justify-content:flex-end;margin-bottom:10px"><button class="btn" data-act="novo-pag" data-cli="${esc(id)}">+ Pagamento</button></div>`+tabelaPag(P.slice().sort((a,b)=>(b.vencimento||'').localeCompare(a.vencimento||'')),false);
+  if(aba==='arquivos')corpo=`<div class="drop" id="drop" data-cli="${esc(id)}">${assets?`<b>Arraste fotos, vídeos, PDFs ou HTML aqui</b><div class="sm mu" style="margin:4px 0 10px">até 32 MB por arquivo</div><div class="bar" style="justify-content:center"><select id="arqTrab" style="width:auto;max-width:280px">${opts(T.map(t=>[t.id,t.titulo]),'','Sem trabalho específico')}</select><label class="btn" style="display:inline-flex;align-items:center">Escolher arquivos<input type="file" id="upl" multiple accept="image/*,video/*,application/pdf,.html,.htm,text/html" hidden></label><button class="btn g" data-act="add-link" data-cli="${esc(id)}">+ Link externo</button></div><div id="uplSt" class="sm mu" style="margin-top:8px"></div>`:`<b>Envio de arquivos indisponível nesta visualização</b><div class="sm mu" style="margin:4px 0 10px">${modo==='local'?'Abra o CRM pelo link publicado para enviar arquivos.':'Apenas o dono ou editores podem enviar arquivos.'} Você ainda pode guardar links (Drive, YouTube…).</div><button class="btn g" data-act="add-link" data-cli="${esc(id)}">+ Link externo</button>`}</div>`+gradeArq(A.sort((a,b)=>(b.criado||'').localeCompare(a.criado||'')));
+  if(aba==='notas')corpo=`<div class="pn" style="margin-bottom:12px"><textarea id="notaTxt" data-keep placeholder="Escreva uma anotação: ligação, reunião, pedido do cliente…"></textarea><div class="bar" style="justify-content:flex-end;margin-top:8px"><button class="btn" data-act="add-nota" data-cli="${esc(id)}">Salvar anotação</button></div></div>${N.length?N.map(n=>`<div class="nt"><div class="mu"><span>${esc(new Date(n.criado).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}))}</span><button class="ic" data-act="del-nota" data-id="${esc(n.id)}" aria-label="Excluir anotação">✕</button></div>${esc(n.texto)}</div>`).join(''):vazio('Nenhuma anotação ainda.')}`;
+  if(aba==='dados')corpo=`<div class="pn"><div class="info">${[['Nome',c.nome],['Empresa',c.empresa],['E-mail',c.email],['Telefone / WhatsApp',c.telefone],['CPF / CNPJ / RUC',c.documento],['Cidade',c.cidade],['Endereço',c.endereco],['Como chegou',c.origem],['Etapa',lab(ETAPAS,c.etapa)],['Valor estimado',c.valor?money(c.valor):''],['Etiquetas',c.tags],['Cadastrado em',c.criado?new Date(c.criado).toLocaleDateString('pt-BR'):'']].map(([l,v])=>`<div><small>${esc(l)}</small>${esc(v||'—')}</div>`).join('')}</div>${c.obs?`<p style="white-space:pre-wrap;margin-top:14px">${esc(c.obs)}</p>`:''}<div class="bar" style="margin-top:14px"><button class="btn" data-act="edit-cliente" data-id="${esc(id)}">Editar dados</button><button class="btn d" data-act="del-cliente" data-id="${esc(id)}">Excluir cliente</button></div></div>`;
+  return `<p style="margin:0 0 8px"><a href="#clientes" class="sm">← Clientes</a></p>
+  <div class="hd"><div><h2>${esc(c.nome)}</h2><p>${esc([c.empresa,c.telefone,c.email].filter(Boolean).join(' · ')||'Sem contato cadastrado')}</p></div><div class="bar"><select id="etapaCli" data-id="${esc(id)}" style="width:auto">${opts(ETAPAS,c.etapa||'lead')}</select><button class="btn g" data-act="edit-cliente" data-id="${esc(id)}">Editar</button></div></div>
+  <div class="kp"><div class="pn"><small>Total pago</small><b>${esc(money(pago))}</b></div><div class="pn"><small>A receber</small><b>${esc(money(pend))}</b></div><div class="pn"><small>Trabalhos ativos</small><b>${T.filter(t=>t.status!=='concluido').length}</b></div><div class="pn"><small>Valor em trabalhos</small><b>${esc(money(T.reduce((s,t)=>s+(+t.valor||0),0)))}</b></div></div>
+  <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" class="${aba===k?'on':''}" data-act="aba" data-k="${k}">${esc(l)}</button>`).join('')}</div>${corpo}`;
+}
+
+function vAjustes(){
+  return `<div class="hd"><div><h2>Ajustes e backup</h2><p>${modo==='nuvem'?'Seus dados ficam salvos com segurança junto a esta página e aparecem em qualquer dispositivo.':'Modo local: os dados ficam só neste navegador. Abra pelo link publicado para salvar na nuvem.'}</p></div></div>
+  <div class="g2"><div class="pn"><h3>Seu negócio</h3><form id="cfg" class="fm"><label class="full">Nome do CRM / empresa<input name="nome" value="${esc(S.config.nome)}"></label><label>Moeda<select name="moeda">${opts([['BRL','Real (R$)'],['PYG','Guarani (₲)'],['USD','Dólar (US$)'],['EUR','Euro (€)'],['ARS','Peso argentino']],S.config.moeda)}</select></label><label class="full">Tipos de serviço (separados por vírgula)<textarea name="servicos">${esc(S.config.servicos)}</textarea></label></form><div class="ft"><button class="btn" data-act="salvar-cfg">Salvar ajustes</button></div></div>
+  <div class="pn"><h3>Logo</h3><div class="bar" style="align-items:center">${S.config.logoId?`<img src="/_blob/${esc(S.config.logoId)}" alt="Logo atual" style="height:64px;background:var(--zn);border-radius:8px;padding:6px">`:'<span class="mu sm">Nenhum logo enviado — aparece “CA” no topo.</span>'}</div><div class="bar" style="margin-top:12px">${assets?`<label class="btn" style="display:inline-flex;align-items:center">Enviar logo (PNG transparente)<input type="file" id="logoUp" accept="image/*" hidden></label>`:'<span class="mu sm">O envio do logo funciona na página publicada.</span>'}${S.config.logoId?'<button class="btn g" data-act="tirar-logo">Remover</button>':''}</div></div>
+  <div class="pn"><h3>Backup</h3><p class="mu sm">Copie todos os dados como texto (JSON) para guardar em outro lugar, ou cole um backup para restaurar.</p><div class="bar"><button class="btn" data-act="exportar">Copiar backup</button><button class="btn g" data-act="importar">Restaurar backup</button></div><p class="sm mu" style="margin-top:14px">${S.clientes.length} clientes · ${S.trabalhos.length} trabalhos · ${S.pagamentos.length} pagamentos · ${S.arquivos.length} arquivos · ${S.notas.length} anotações</p></div></div>`;
+}
+
+/* ---------- render ---------- */
+function rota(){return (location.hash||'#painel').slice(1)}
+function render(){
+  if(modo==='carregando')return;
+  $('#nomeApp').textContent=S.config.nome||'Criar Araújo CRM';
+  const lg=S.config.logoId?'/_blob/'+S.config.logoId:'';const li=$('#logoImg');if(lg){if(li.getAttribute('src')!==lg)li.src=lg;li.hidden=false;$('#logoTxt').hidden=true}else{li.hidden=true;$('#logoTxt').hidden=false}
+  $('#modo').textContent=modo==='nuvem'?'● Salvo na nuvem':'● Modo local (só neste navegador)';
+  const r=rota(),v=r.startsWith('c-')?'clientes':r;
+  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
+  const ae=document.activeElement,aid=ae&&ae.id,sel=ae&&ae.selectionStart,keep={};
+  document.querySelectorAll('[data-keep]').forEach(e=>keep[e.id]=e.value);
+  const V={painel:vPainel,clientes:vClientes,funil:vFunil,kanban:vKanban,pagamentos:vPagamentos,arquivos:vArquivos,ajustes:vAjustes};
+  $('#main').innerHTML=r.startsWith('c-')?vCliente(r.slice(2)):(V[r]||vPainel)();
+  for(const k in keep){const e=document.getElementById(k);if(e)e.value=keep[k]}
+  if(aid){const e=document.getElementById(aid);if(e&&e!==document.activeElement&&e.closest('#main')){e.focus();try{e.setSelectionRange(sel,sel)}catch(x){}}}
+}
+window.addEventListener('hashchange',()=>{const r=rota();if(!r.startsWith('c-'))aba=aba;render();window.scrollTo(0,0)});
+
+/* ---------- ações ---------- */
+function moverTrab(id,k){const t=trab(id);if(!t||t.status===k)return;salvar('trabalhos',{...t,status:k,concluidoEm:k==='concluido'?(t.concluidoEm||hoje()):''});if(k==='concluido')toast('Trabalho concluído e registrado em “Serviços feitos”.')}
+function moverCli(id,k){const c=cli(id);if(!c||c.etapa===k)return;salvar('clientes',{...c,etapa:k})}
+function excluirCliente(id){
+  const c=cli(id);if(!c)return;
+  confirmar(`Excluir ${c.nome} com todos os trabalhos, pagamentos e anotações? Os arquivos enviados continuam guardados.`,()=>{
+    const rel={trabalhos:S.trabalhos.filter(x=>x.clienteId===id),pagamentos:S.pagamentos.filter(x=>x.clienteId===id),notas:S.notas.filter(x=>x.clienteId===id)};
+    remover('clientes',id);for(const k in rel)rel[k].forEach(x=>remover(k,x.id));
+    location.hash='#clientes';
+    toast('Cliente excluído.',()=>{salvar('clientes',c);for(const k in rel)rel[k].forEach(x=>salvar(k,x))});
+  });
+}
+function excluirSimples(col,id,nome){const o=S[col].find(x=>x.id===id);if(!o)return;fechar();remover(col,id);toast(nome+' excluído.',()=>salvar(col,o))}
+async function enviarArquivos(files,cid){
+  if(!assets||!files.length)return;const tid=$('#arqTrab')?.value||'';const st=$('#uplSt');let n=0;
+  for(const f of files){
+    if(st)st.textContent=`Enviando ${f.name} (${n+1}/${files.length})…`;
+    try{const r=await assets.upload(f);await salvar('arquivos',{id:uid(),clienteId:cid,trabalhoId:tid,nome:f.name,tipo:tipoArq(r.contentType||f.type,f.name),assetId:r.id,url:r.url,tamanho:r.sizeBytes,criado:new Date().toISOString()});n++}
+    catch(e){toast(`${f.name}: ${e.message||'não foi possível enviar'}`)}
+  }
+  const s2=$('#uplSt');if(s2)s2.textContent=n?`${n} arquivo(s) enviado(s).`:'';
+}
+function verArq(id){
+  const a=S.arquivos.find(x=>x.id===id);if(!a)return;const u=urlArq(a);
+  let body=a.tipo==='foto'?`<img src="${esc(u)}" alt="${esc(a.nome)}">`:a.tipo==='vídeo'?`<video src="${esc(u)}" controls playsinline></video>`:a.tipo==='pdf'?`<iframe src="${esc(u)}" title="${esc(a.nome)}"></iframe>`:`<div class="empty">${a.tipo==='link'?'Link externo':'Arquivo '+esc((a.tipo||'').toUpperCase())}<br><span class="sm">${esc(a.nome)}</span></div>`;
+  const link=a.tipo==='link'?(/^https:\/\//i.test(u)?u:''):u;
+  abrir(`<h2>${esc(a.nome)}</h2><p class="mu sm" style="margin-top:-8px">${esc(cliNome(a.clienteId))}${a.trabalhoId&&trab(a.trabalhoId)?' · '+esc(trab(a.trabalhoId).titulo):''}${a.tamanho?' · '+(a.tamanho/1048576).toFixed(1)+' MB':''} · ${esc(fd(a.criado))}</p><div class="viewer">${body}</div><div class="ft"><button class="btn d" data-act="del-arq" data-id="${esc(a.id)}" style="margin-right:auto">Excluir</button>${link?`<a class="btn g" href="${esc(link)}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Abrir em nova aba</a>`:''}<button class="btn" data-act="fechar">Fechar</button></div>`,true);
+}
+function exemplo(){
+  const h=new Date(),d=n=>{const x=new Date(h);x.setDate(x.getDate()+n);return dstr(x)};const iso=new Date().toISOString();
+  const c1={id:uid(),nome:'Marina Duarte',empresa:'Ateliê Duarte',email:'marina@exemplo.com',telefone:'(11) 98888-1020',cidade:'São Paulo',origem:'Instagram',etapa:'fechado',valor:4800,tags:'exemplo, recorrente',criado:iso};
+  const c2={id:uid(),nome:'Ricardo Benítez',empresa:'Benítez Importadora',email:'ricardo@exemplo.com',telefone:'+595 981 222 333',cidade:'Asunción',origem:'Indicação',etapa:'proposta',valor:7500,tags:'exemplo',criado:iso};
+  const c3={id:uid(),nome:'Clínica Sorriso Bom',empresa:'',email:'contato@exemplo.com',telefone:'(21) 3333-4455',cidade:'Rio de Janeiro',origem:'Site',etapa:'lead',valor:2200,tags:'exemplo',criado:iso};
+  [c1,c2,c3].forEach(c=>salvar('clientes',c));
+  const t1={id:uid(),clienteId:c1.id,titulo:'Identidade visual completa',servico:'Design',status:'concluido',prioridade:'media',prazo:d(-10),valor:2400,descricao:'Logo, paleta, cartões e manual da marca.',concluidoEm:d(-12),criado:iso};
+  const t2={id:uid(),clienteId:c1.id,titulo:'Loja virtual',servico:'Desenvolvimento',status:'andamento',prioridade:'alta',prazo:d(9),valor:2400,descricao:'',criado:iso};
+  const t3={id:uid(),clienteId:c2.id,titulo:'Proposta de catálogo digital',servico:'Consultoria',status:'afazer',prioridade:'media',prazo:d(4),valor:0,criado:iso};
+  const t4={id:uid(),clienteId:c1.id,titulo:'Fotos de produtos',servico:'Design',status:'revisao',prioridade:'baixa',prazo:d(2),valor:600,criado:iso};
+  [t1,t2,t3,t4].forEach(t=>salvar('trabalhos',t));
+  salvar('pagamentos',{id:uid(),clienteId:c1.id,trabalhoId:t1.id,descricao:'Identidade visual',valor:2400,vencimento:d(-15),status:'pago',pagoEm:d(-14),metodo:'Pix'});
+  salvar('pagamentos',{id:uid(),clienteId:c1.id,trabalhoId:t2.id,descricao:'Loja virtual — entrada',valor:1200,vencimento:d(-3),status:'pendente'});
+  salvar('pagamentos',{id:uid(),clienteId:c1.id,trabalhoId:t2.id,descricao:'Loja virtual — final',valor:1200,vencimento:d(20),status:'pendente'});
+  salvar('notas',{id:uid(),clienteId:c1.id,texto:'Ligou pedindo para incluir cupom de desconto na loja. Combinamos para a próxima etapa.',criado:iso});
+  toast('Dados de exemplo adicionados. Exclua-os quando quiser.');
+}
+
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act],[data-go]');if(!el)return;
+  const a=el.dataset.act,id=el.dataset.id;
+  if(!a&&el.dataset.go){if(e.target.closest('button'))return;location.hash='#'+el.dataset.go;return}
+  if(el.classList.contains('cd')&&e.target.closest('button'))return;
+  e.preventDefault();
+  if(a==='fechar')fechar();
+  if(a==='novo-cliente')form('cliente',null,{etapa:'lead'});
+  if(a==='edit-cliente')form('cliente',cli(id));
+  if(a==='del-cliente'){fechar();excluirCliente(id)}
+  if(a==='novo-trab'){if(!S.clientes.length){toast('Cadastre um cliente primeiro.');return}form('trabalho',null,{clienteId:el.dataset.cli||(rota().startsWith('c-')?rota().slice(2):''),status:el.dataset.st||'afazer',prioridade:'media'})}
+  if(a==='edit-trab')form('trabalho',trab(id));
+  if(a==='del-trabalho')excluirSimples('trabalhos',id,'Trabalho');
+  if(a==='mov-trab'){const t=trab(id),i=ST.findIndex(s=>s[0]===t.status)+(+el.dataset.d);if(ST[i])moverTrab(id,ST[i][0])}
+  if(a==='mov-cli'){const c=cli(id),i=ETAPAS.findIndex(s=>s[0]===(c.etapa||'lead'))+(+el.dataset.d);if(ETAPAS[i])moverCli(id,ETAPAS[i][0])}
+  if(a==='novo-pag'){if(!S.clientes.length){toast('Cadastre um cliente primeiro.');return}form('pagamento',null,{clienteId:el.dataset.cli||(rota().startsWith('c-')?rota().slice(2):''),status:'pendente',vencimento:hoje()})}
+  if(a==='cobrar'){const t=trab(id);form('pagamento',null,{clienteId:t.clienteId,trabalhoId:t.id,descricao:t.titulo,valor:t.valor||'',status:'pendente',vencimento:hoje()})}
+  if(a==='edit-pag')form('pagamento',S.pagamentos.find(p=>p.id===id));
+  if(a==='del-pagamento')excluirSimples('pagamentos',id,'Pagamento');
+  if(a==='pagar'){const p=S.pagamentos.find(x=>x.id===id);salvar('pagamentos',{...p,status:'pago',pagoEm:hoje()});toast('Pagamento marcado como pago.',()=>salvar('pagamentos',p))}
+  if(a==='aba'){aba=el.dataset.k;render()}
+  if(a==='add-nota'){const t=$('#notaTxt');const v=t.value.trim();if(!v){t.focus();return}t.value='';salvar('notas',{id:uid(),clienteId:el.dataset.cli,texto:v,criado:new Date().toISOString()})}
+  if(a==='del-nota')excluirSimples('notas',id,'Anotação');
+  if(a==='add-link')form('link',null,{clienteId:el.dataset.cli,trabalhoId:$('#arqTrab')?.value||''});
+  if(a==='ver-arq')verArq(id);
+  if(a==='del-arq'){const f=S.arquivos.find(x=>x.id===id);confirmar(`Excluir “${f.nome}” definitivamente?`,()=>{remover('arquivos',id);if(f.assetId&&assets)assets.delete(f.assetId).catch(()=>{});toast('Arquivo excluído.')})}
+  if(a==='exemplo')exemplo();
+  if(a==='tirar-logo'){salvarConfig({logoId:''});toast('Logo removido.')}
+  if(a==='salvar-cfg'){const o={};$('#cfg').querySelectorAll('[name]').forEach(x=>o[x.name]=x.value.trim());salvarConfig(o);toast('Ajustes salvos.')}
+  if(a==='exportar'){const txt=JSON.stringify({config:S.config,...Object.fromEntries(COLS.map(c=>[c,S[c]]))},null,1);abrir(`<h2>Backup</h2><p class="mu sm">Guarde este texto num arquivo .json ou numa nota.</p><textarea id="bk" style="min-height:260px;font-size:12px" readonly>${esc(txt)}</textarea><div class="ft"><button class="btn g" data-act="fechar">Fechar</button><button class="btn" id="cpy">Copiar</button></div>`);$('#cpy').onclick=()=>{navigator.clipboard.writeText(txt).then(()=>toast('Backup copiado.'),()=>{$('#bk').select();toast('Selecionado — use Ctrl+C para copiar.')})}}
+  if(a==='importar'){abrir(`<h2>Restaurar backup</h2><p class="mu sm">Cole o texto do backup. Os registros serão adicionados ou atualizados (nada é apagado).</p><textarea id="imp" style="min-height:220px;font-size:12px"></textarea><p id="ierr" class="sm" style="color:var(--bad)"></p><div class="ft"><button class="btn g" data-act="fechar">Cancelar</button><button class="btn" id="impOk">Restaurar</button></div>`);$('#impOk').onclick=()=>{try{const o=JSON.parse($('#imp').value);let n=0;COLS.forEach(c=>(o[c]||[]).forEach(x=>{if(x&&x.id){salvar(c,x);n++}}));if(o.config)salvarConfig(o.config);fechar();toast(n+' registros restaurados.')}catch(err){$('#ierr').textContent='Texto inválido: não é um backup JSON.'}}}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.fl[data-act]')){verArq(e.target.dataset.id)}});
+document.addEventListener('input',e=>{if(e.target.id==='busca'){busca=e.target.value;render()}});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='fEtapa'){fEtapa=t.value;render()}
+  if(t.id==='fCli'){fCli=t.value;render()}
+  if(t.id==='fPag'){fPag=t.value;render()}
+  if(t.id==='fTipo'){fTipo=t.value;render()}
+  if(t.id==='etapaCli'){moverCli(t.dataset.id,t.value);toast('Etapa atualizada.')}
+  if(t.id==='logoUp'&&t.files[0]&&assets){const f=t.files[0];toast('Enviando logo…');assets.upload(f).then(r=>{salvarConfig({logoId:r.id});toast('Logo atualizado.')},err=>toast(err.message||'Não foi possível enviar o logo.'));t.value=''}
+  if(t.id==='upl'){enviarArquivos([...t.files],$('#drop').dataset.cli);t.value=''}
+});
+/* arrastar e soltar */
+let drag=null;
+document.addEventListener('dragstart',e=>{const c=e.target.closest('[data-drag]');if(!c)return;drag={k:c.dataset.drag,id:c.dataset.id};try{e.dataTransfer.setData('text/plain',c.dataset.id);e.dataTransfer.effectAllowed='move'}catch(x){}});
+document.addEventListener('dragover',e=>{const c=e.target.closest('[data-drop]');const d=e.target.closest('#drop');if(c&&drag&&c.dataset.drop===drag.k){e.preventDefault();c.classList.add('ov')}if(d&&e.dataTransfer.types.includes('Files')){e.preventDefault();d.classList.add('ov')}});
+document.addEventListener('dragleave',e=>{const c=e.target.closest('[data-drop],#drop');if(c&&!c.contains(e.relatedTarget))c.classList.remove('ov')});
+document.addEventListener('drop',e=>{
+  const d=e.target.closest('#drop');if(d&&e.dataTransfer.files.length){e.preventDefault();d.classList.remove('ov');enviarArquivos([...e.dataTransfer.files],d.dataset.cli);return}
+  const c=e.target.closest('[data-drop]');if(!c||!drag)return;e.preventDefault();c.classList.remove('ov');
+  if(drag.k==='trab')moverTrab(drag.id,c.dataset.k);if(drag.k==='cli')moverCli(drag.id,c.dataset.k);drag=null;
+});
+document.addEventListener('dragend',()=>{drag=null;document.querySelectorAll('.ov').forEach(x=>x.classList.remove('ov'))});
+
+/* ---------- início ---------- */
+async function init(){
+  const c=window.claude;
+  if(c&&typeof c.use==='function'){
+    const tm=setTimeout(()=>{if(modo==='carregando')$('#main').innerHTML='<div class="empty">Ainda conectando ao armazenamento… aguarde mais um pouco.</div>'},10000);
+    try{db=await c.use('db')}catch(e){db=null}
+    clearTimeout(tm);
+    if(db){modo='nuvem';try{assets=await c.use('assets')}catch(e){assets=null}ouvir()}else{modo='local';lsLoad()}
+  }else{modo='local';lsLoad()}
+  render();
+}
+init();
+}
+</script>
+</body>
+</html>
