@@ -5,7 +5,7 @@ const cors = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-const MODELOS = (Deno.env.get("GEMINI_MODEL") || "gemini-2.5-flash,gemini-flash-latest,gemini-2.5-flash-lite")
+const MODELOS = (Deno.env.get("GEMINI_MODEL") || "gemini-flash-lite-latest,gemini-3.5-flash-lite,gemini-3.1-flash-lite")
   .split(",").map((s) => s.trim()).filter(Boolean);
 
 Deno.serve(async (req) => {
@@ -19,24 +19,41 @@ Deno.serve(async (req) => {
     if (!u.ok) return json({ error: "Entre na sua conta do CRM para usar a IA." }, 401);
     const key = Deno.env.get("GEMINI_API_KEY");
     if (!key) return json({ error: "A chave GEMINI_API_KEY ainda não foi configurada nos segredos do Supabase." }, 500);
-    const { system = "", messages = [], web = false, max = 4000, formato = "" } = await req.json();
+    const corpo = await req.json();
+    if (corpo.diag) {
+      const lista = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": key } });
+      const lj = await lista.json().catch(() => ({}));
+      const nomes = (lj.models || []).filter((m: { supportedGenerationMethods?: string[] }) => (m.supportedGenerationMethods || []).includes("generateContent")).map((m: { name: string }) => m.name.replace("models/", ""));
+      const testes: Record<string, string> = {};
+      for (const m of (corpo.modelos || MODELOS)) {
+        const t0 = Date.now();
+        const rr = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Responda só: ok" }] }], generationConfig: { maxOutputTokens: 512 } }) });
+        const jj = await rr.json().catch(() => ({}));
+        testes[m] = `${rr.status} ${Date.now() - t0}ms ${rr.ok ? (jj.candidates?.[0]?.content?.parts?.[0]?.text || "").slice(0, 20) : (jj.error?.message || "").slice(0, 160)}`;
+      }
+      return json({ nomes, testes, listaStatus: lista.status });
+    }
+    const { system = "", messages = [], web = false, max = 4000, formato = "" } = corpo;
     const contents = (messages as { role: string; content: string }[])
       .filter((m) => m && m.content)
       .map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: String(m.content).slice(0, 60000) }] }));
     if (!contents.length) return json({ error: "Mensagem vazia." }, 400);
-    const gen = { maxOutputTokens: Math.min(Number(max) || 4000, 8192), temperature: 0.7 };
+    const gen = { maxOutputTokens: Math.max(1024, Math.min(Number(max) || 4000, 8192)), temperature: 0.7 };
     let ultimo = "";
     for (const comBusca of web ? [true, false] : [false]) {
       for (const modelo of MODELOS) {
-        const body: Record<string, unknown> = { contents, generationConfig: { ...gen } };
+        const g2: Record<string, unknown> = { ...gen };
+        if (modelo.startsWith("gemini-2.5")) g2.thinkingConfig = { thinkingBudget: modelo.includes("pro") ? 128 : 0 };
+        const body: Record<string, unknown> = { contents, generationConfig: g2 };
         if (system) body.systemInstruction = { parts: [{ text: String(system).slice(0, 120000) }] };
         if (comBusca) body.tools = [{ google_search: {} }];
-        else if (formato === "json") body.generationConfig = { ...gen, responseMimeType: "application/json" };
+        else if (formato === "json") body.generationConfig = { ...g2, responseMimeType: "application/json" };
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-goog-api-key": key },
           body: JSON.stringify(body),
-        });
+          signal: AbortSignal.timeout(comBusca ? 45000 : 30000),
+        }).catch((e) => new Response(JSON.stringify({ error: { message: "tempo esgotado (" + e.name + ")" } }), { status: 504 }));
         const j = await r.json().catch(() => ({}));
         if (r.ok) {
           const c = j.candidates?.[0];
