@@ -1024,30 +1024,30 @@ document.addEventListener('keydown',e=>{if(e.target.id==='chatTxt'&&e.key==='Ent
 
 /* ================= PROSPECÇÃO (dados reais do OpenStreetMap, sem chave) ================= */
 const NICHOS=[
- ['Barbearias e salões de beleza',['nwr["shop"="hairdresser"]','nwr["shop"="beauty"]']],
- ['Clínicas de estética',['nwr["shop"="beauty"]','nwr["shop"="cosmetics"]']],
- ['Restaurantes',['nwr["amenity"="restaurant"]']],
- ['Hamburguerias e lanchonetes',['nwr["amenity"="fast_food"]']],
- ['Cafés e padarias',['nwr["amenity"="cafe"]','nwr["shop"~"bakery|pastry|confectionery"]']],
- ['Bares',['nwr["amenity"~"^(bar|pub)$"]']],
- ['Academias e estúdios',['nwr["leisure"~"fitness_centre|sports_centre"]']],
- ['Dentistas',['nwr["amenity"="dentist"]','nwr["healthcare"="dentist"]']],
- ['Clínicas e consultórios',['nwr["amenity"~"^(clinic|doctors)$"]','nwr["healthcare"~"clinic|doctor|physiotherapist|psychotherapist"]']],
- ['Pet shops e veterinários',['nwr["shop"="pet"]','nwr["amenity"="veterinary"]']],
- ['Imobiliárias',['nwr["office"="estate_agent"]']],
- ['Advogados',['nwr["office"="lawyer"]']],
- ['Contabilidade',['nwr["office"~"accountant|tax_advisor"]']],
- ['Lojas de roupas e calçados',['nwr["shop"~"^(clothes|shoes|boutique|fashion_accessories)$"]']],
- ['Óticas e joalherias',['nwr["shop"~"optician|jewelry"]']],
- ['Oficinas e autopeças',['nwr["shop"~"car_repair|car_parts|tyres|motorcycle"]']],
- ['Móveis e decoração',['nwr["shop"~"furniture|interior_decoration|kitchen|bed"]']],
- ['Hotéis e pousadas',['nwr["tourism"~"^(hotel|guest_house|hostel|motel)$"]']],
- ['Escolas e cursos',['nwr["amenity"~"^(school|language_school|driving_school|music_school|college)$"]']],
- ['Mercados e conveniências',['nwr["shop"~"^(supermarket|convenience|greengrocer|butcher)$"]']],
- ['Farmácias',['nwr["amenity"="pharmacy"]']],
- ['Floriculturas e presentes',['nwr["shop"~"florist|gift"]']],
- ['Construção e materiais',['nwr["shop"~"hardware|doityourself|trade|paint"]']],
- ['Personalizado (buscar por nome)',null]
+ ['Barbearias e salões de beleza',['shop:hairdresser','shop:beauty'],['barbearia','salão','cabeleireiro','studio','beauty','hair']],
+ ['Clínicas de estética',['shop:beauty','shop:cosmetics'],['estética','clínica','beauty','spa','studio','depilação']],
+ ['Restaurantes',['amenity:restaurant'],['restaurante','cozinha','grill','pizzaria','sushi','churrascaria']],
+ ['Hamburguerias e lanchonetes',['amenity:fast_food'],['burger','hamburgueria','lanches','lanchonete','pastel','açaí']],
+ ['Cafés e padarias',['amenity:cafe','shop:bakery','shop:pastry'],['café','padaria','panificadora','doceria','confeitaria','coffee']],
+ ['Bares',['amenity:bar','amenity:pub'],['bar','boteco','pub','choperia','cervejaria']],
+ ['Academias e estúdios',['leisure:fitness_centre','leisure:sports_centre'],['academia','fitness','crossfit','studio','pilates','gym']],
+ ['Dentistas',['amenity:dentist','healthcare:dentist'],['odonto','dentista','sorriso','clínica','oral']],
+ ['Clínicas e consultórios',['amenity:clinic','amenity:doctors','healthcare:physiotherapist'],['clínica','consultório','centro','saúde','fisioterapia']],
+ ['Pet shops e veterinários',['shop:pet','amenity:veterinary'],['pet','veterinária','agropet','dog','animal']],
+ ['Imobiliárias',['office:estate_agent'],['imobiliária','imóveis','corretor','negócios']],
+ ['Advogados',['office:lawyer'],['advogados','advocacia','escritório','jurídico']],
+ ['Contabilidade',['office:accountant','office:tax_advisor'],['contabilidade','contábil','escritório','assessoria']],
+ ['Lojas de roupas e calçados',['shop:clothes','shop:shoes','shop:boutique'],['moda','store','boutique','calçados','loja','fashion']],
+ ['Óticas e joalherias',['shop:optician','shop:jewelry'],['ótica','óculos','joias','joalheria']],
+ ['Oficinas e autopeças',['shop:car_repair','shop:car_parts','shop:tyres'],['auto','oficina','mecânica','pneus','center','car']],
+ ['Móveis e decoração',['shop:furniture','shop:interior_decoration','shop:kitchen'],['móveis','decoração','planejados','casa','design']],
+ ['Hotéis e pousadas',['tourism:hotel','tourism:guest_house','tourism:hostel'],['hotel','pousada','hostel','inn','flat']],
+ ['Escolas e cursos',['amenity:school','amenity:language_school','amenity:driving_school'],['escola','colégio','idiomas','autoescola','curso','instituto']],
+ ['Mercados e conveniências',['shop:supermarket','shop:convenience','shop:greengrocer'],['mercado','supermercado','empório','conveniência','hortifruti']],
+ ['Farmácias',['amenity:pharmacy'],['farmácia','drogaria','droga']],
+ ['Floriculturas e presentes',['shop:florist','shop:gift'],['flores','floricultura','presentes','gift']],
+ ['Construção e materiais',['shop:hardware','shop:doityourself','shop:paint','shop:trade'],['materiais','construção','tintas','ferragens','home']],
+ ['Personalizado (buscar por nome)',null,null]
 ];
 let prosp={nicho:NICHOS[0][0],cidade:'Campinas, SP',termo:'',soTel:false,leads:[],busy:false,iaBusy:false,erro:'',sel:new Set(),info:''};
 try{const s=JSON.parse(localStorage.getItem('crm-prosp')||'null');if(s){Object.assign(prosp,s,{busy:false,iaBusy:false,sel:new Set()})}}catch(e){}
@@ -1065,21 +1065,30 @@ async function buscarLeads(){
     if(!n[1]&&!prosp.termo.trim())throw new Error('Digite o nome ou palavra para buscar.');
     const g=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=pt-BR&q='+encodeURIComponent(prosp.cidade+', Brasil')).then(r=>{if(!r.ok)throw new Error('busca da cidade falhou ('+r.status+')');return r.json()});
     if(!g.length)throw new Error('Cidade ou bairro não encontrado. Tente "Bairro, Cidade, UF".');
-    const lugar=g[0];const filtros=(n[1]||[`nwr["name"~"${prosp.termo.replace(/["\\]/g,'')}",i]`]);
-    let alvo;if(lugar.osm_type==='relation')alvo=`area(id:${3600000000+Number(lugar.osm_id)})->.a;`;else if(lugar.osm_type==='way')alvo=`area(id:${2400000000+Number(lugar.osm_id)})->.a;`;else alvo='';
-    const onde=alvo?'(area.a)':`(around:6000,${lugar.lat},${lugar.lon})`;
-    const q=`[out:json][timeout:40];${alvo}(${filtros.map(f=>f+'["name"]'+onde+';').join('')});out center tags 150;`;
-    prosp.info='Buscando empresas em '+lugar.display_name.split(',').slice(0,2).join(',')+'…';render();
-    const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
-    if(!r.ok)throw new Error(r.status===429?'Muitas buscas seguidas. Espere 1 minuto e tente de novo.':'servidor de mapas ocupado ('+r.status+'). Tente de novo.');
-    const j=await r.json();const vistos=new Set();
-    const leads=(j.elements||[]).map(e=>{const t=e.tags||{};const site=t.website||t['contact:website']||t.url||'';const ig=t['contact:instagram']||t.instagram||(/instagram\.com/i.test(site)?site:'');
-      return {oid:e.type[0]+e.id,nome:t.name,telefone:t.phone||t['contact:phone']||t['contact:mobile']||t.mobile||'',whatsapp:t['contact:whatsapp']||'',site:/instagram\.com/i.test(site)?'':site,instagram:ig,facebook:t['contact:facebook']||t.facebook||'',email:t.email||t['contact:email']||'',
-        endereco:[[t['addr:street'],t['addr:housenumber']].filter(Boolean).join(', '),t['addr:suburb']].filter(Boolean).join(' – '),cidade:t['addr:city']||lugar.display_name.split(',')[0],horario:t.opening_hours||'',lat:e.lat||e.center?.lat,lon:e.lon||e.center?.lon}})
+    const lugar=g[0],bb=(lugar.boundingbox||[]).map(Number);
+    let bbox=bb.length===4?[bb[2],bb[0],bb[3],bb[1]]:[+lugar.lon-.06,+lugar.lat-.06,+lugar.lon+.06,+lugar.lat+.06];
+    if(bbox[2]-bbox[0]<.02){const cx=(bbox[0]+bbox[2])/2,cy=(bbox[1]+bbox[3])/2;bbox=[cx-.02,cy-.02,cx+.02,cy+.02]}
+    const nomeLugar=lugar.display_name.split(',').slice(0,2).join(',');
+    prosp.info='Procurando empresas em '+nomeLugar+'…';render();
+    const termos=n[2]||[prosp.termo.trim()];const tags=n[1]||[];
+    const urls=termos.map(t=>'https://photon.komoot.io/api/?limit=50&bbox='+bbox.map(x=>x.toFixed(5)).join(',')+'&q='+encodeURIComponent(t)+tags.map(x=>'&osm_tag='+encodeURIComponent(x)).join(''));
+    const res=await Promise.all(urls.map(u=>fetch(u).then(r=>r.ok?r.json():{features:[]}).catch(()=>({features:[]}))));
+    const mapa=new Map();
+    res.forEach(r=>(r.features||[]).forEach(f=>{const pp=f.properties||{};if(!pp.name||!pp.osm_id)return;const k=pp.osm_type+pp.osm_id;if(!mapa.has(k))mapa.set(k,{pp,coord:(f.geometry||{}).coordinates||[]})}));
+    if(!mapa.size){prosp.leads=[];prosp.info='Nenhuma empresa encontrada. Tente outro nicho, bairro ou cidade vizinha.';salvarProsp();prosp.busy=false;render();return}
+    prosp.info=`Encontrei ${mapa.size} empresas. Buscando telefones, sites e Instagram…`;render();
+    const ids={N:[],W:[]};[...mapa.values()].forEach(({pp})=>{if(ids[pp.osm_type])ids[pp.osm_type].push(pp.osm_id)});
+    const det={};
+    const lote=async(tipo,plural,lista)=>{for(let i=0;i<lista.length;i+=100){const part=lista.slice(i,i+100);try{const j=await fetch(`https://api.openstreetmap.org/api/0.6/${plural}.json?${plural}=${part.join(',')}`).then(r=>r.ok?r.json():{elements:[]});(j.elements||[]).forEach(e=>det[tipo+e.id]=e.tags||{})}catch(x){}}};
+    await Promise.all([lote('N','nodes',ids.N),lote('W','ways',ids.W)]);
+    const vistos=new Set();
+    const leads=[...mapa.entries()].map(([k,{pp,coord}])=>{const t=det[k]||{};const site=t.website||t['contact:website']||t.url||'';const ig=t['contact:instagram']||t.instagram||(/instagram\.com/i.test(site)?site:'');
+      return {oid:k,nome:t.name||pp.name,telefone:t.phone||t['contact:phone']||t['contact:mobile']||t.mobile||'',whatsapp:t['contact:whatsapp']||'',site:/instagram\.com/i.test(site)?'':site,instagram:ig,facebook:t['contact:facebook']||t.facebook||'',email:t.email||t['contact:email']||'',
+        endereco:[[pp.street||t['addr:street'],pp.housenumber||t['addr:housenumber']].filter(Boolean).join(', '),pp.district||pp.locality||t['addr:suburb']].filter(Boolean).join(' – '),cidade:pp.city||t['addr:city']||nomeLugar.split(',')[0],horario:t.opening_hours||'',lat:coord[1],lon:coord[0]}})
       .filter(l=>l.nome&&!vistos.has(norm(l.nome))&&vistos.add(norm(l.nome)));
     leads.forEach(l=>{l.oport=oportunidades(l);l.servico=servicoSugerido(l);l.score=(l.telefone||l.whatsapp?4:0)+(!l.site?3:0)+(!l.instagram?2:0)+(l.email?1:0)});
     leads.sort((a,b)=>b.score-a.score||a.nome.localeCompare(b.nome));
-    prosp.leads=leads;prosp.sel=new Set();prosp.info=leads.length?`${leads.length} empresas encontradas (${leads.filter(l=>l.telefone||l.whatsapp).length} com telefone).`:'Nenhuma empresa encontrada. Tente outro nicho, bairro ou cidade.';
+    prosp.leads=leads;prosp.sel=new Set();prosp.info=`${leads.length} empresas encontradas em ${nomeLugar} (${leads.filter(l=>l.telefone||l.whatsapp).length} com telefone).`;
     salvarProsp();
   }catch(e){prosp.erro=(e.message||String(e)).includes('Failed to fetch')?(window.claude?'A prospecção busca dados no mapa e funciona no site/app do CRM (aqui no Claude a internet externa é bloqueada).':'Sem conexão com o servidor de mapas. Tente de novo.'):(e.message||String(e));prosp.info=''}
   prosp.busy=false;render();
