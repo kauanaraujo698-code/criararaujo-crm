@@ -40,7 +40,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .qa button:hover{background:rgba(255,255,255,.24)}
 .modo{font-size:12px;opacity:.85;white-space:nowrap}
 .shell{display:grid;grid-template-columns:210px minmax(0,1fr);min-height:calc(100vh - 58px)}
-nav.side{border-right:1px solid var(--ln);background:var(--pn);padding:14px 10px;display:flex;flex-direction:column;gap:2px;position:sticky;top:58px;height:calc(100vh - 58px)}
+nav.side{overflow-y:auto;border-right:1px solid var(--ln);background:var(--pn);padding:14px 10px;display:flex;flex-direction:column;gap:2px;position:sticky;top:58px;height:calc(100vh - 58px)}
 nav.side a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:var(--ink);text-decoration:none;font-weight:500;min-height:42px}
 nav.side a svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8}
 nav.side a:hover{background:var(--zn)}
@@ -65,6 +65,12 @@ main{padding:22px clamp(14px,2.4vw,32px) 60px;max-width:1400px;width:100%}
   <a href="#kanban" data-v="kanban"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="5" height="18" rx="1"/><rect x="10" y="3" width="5" height="12" rx="1"/><rect x="17" y="3" width="4" height="8" rx="1"/></svg>Kanban</a>
   <a href="#pagamentos" data-v="pagamentos"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Pagamentos</a>
   <a href="#arquivos" data-v="arquivos"><svg viewBox="0 0 24 24"><path d="M4 4h6l2 2h8v14H4z"/></svg>Arquivos</a>
+  <a href="#contratos" data-v="contratos"><svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h6"/></svg>Contratos</a>
+  <a href="#relatorios" data-v="relatorios"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Relatórios</a>
+  <a href="#contas" data-v="contas"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".8"/></svg>Contas dos clientes</a>
+  <a href="#recibos" data-v="recibos"><svg viewBox="0 0 24 24"><path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>Recibos</a>
+  <a href="#tendencias" data-v="tendencias"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Tendências IA</a>
+  <a href="#ia" data-v="ia"><svg viewBox="0 0 24 24"><path d="M12 3l2.2 5.6L20 11l-5.8 2.4L12 19l-2.2-5.6L4 11l5.8-2.4z"/></svg>Criar IA</a>
   <a href="#ajustes" data-v="ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Ajustes e backup</a>
 </nav>
 <style>
@@ -141,6 +147,51 @@ tr.ck{cursor:pointer}tr.ck:hover td{background:var(--zn)}
 .drop.ov{border-color:var(--pri);background:var(--zn)}
 </style>
 <style>
+.mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.mod{text-align:left;background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:4px;min-height:44px;color:var(--ink)}
+.mod:hover{border-color:var(--pri)}.mod b{font:600 17px Oswald,sans-serif}.mod span{font-size:13px;color:var(--mu)}.mod small{color:var(--pri);font-size:12.5px;margin-top:auto}
+.ctg{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:1050px){.ctg{grid-template-columns:minmax(0,1fr)}}
+.ctf{position:sticky;top:76px;max-height:calc(100vh - 90px);overflow-y:auto}
+@media(max-width:1050px){.ctf{position:static;max-height:none}}
+.ck2{flex-direction:row!important;align-items:center;gap:8px!important}.ck2 input{width:20px;min-height:20px}
+.pv{overflow:auto;border-radius:10px}
+.paper{background:#fff;color:#151515;width:794px;max-width:100%;margin:0 auto;font:12.5px/1.55 Inter,sans-serif;box-shadow:0 4px 28px rgba(0,0,0,.45);text-align:left}
+.paper.pdf{box-shadow:none;max-width:none}
+.paper[contenteditable=true]{outline:2px dashed var(--pri);outline-offset:4px}
+.paper .ph{background:#000;padding:20px 44px;display:flex;justify-content:space-between;align-items:center;border-bottom:4px solid #ffde59}
+.paper .ph img{height:56px;width:auto}.paper .ph span{color:#ffde59;font:600 13px Oswald,sans-serif;letter-spacing:.03em}
+.paper .pb{padding:26px 44px 36px}
+.paper h1{font:700 23px/1.15 Oswald,sans-serif;margin:0 0 4px;color:#000}
+.paper h2{font:600 15px Oswald,sans-serif;margin:20px 0 8px;color:#000;border-bottom:2px solid #ffde59;padding-bottom:3px}
+.paper h4{margin:0}.paper p{margin:6px 0}
+.paper table{width:100%;border-collapse:collapse;margin:6px 0;font-size:12px}
+.paper td,.paper th{border:1px solid #d9d9d9!important;padding:6px 8px!important;text-align:left;vertical-align:top;color:#151515;background:none}
+.paper th{background:#f3f3f3;font-weight:600;color:#151515}
+.paper .nr{text-align:right;white-space:nowrap}
+.paper ul{margin:4px 0;padding-left:20px}.paper li{margin:3px 0}
+.paper .sub{color:#555;font-size:12px}
+.paper .ass{display:grid;grid-template-columns:1fr 1fr;gap:44px;margin-top:46px;text-align:center;font-size:12px}
+.paper .ass div{border-top:1px solid #000;padding-top:6px}
+.paper .kpis td{width:25%;text-align:center}.paper .kpis small{display:block;color:#555;font-size:11px}.paper .kpis b{font:600 18px Oswald,sans-serif}
+.paper .rch{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:14px}
+.paper .rcv{background:#ffde59;color:#000;font:700 26px Oswald,sans-serif;padding:10px 18px;border-radius:6px;white-space:nowrap}
+.paper .rct{font-size:14px;line-height:1.7;margin:14px 0}
+.paper .rcm{border-left:5px solid #ffde59;background:#fafafa;padding:12px 16px;margin:18px 0;font-size:13.5px}
+.chat{display:flex;flex-direction:column;padding:0;overflow:hidden}
+.chatbox{min-height:340px;max-height:60vh;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.msg{display:flex}.msg.user{justify-content:flex-end}
+.bub{max-width:min(720px,88%);padding:10px 14px;border-radius:14px;background:var(--zn);border:1px solid var(--ln);overflow-wrap:anywhere}
+.msg.user .bub{background:var(--pri);color:#111;border-color:transparent}
+.acs{margin-top:8px;display:flex;flex-direction:column;gap:4px;font-size:13.5px}
+.ac{padding:6px 10px;border-radius:8px;background:var(--pn);border:1px solid var(--ln)}.ac.er{color:var(--bad)}.ac a{margin-left:6px}
+.sugs{display:flex;flex-wrap:wrap;gap:6px;padding:0 8px}.sugs .btn{text-align:left;font-weight:500}
+.chatin{display:flex;gap:8px;padding:12px;border-top:1px solid var(--ln);align-items:flex-end}.chatin textarea{min-height:48px}
+.tdr h4{font:600 16px Oswald,sans-serif;margin:18px 0 8px;color:var(--pri)}
+.tdc{border:1px solid var(--ln);border-radius:10px;padding:10px 12px;margin:8px 0;background:var(--zn)}.tdc p{margin:4px 0}
+a{color:var(--pri)}
+</style>
+<style>
 .ov-bg{position:fixed;inset:0;background:rgba(5,10,30,.55);display:none;align-items:flex-start;justify-content:center;z-index:50;padding:5vh 12px;overflow-y:auto}
 .ov-bg.on{display:flex}
 .md{background:var(--pn);border-radius:14px;width:min(640px,100%);padding:20px;border:1px solid var(--ln)}
@@ -170,8 +221,8 @@ const pad=n=>String(n).padStart(2,'0');
 const dstr=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const hoje=()=>dstr(new Date());
 const fd=s=>s?String(s).slice(0,10).split('-').reverse().join('/'):'—';
-const COLS=['clientes','trabalhos','pagamentos','notas','arquivos'];
-const S={clientes:[],trabalhos:[],pagamentos:[],notas:[],arquivos:[],config:{moeda:'BRL',nome:'Criar Araújo CRM',servicos:'Produção audiovisual, Tráfego pago, Social media, Logotipo e identidade visual, Fotografia, Edição de vídeo'}};
+const COLS=['clientes','trabalhos','pagamentos','notas','arquivos','contratos','relatorios','contas','pesquisas'];
+const S={clientes:[],trabalhos:[],pagamentos:[],notas:[],arquivos:[],contratos:[],relatorios:[],contas:[],pesquisas:[],config:{moeda:'BRL',nome:'Criar Araújo CRM',servicos:'Produção audiovisual, Tráfego pago, Social media, Logotipo e identidade visual, Fotografia, Edição de vídeo'}};
 const ETAPAS=[['lead','Lead'],['contato','Contato feito'],['proposta','Proposta enviada'],['negociacao','Negociação'],['fechado','Cliente ativo'],['perdido','Perdido']];
 const ST=[['afazer','Pré-produção'],['andamento','Gravação / produção'],['revisao','Edição / revisão'],['concluido','Entregue']];
 const PRI=[['baixa','Baixa'],['media','Média'],['alta','Alta']];
@@ -253,7 +304,7 @@ function confirmar(msg,ok){abrir(`<h2>Confirmar</h2><p>${esc(msg)}</p><div class
 /* ---------- formulários ---------- */
 const opts=(arr,v,vazio)=>(vazio!==undefined?`<option value="">${esc(vazio)}</option>`:'')+arr.map(([k,l])=>`<option value="${esc(k)}"${k===v?' selected':''}>${esc(l)}</option>`).join('');
 const F={
-  cliente:{t:'cliente',campos:()=>[['nome','Nome*','text',1],['empresa','Empresa'],['email','E-mail','email'],['telefone','Telefone / WhatsApp','tel'],['documento','CPF / CNPJ / RUC'],['cidade','Cidade'],['endereco','Endereço','text',0,1],['origem','Como chegou','sel',0,0,ORI,'—'],['etapa','Etapa do funil','sel',0,0,ETAPAS],['valor','Valor estimado do negócio','number'],['tags','Etiquetas (separadas por vírgula)','text',0,1],['obs','Observações','area',0,1]]},
+  cliente:{t:'cliente',campos:()=>[['nome','Nome*','text',1],['empresa','Empresa'],['responsavel','Responsável / representante'],['email','E-mail','email'],['telefone','Telefone / WhatsApp','tel'],['documento','CPF / CNPJ / RUC'],['cidade','Cidade'],['endereco','Endereço','text',0,1],['origem','Como chegou','sel',0,0,ORI,'—'],['etapa','Etapa do funil','sel',0,0,ETAPAS],['valor','Valor estimado do negócio','number'],['tags','Etiquetas (separadas por vírgula)','text',0,1],['obs','Observações','area',0,1]]},
   trabalho:{t:'trabalho',campos:()=>[['clienteId','Cliente*','sel',1,1,S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1])),'Escolha…'],['titulo','Título do trabalho*','text',1,1],['servico','Tipo de serviço','sel',0,0,servicos().map(s=>[s,s]),'—'],['status','Status','sel',0,0,ST],['prioridade','Prioridade','sel',0,0,PRI],['prazo','Prazo','date'],['inicio','Data de início','date'],['valor','Valor do trabalho','number'],['descricao','Descrição / o que foi feito','area',0,1]]},
   pagamento:{t:'pagamento',campos:()=>[['clienteId','Cliente*','sel',1,1,S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1])),'Escolha…'],['trabalhoId','Trabalho relacionado','sel',0,1,S.trabalhos.map(t=>[t.id,cliNome(t.clienteId)+' — '+t.titulo]),'Nenhum'],['descricao','Descrição','text',0,1],['valor','Valor*','number',1],['vencimento','Vencimento','date'],['status','Status','sel',0,0,[['pendente','Pendente'],['pago','Pago']]],['pagoEm','Pago em','date'],['metodo','Forma de pagamento','sel',0,0,MET,'—'],['parcelas','Repetir (nº de parcelas mensais)','number']]},
   link:{t:'link',campos:()=>[['nome','Nome*','text',1,1],['link','Endereço (https://…)*','url',1,1]]}
@@ -354,7 +405,7 @@ function vFunil(){
 
 function tabelaPag(L,mostrarCli){
   if(!L.length)return vazio('Nenhum pagamento aqui.');
-  return `<div class="pn" style="padding:4px 8px"><table class="stack"><thead><tr>${mostrarCli?'<th>Cliente</th>':''}<th>Descrição</th><th>Vencimento</th><th>Status</th><th class="num">Valor</th><th></th></tr></thead><tbody>${L.map(p=>`<tr>${mostrarCli?`<td><a href="#c-${esc(p.clienteId)}">${esc(cliNome(p.clienteId))}</a></td>`:''}<td>${esc(p.descricao||'—')}${p.trabalhoId&&trab(p.trabalhoId)?`<div class="sm mu">${esc(trab(p.trabalhoId).titulo)}</div>`:''}</td><td>${esc(fd(p.vencimento))}${p.pagoEm?`<div class="sm mu">pago ${esc(fd(p.pagoEm))}${p.metodo?' · '+esc(p.metodo):''}</div>`:''}</td><td>${tagPag(p)}</td><td class="num"><b>${esc(money(p.valor))}</b></td><td class="num">${p.status!=='pago'?`<button class="btn s" data-act="pagar" data-id="${esc(p.id)}">Marcar pago</button> `:''}<button class="btn g s" data-act="edit-pag" data-id="${esc(p.id)}">Editar</button></td></tr>`).join('')}</tbody></table></div>`;
+  return `<div class="pn" style="padding:4px 8px"><table class="stack"><thead><tr>${mostrarCli?'<th>Cliente</th>':''}<th>Descrição</th><th>Vencimento</th><th>Status</th><th class="num">Valor</th><th></th></tr></thead><tbody>${L.map(p=>`<tr>${mostrarCli?`<td><a href="#c-${esc(p.clienteId)}">${esc(cliNome(p.clienteId))}</a></td>`:''}<td>${esc(p.descricao||'—')}${p.trabalhoId&&trab(p.trabalhoId)?`<div class="sm mu">${esc(trab(p.trabalhoId).titulo)}</div>`:''}</td><td>${esc(fd(p.vencimento))}${p.pagoEm?`<div class="sm mu">pago ${esc(fd(p.pagoEm))}${p.metodo?' · '+esc(p.metodo):''}</div>`:''}</td><td>${tagPag(p)}</td><td class="num"><b>${esc(money(p.valor))}</b></td><td class="num">${p.status!=='pago'?`<button class="btn s" data-act="pagar" data-id="${esc(p.id)}">Marcar pago</button> `:''}${p.status==='pago'?`<button class="btn g s" data-act="recibo" data-id="${esc(p.id)}">Recibo</button> `:''}<button class="btn g s" data-act="edit-pag" data-id="${esc(p.id)}">Editar</button></td></tr>`).join('')}</tbody></table></div>`;
 }
 function vPagamentos(){
   let L=S.pagamentos.slice();
@@ -382,7 +433,9 @@ function vCliente(id){
   const c=cli(id);if(!c)return vazio('Cliente não encontrado.')+'<p><a href="#clientes">← Voltar para clientes</a></p>';
   const T=S.trabalhos.filter(t=>t.clienteId===id),P=S.pagamentos.filter(p=>p.clienteId===id),N=S.notas.filter(n=>n.clienteId===id).sort((a,b)=>(b.criado||'').localeCompare(a.criado||'')),A=S.arquivos.filter(a=>a.clienteId===id);
   const pago=P.filter(p=>p.status==='pago').reduce((s,p)=>s+(+p.valor||0),0),pend=P.filter(p=>p.status!=='pago').reduce((s,p)=>s+(+p.valor||0),0);
-  const tabs=[['trabalhos',`Trabalhos (${T.length})`],['servicos',`Serviços feitos (${T.filter(t=>t.status==='concluido').length})`],['pagamentos',`Pagamentos (${P.length})`],['arquivos',`Arquivos (${A.length})`],['notas',`Anotações (${N.length})`],['dados','Dados']];
+  const tabs=[['trabalhos',`Trabalhos (${T.length})`],['servicos',`Serviços feitos (${T.filter(t=>t.status==='concluido').length})`],['pagamentos',`Pagamentos (${P.length})`],['arquivos',`Arquivos (${A.length})`],['notas',`Anotações (${N.length})`],['contas',`Contas (${S.contas.filter(a=>a.clienteId===id).length})`],['contratos',`Contratos (${S.contratos.filter(o=>o.clienteId===id).length})`],['dados','Dados']];
+  if(aba==='contas')corpo=`<div class="bar" style="justify-content:flex-end;margin-bottom:10px"><button class="btn" data-act="nova-conta" data-cli="${esc(id)}">+ Conta</button></div>`+listaContas(S.contas.filter(a=>a.clienteId===id),false);
+  if(aba==='contratos'){const CT=S.contratos.filter(o=>o.clienteId===id);corpo=`<div class="mods" style="margin-bottom:14px">${MODK.map(k=>`<button class="mod" data-act="ct-novo" data-k="${k}" data-cli="${esc(id)}"><b>${esc(MOD[k].curto||MOD[k].nome)}</b><small>gerar para este cliente →</small></button>`).join('')}</div>`+(CT.length?CT.map(o=>`<div class="li"><div><b>${esc(MOD[o.modelo]?.nome||o.modelo)}</b><div class="sm mu">${esc(fd(o.atualizado))}</div></div><div class="bar">${tagCt(o.status)}<button class="btn g s" data-act="ct-abrir" data-id="${esc(o.id)}">Abrir</button><button class="btn s" data-act="ct-pdf-id" data-id="${esc(o.id)}">PDF</button></div></div>`).join(''):vazio('Nenhum contrato deste cliente ainda.'))}
   let corpo='';
   if(aba==='trabalhos')corpo=quadroTrab(T,false,id);
   if(aba==='servicos'){const D=T.filter(t=>t.status==='concluido').sort((a,b)=>(b.concluidoEm||'').localeCompare(a.concluidoEm||''));corpo=D.length?`<div class="pn" style="padding:4px 8px"><table class="stack"><thead><tr><th>Serviço</th><th>Concluído em</th><th>Arquivos</th><th class="num">Valor</th><th></th></tr></thead><tbody>${D.map(t=>{const temPag=P.some(p=>p.trabalhoId===t.id);return `<tr><td><b>${esc(t.titulo)}</b>${t.servico?` <span class="tag">${esc(t.servico)}</span>`:''}${t.descricao?`<div class="sm mu" style="white-space:pre-wrap">${esc(t.descricao)}</div>`:''}</td><td>${esc(fd(t.concluidoEm))}</td><td>${S.arquivos.filter(a=>a.trabalhoId===t.id).length}</td><td class="num">${esc(money(t.valor))}</td><td class="num">${temPag?'<span class="tag ok">Cobrado</span>':`<button class="btn s" data-act="cobrar" data-id="${esc(t.id)}">Gerar cobrança</button>`} <button class="btn g s" data-act="edit-trab" data-id="${esc(t.id)}">Editar</button></td></tr>`}).join('')}</tbody></table></div>`:vazio('Nenhum serviço concluído ainda. Mova um trabalho para “Concluído” no kanban para registrá-lo aqui.')}
@@ -400,8 +453,497 @@ function vAjustes(){
   return `<div class="hd"><div><h2>Ajustes e backup</h2><p>${modo==='nuvem'?'Seus dados ficam salvos na nuvem e aparecem em qualquer dispositivo.'+(sbUser?' Conectado como '+esc(sbUser.email)+'.':''):'Modo local: os dados ficam só neste navegador. Abra pelo link publicado para salvar na nuvem.'}</p></div></div>
   <div class="g2"><div class="pn"><h3>Seu negócio</h3><form id="cfg" class="fm"><label class="full">Nome do CRM / empresa<input name="nome" value="${esc(S.config.nome)}"></label><label>Moeda<select name="moeda">${opts([['BRL','Real (R$)'],['PYG','Guarani (₲)'],['USD','Dólar (US$)'],['EUR','Euro (€)'],['ARS','Peso argentino']],S.config.moeda)}</select></label><label class="full">Tipos de serviço (separados por vírgula)<textarea name="servicos">${esc(S.config.servicos)}</textarea></label></form><div class="ft"><button class="btn" data-act="salvar-cfg">Salvar ajustes</button></div></div>
   <div class="pn"><h3>Logo</h3><div class="bar" style="align-items:center">${S.config.logoId||S.config.logoPath?`<img src="${esc(logoSrc())}" alt="Logo atual" style="height:64px;background:#000;border-radius:8px;padding:6px">`:'<img src="'+$('#logoImg').dataset.pad+'" alt="Logo atual" style="height:64px;background:#000;border-radius:8px;padding:6px"><span class="mu sm">Logo padrão da Criar Araújo. Envie outro para substituir.</span>'}</div><div class="bar" style="margin-top:12px">${assets?`<label class="btn" style="display:inline-flex;align-items:center">Enviar logo (PNG transparente)<input type="file" id="logoUp" accept="image/*" hidden></label>`:'<span class="mu sm">O envio do logo funciona na página publicada.</span>'}${S.config.logoId||S.config.logoPath?'<button class="btn g" data-act="tirar-logo">Remover</button>':''}</div></div>
-  <div class="pn"><h3>Backup</h3><p class="mu sm">Copie todos os dados como texto (JSON) para guardar em outro lugar, ou cole um backup para restaurar.</p><div class="bar"><button class="btn" data-act="exportar">Copiar backup</button>${sbUser?'<button class="btn d" data-act="sair">Sair da conta</button>':''}<button class="btn g" data-act="importar">Restaurar backup</button></div><p class="sm mu" style="margin-top:14px">${S.clientes.length} clientes · ${S.trabalhos.length} trabalhos · ${S.pagamentos.length} pagamentos · ${S.arquivos.length} arquivos · ${S.notas.length} anotações</p></div></div>`;
+  <div class="pn"><h3>Backup</h3><p class="mu sm">Copie todos os dados como texto (JSON) para guardar em outro lugar, ou cole um backup para restaurar.</p><div class="bar"><button class="btn" data-act="exportar">Copiar backup</button>${sbUser?'<button class="btn d" data-act="sair">Sair da conta</button>':''}<button class="btn g" data-act="importar">Restaurar backup</button></div><p class="sm mu" style="margin-top:14px">${S.clientes.length} clientes · ${S.trabalhos.length} trabalhos · ${S.pagamentos.length} pagamentos · ${S.arquivos.length} arquivos · ${S.notas.length} anotações</p></div></div>`+vAjustesExtra();
 }
+
+/* ================= EXTENSÕES: contratos, relatórios, contas, recibos, IA ================= */
+const EMP_PAD={nome:'Criar Araújo – Kauan Araujo Meira (responsável)',doc:'CNPJ 68.597.501/0001-30',cnpj:'CNPJ 68.597.501/0001-30',end:'',rep:'Kauan Araujo Meira',contato:'criararaujo.com.br',cidade:'Campinas/SP'};
+const emp=()=>({...EMP_PAD,...(S.config.empresa||{})});
+const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const dataExt=s=>{const d=s?new Date(String(s).slice(0,10)+'T12:00'):new Date();return d.getDate()+' de '+MESES[d.getMonth()]+' de '+d.getFullYear()};
+const num2=v=>(+v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const SYM={BRL:'R$',PYG:'₲',USD:'US$',EUR:'€',ARS:'$'};
+const sym=()=>SYM[S.config.moeda]||'R$';
+const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
+const nomeArq=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\w .-]+/g,'').replace(/\s+/g,' ').trim();
+const docSrc=()=>{try{return logoSrc()}catch(e){return ''}};
+
+function extenso(v){
+  const U=['','um','dois','três','quatro','cinco','seis','sete','oito','nove','dez','onze','doze','treze','catorze','quinze','dezesseis','dezessete','dezoito','dezenove'];
+  const D=['','','vinte','trinta','quarenta','cinquenta','sessenta','setenta','oitenta','noventa'];
+  const C=['','cento','duzentos','trezentos','quatrocentos','quinhentos','seiscentos','setecentos','oitocentos','novecentos'];
+  const a999=n=>{if(!n)return'';if(n===100)return'cem';const p=[],c=Math.floor(n/100),r=n%100;if(c)p.push(C[c]);if(r){if(r<20)p.push(U[r]);else{const d=Math.floor(r/10),u=r%10;p.push(u?D[d]+' e '+U[u]:D[d])}}return p.join(' e ')};
+  const inteiro=n=>{if(!n)return'zero';const g=[[Math.floor(n/1e9),' bilhão',' bilhões'],[Math.floor(n%1e9/1e6),' milhão',' milhões'],[Math.floor(n%1e6/1e3),' mil',' mil'],[n%1e3,'','']].filter(x=>x[0]);
+    const parts=g.map(([q,s1,s2])=>s1===' mil'&&q===1?'mil':a999(q)+(q>1?s2:s1));const last=g[g.length-1][0];
+    if(parts.length===1)return parts[0];const fim=parts.pop();return parts.join(' ')+((last<100||last%100===0)?' e ':' ')+fim};
+  const nomes={BRL:['real','reais',1],PYG:['guarani','guaranis',0],USD:['dólar','dólares',1],EUR:['euro','euros',1],ARS:['peso','pesos',1]}[S.config.moeda||'BRL']||['real','reais',1];
+  const tot=Math.round((+v||0)*100),r=Math.floor(tot/100),c=nomes[2]?tot%100:0;
+  const R=r?inteiro(r)+((r%1e6===0&&r>=1e6)?' de ':' ')+(r===1?nomes[0]:nomes[1]):'';const Cc=c?a999(c)+(c===1?' centavo':' centavos'):'';
+  return R&&Cc?R+' e '+Cc:(R||Cc||'zero '+nomes[1]);
+}
+
+/* ---------- carregar biblioteca de PDF sob demanda ---------- */
+let libP=null;
+function libPDF(){if(window.html2pdf)return Promise.resolve();if(!libP)libP=new Promise((ok,er)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';s.onload=ok;s.onerror=()=>{libP=null;er(new Error('não foi possível carregar o gerador de PDF'))};document.head.appendChild(s)});return libP}
+async function baixarPDF(html,nome){
+  toast('Gerando PDF…');
+  const wrap=document.createElement('div');wrap.style.cssText='position:fixed;left:-10000px;top:0;width:794px;background:#fff';
+  wrap.innerHTML=`<div class="paper pdf">${html}</div>`;document.body.appendChild(wrap);
+  try{
+    await libPDF();
+    const el=wrap.firstElementChild;el.querySelectorAll('[contenteditable]').forEach(x=>x.removeAttribute('contenteditable'));
+    const w=window.html2pdf().set({margin:[0,0,8,0],filename:nome,image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',windowWidth:794},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:['tr','li','h2','.ass','.avoid']}}).from(el);
+    let dl=null;if(window.claude&&window.claude.use){try{dl=await window.claude.use('downloads')}catch(e){}}
+    if(dl){const blob=await w.outputPdf('blob');await dl.save({filename:nome,data:blob})}else await w.save();
+    toast('PDF pronto: '+nome);
+  }catch(e){toast('Erro ao gerar PDF: '+(e.message||e))}finally{wrap.remove()}
+}
+const cab=(rot)=>`<div class="ph"><img src="${esc(docSrc())}" alt="Criar Araújo"><span>${esc(rot)}</span></div>`;
+
+/* ---------- modelos de contrato (do documento da Criar Araújo) ---------- */
+const hojeD=()=>hoje();
+const FORMA=['forma','Forma de pagamento','text','Pix'],VENC=['venc','Dia do vencimento','num','10'],MESESV=['meses','Prazo mínimo (meses)','num','3'],INI=['inicio','Data de início','date',hojeD],MULTA=['multa','Multa rescisória (mensalidades)','num','1'],DOC=['data_doc','Data do contrato','date',hojeD];
+const CL_FIM=['Confidencialidade e dados: as partes manterão sigilo sobre as informações recebidas e tratarão dados pessoais conforme a LGPD (Lei 13.709/2018).','Vínculo: este contrato não gera vínculo empregatício entre as partes.','Foro: fica eleito o foro da Comarca de Campinas/SP.'];
+const MOD={
+ trafego:{nome:'Tráfego pago',desc:'Gestão de campanhas Meta Ads, Google Ads e TikTok Ads.',
+  vars:[['plataformas','Plataformas','text','Meta Ads / Google Ads'],['criativos','Criativos por mês','num','8'],['reunioes','Reuniões por mês','num','1'],['v_gestao','Gestão de tráfego (mensal)','money',c=>c.valor||''],['v_impl','Implantação (pagamento único)','money','0'],['v_verba','Verba de anúncios sugerida /mês','money','0'],FORMA,VENC,MESESV,INI,MULTA,DOC],
+  intro:'Gestão de campanhas de anúncios on-line para gerar alcance, contatos e vendas para o Contratante.',
+  itens:['Planejamento estratégico, definição de objetivos e públicos.','Criação e configuração de campanhas em {plataformas}.','Criação dos anúncios (artes e textos): até {criativos} criativos por mês.','Configuração de pixel e acompanhamento de conversões.','Monitoramento, otimização e testes contínuos.','Relatório mensal de resultados e {reunioes} reunião(ões) de alinhamento por mês.'],
+  nao:'Não incluso: captação de fotos e vídeos, criação de site ou landing page e atendimento de leads.',
+  tab:[['Gestão de tráfego (mensal)','{v_gestao}'],['Implantação e configuração (pagamento único)','{v_impl}'],['Verba de anúncios sugerida – paga pelo Contratante às plataformas','{v_verba}/mês']],
+  pag:['Pagamento: {forma}, com vencimento todo dia {venc}.','Verba de anúncios: paga direto às plataformas, no cartão ou conta do Contratante, e não inclusa no valor da gestão.','Prazo: mínimo de {meses} meses a partir de {inicio}, renovado automaticamente por igual período se nenhuma parte se manifestar.'],
+  claus:['Obrigações da Contratada: executar os serviços com qualidade e nos prazos combinados, e manter o Contratante informado sobre as campanhas.','Obrigações do Contratante: dar acesso às contas de anúncio, fornecer materiais e aprovar os anúncios em até 3 dias úteis. Atrasos do Contratante prorrogam os prazos na mesma medida.','Resultados: o desempenho depende de fatores externos, como regras das plataformas, mercado, oferta e verba. A Contratada aplica as melhores práticas, sem garantia de vendas ou números específicos. Bloqueios de conta por políticas das plataformas não são responsabilidade da Contratada.','Atraso no pagamento: multa de 2% e juros de 1% ao mês. Após 10 dias de atraso, a Contratada pode pausar as campanhas até a regularização.','Rescisão: após o prazo mínimo, qualquer parte pode encerrar com aviso prévio de 30 dias por escrito. Encerramento antes do prazo mínimo gera multa de {multa} mensalidade(s).','Direitos autorais: após a quitação, o Contratante recebe os direitos de uso dos anúncios criados. As contas de anúncio e os dados pertencem ao Contratante.',...CL_FIM]},
+ social:{nome:'Social media',desc:'Gestão de redes: calendário, artes, legendas e publicação.',
+  vars:[['redes','Redes sociais','text','Instagram / Facebook'],['posts','Posts no feed /mês','num','12'],['reels','Reels /mês','num','4'],['stories','Stories /mês','num','20'],['v_gestao','Gestão de social media (mensal)','money',c=>c.valor||''],['v_extra','Conteúdo extra (por post)','money','0'],FORMA,VENC,MESESV,INI,['dia_cal','Dia de envio do calendário','num','25'],['ajustes','Ajustes por post','num','2'],MULTA,DOC],
+  intro:'Gestão das redes sociais do Contratante em {redes}, com conteúdo planejado e publicado todo mês.',
+  itens:['Planejamento mensal com calendário editorial.','Criação de artes e legendas: {posts} posts no feed, {reels} reels e {stories} stories por mês.','Agendamento e publicação dos conteúdos aprovados.','Otimização de perfil (bio, destaques e capa).','Relatório mensal de alcance, engajamento e crescimento.'],
+  nao:'Não incluso: captação de fotos e vídeos, tráfego pago, resposta a mensagens e comentários (orçados à parte, se desejado).',
+  tab:[['Gestão de social media (mensal)','{v_gestao}'],['Conteúdo extra (por post)','{v_extra}']],
+  pag:['Pagamento: {forma}, com vencimento todo dia {venc}.','Prazo: mínimo de {meses} meses a partir de {inicio}, renovado automaticamente por igual período se nenhuma parte se manifestar.'],
+  claus:['Obrigações da Contratada: criar e publicar os conteúdos com qualidade e nas datas do calendário aprovado.','Obrigações do Contratante: fornecer acessos, informações, fotos e produtos necessários, e informar promoções e datas importantes com 7 dias de antecedência.','Aprovação: o calendário é enviado até o dia {dia_cal} do mês anterior. Sem resposta em 3 dias úteis, o conteúdo é considerado aprovado. Cada post inclui até {ajustes} ajustes.','Resultados: alcance e engajamento dependem dos algoritmos das plataformas. A Contratada aplica as melhores práticas, sem garantia de seguidores, curtidas ou vendas.','Atraso no pagamento: multa de 2% e juros de 1% ao mês. Após 10 dias de atraso, a Contratada pode suspender as publicações até a regularização.','Rescisão: após o prazo mínimo, qualquer parte pode encerrar com aviso prévio de 30 dias por escrito. Encerramento antes do prazo mínimo gera multa de {multa} mensalidade(s).','Direitos autorais: após a quitação, o Contratante recebe os direitos de uso dos conteúdos criados. A Contratada pode exibi-los em seu portfólio, salvo pedido contrário por escrito.','Confidencialidade e dados: as partes manterão sigilo sobre as informações recebidas e seguirão a LGPD (Lei 13.709/2018). Este contrato não gera vínculo empregatício.','Foro: fica eleito o foro da Comarca de Campinas/SP.']},
+ audiovisual:{nome:'Captação e edição audiovisual',curto:'Audiovisual',desc:'Fotos e vídeos: pré-produção, captação, edição e entrega.',
+  vars:[['finalidade','Finalidade','text','redes sociais'],['diarias','Diárias','num','1'],['horas','Horas por diária','num','4'],['local','Local da captação','text',c=>c.cidade||'Campinas/SP'],['videos','Vídeos','num','3'],['minutos','Duração máx. (min)','num','1'],['fotos','Fotos tratadas','num','20'],['formato','Formato','text','vertical 9:16'],['rodadas','Rodadas de ajuste','num','2'],['entrega','Entrega (dias úteis)','num','7'],['v_capt','Captação','money',c=>c.valor||''],['v_ed','Edição','money','0'],['v_desl','Deslocamento ou extras','money','0'],['sinal','Sinal na assinatura (%)','num','50'],FORMA,['data_capt','Data da captação','date',''],['taxa','Taxa de remarcação (%)','num','30'],DOC],
+  soma:['v_capt','v_ed','v_desl'],
+  intro:'Produção de fotos e vídeos para {finalidade}, da pré-produção à entrega final.',
+  itens:['Pré-produção: briefing, roteiro e planejamento das cenas.','Captação: {diarias} diária(s) de até {horas} horas em {local}.','Edição: {videos} vídeo(s) de até {minutos} minuto(s) e {fotos} fotos tratadas.','Formatos: {formato}, com trilha licenciada e legendas.','Ajustes: até {rodadas} rodadas por vídeo.','Entrega: em até {entrega} dias úteis após a captação, por link para download.'],
+  nao:'Não incluso: arquivos brutos, atores ou modelos, locação de espaço e deslocamento fora de Campinas (orçados à parte).',
+  tab:[['Captação ({diarias} diária(s))','{v_capt}'],['Edição ({videos} vídeos / {fotos} fotos)','{v_ed}'],['Deslocamento ou extras','{v_desl}'],['**Total do projeto','{v_total}']],
+  pag:['Pagamento: {sinal}% na assinatura para reservar a data e {saldo}% na entrega, via {forma}.','Data da captação: {data_capt}.'],
+  claus:['Obrigações da Contratada: realizar a captação e a edição com qualidade técnica e entregar no prazo combinado.','Obrigações do Contratante: garantir acesso ao local, pessoas e produtos na data marcada, e aprovar o roteiro e as edições em até 3 dias úteis.','Uso de imagem: o Contratante é responsável pelas autorizações de uso de imagem das pessoas e locais gravados.','Remarcação e chuva: remarcação com menos de 48 horas de aviso gera taxa de {taxa}% do valor da diária. Gravações externas podem ser remarcadas sem custo por mau tempo.','Ajustes: pedidos além das rodadas incluídas ou mudanças de roteiro após a captação são cobrados à parte.','Rescisão: cancelamento após a assinatura não devolve o sinal. Etapas já executadas são devidas integralmente.','Direitos autorais: após a quitação, o Contratante recebe os direitos de uso do material final. A Contratada pode exibi-lo em seu portfólio, salvo pedido contrário por escrito.','Confidencialidade e dados: as partes manterão sigilo e seguirão a LGPD (Lei 13.709/2018). Este contrato não gera vínculo empregatício. Atraso no pagamento gera multa de 2% e juros de 1% ao mês, e a entrega pode ser retida até a quitação.','Foro: fica eleito o foro da Comarca de Campinas/SP.']},
+ site:{nome:'Criação de site ou sistema',curto:'Site ou sistema',desc:'Site institucional, landing page, loja virtual ou sistema web.',
+  vars:[['tipo','Tipo de projeto','text','site institucional'],['paginas','Páginas ou funcionalidades','text','Início, Sobre, Serviços, Contato'],['rodadas','Rodadas de ajuste no layout','num','2'],['rodadas_pos','Rodadas após publicação','num','1'],['treino','Treinamento (horas)','num','1'],['prazo','Prazo (dias úteis)','num','30'],['v_dev','Desenvolvimento do projeto','money',c=>c.valor||''],['v_manut','Manutenção mensal (opcional)','money','0'],['v_dom','Domínio e hospedagem /ano','money','0'],['sinal','Sinal na assinatura (%)','num','50'],['parcelas','Ou em quantas parcelas','num','2'],FORMA,['garantia','Garantia (dias)','num','30'],DOC],
+  intro:'Desenvolvimento de {tipo} para o Contratante.',
+  itens:['Páginas ou funcionalidades: {paginas}.','Layout personalizado e responsivo (celular, tablet e computador).','Configuração básica de SEO, Google Analytics e integração com WhatsApp e redes sociais.','Até {rodadas} rodadas de ajustes no layout e {rodadas_pos} rodada(s) após a publicação.','Publicação no domínio do Contratante e treinamento de uso de {treino} hora(s).','Prazo: {prazo} dias úteis após o recebimento de todos os materiais (textos, fotos, logo e acessos).'],
+  nao:'Não incluso: domínio, hospedagem, licenças pagas, redação de textos e manutenção após a garantia (orçados à parte).',
+  tab:[['Desenvolvimento do projeto','{v_dev}'],['Manutenção mensal (opcional)','{v_manut}/mês'],['Domínio e hospedagem – pagos pelo Contratante','{v_dom}/ano']],
+  pag:['Pagamento: {sinal}% na assinatura e {saldo}% na publicação, ou em {parcelas} parcelas, via {forma}.'],
+  claus:['Obrigações da Contratada: desenvolver o projeto conforme o escopo aprovado e entregá-lo funcionando no prazo combinado.','Obrigações do Contratante: enviar materiais e acessos e aprovar cada etapa em até 3 dias úteis. Atrasos do Contratante prorrogam o prazo na mesma medida.','Alterações de escopo: funcionalidades ou páginas novas, e mudanças após a aprovação do layout, são orçadas à parte.','Garantia: a Contratada corrige gratuitamente erros de funcionamento por {garantia} dias após a publicação. Falhas causadas por terceiros, hospedagem ou alterações do Contratante não entram na garantia.','Atraso no pagamento: multa de 2% e juros de 1% ao mês. A publicação pode ser retida até a quitação.','Rescisão: cancelamento após a assinatura não devolve o sinal. Etapas já executadas são devidas integralmente. A manutenção pode ser encerrada com aviso de 30 dias.','Propriedade: após a quitação, o Contratante recebe o site ou sistema e seus acessos. Bibliotecas e ferramentas de terceiros seguem suas próprias licenças. A Contratada pode exibir o projeto em seu portfólio.','Confidencialidade e dados: as partes manterão sigilo e seguirão a LGPD (Lei 13.709/2018). Este contrato não gera vínculo empregatício.','Foro: fica eleito o foro da Comarca de Campinas/SP.']},
+ marketing:{nome:'Marketing geral',desc:'Diagnóstico, planejamento, posicionamento e consultoria.',
+  vars:[['meses_plano','Planejamento para quantos meses','num','3'],['idv','Incluir identidade visual','check',false],['reunioes','Reuniões de consultoria /mês','num','2'],['v_diag','Diagnóstico e planejamento (único)','money',c=>c.valor||''],['v_idv','Identidade visual (único)','money','0'],['v_cons','Consultoria e acompanhamento (mensal)','money','0'],['sinal','Sinal em projetos únicos (%)','num','50'],VENC,FORMA,MESESV,INI,DOC],
+  intro:'Estratégia e consultoria de marketing para organizar a presença da marca do Contratante e aumentar suas vendas.',
+  itens:['Diagnóstico da marca, do público e dos concorrentes.','Planejamento de marketing com metas, canais e ações para {meses_plano} meses.','Posicionamento e comunicação: tom de voz, mensagens e ofertas.','?idv|Identidade visual: logo, paleta, tipografia e manual de marca.','{reunioes} reunião(ões) de consultoria por mês e acompanhamento de indicadores.','Relatório mensal com resultados e próximos passos.'],
+  nao:'Não incluso: execução de tráfego pago, social media, produção audiovisual e sites (propostas separadas).',
+  tab:[['Diagnóstico e planejamento (pagamento único)','{v_diag}'],['?idv|Identidade visual (pagamento único)','{v_idv}'],['Consultoria e acompanhamento (mensal)','{v_cons}']],
+  pag:['Pagamento: projetos únicos com {sinal}% na assinatura e {saldo}% na entrega. Mensalidade com vencimento todo dia {venc}, via {forma}.','Prazo da consultoria: mínimo de {meses} meses a partir de {inicio}, renovado automaticamente por igual período se nenhuma parte se manifestar.'],
+  claus:['Obrigações da Contratada: entregar o diagnóstico, o planejamento e a consultoria com qualidade e nos prazos combinados.','Obrigações do Contratante: fornecer informações, dados de vendas e acessos necessários, e participar das reuniões agendadas.','Resultados: os resultados dependem da execução das ações pelo Contratante e de fatores de mercado. A Contratada não garante faturamento ou números específicos.','Atraso no pagamento: multa de 2% e juros de 1% ao mês. Após 10 dias de atraso, a Contratada pode suspender os serviços até a regularização.','Rescisão: após o prazo mínimo, qualquer parte pode encerrar com aviso prévio de 30 dias por escrito. Em projetos únicos, o sinal não é devolvido e etapas executadas são devidas.','Direitos autorais: após a quitação, o Contratante recebe os direitos de uso do planejamento e da identidade visual. A Contratada pode exibir os trabalhos em seu portfólio.',...CL_FIM]},
+ pacote:{nome:'Pacote completo',desc:'Combine tráfego, social media, audiovisual, site e marketing.',
+  sub:'Criar Araújo · Marketing, audiovisual e tecnologia · {data_doc}',s2:'Objeto – serviços contratados',
+  vars:[['chk_trafego','Tráfego pago','check',true],['chk_social','Social media','check',true],['chk_audio','Captação e edição audiovisual','check',false],['chk_site','Site ou sistema','check',false],['chk_mkt','Marketing geral','check',false],['posts','Posts /mês (social)','num','12'],['diarias','Diárias/vídeos (audiovisual)','num','1'],['rodadas','Rodadas de ajuste (site)','num','2'],['adicional','Escopo adicional','text','nenhum'],['v_trafego','Tráfego pago – mensal','money',c=>c.valor||''],['v_social','Social media – mensal','money','0'],['v_audio','Audiovisual – por projeto','money','0'],['v_site','Site ou sistema – por projeto','money','0'],['v_mkt','Marketing geral – mensal','money','0'],['verba','Verba de anúncios sugerida /mês','money','0'],FORMA,VENC,['sinal','Sinal em projetos (%)','num','50'],MESESV,INI,DOC],
+  soma:['v_trafego','v_social','v_audio','v_site','v_mkt'],
+  intro:'A Contratada prestará os serviços marcados abaixo, conforme o escopo descrito em cada item.',
+  itens:['{chk_trafego} Tráfego pago: planejamento, criação e gestão de campanhas (Meta Ads, Google Ads e outras), com relatório mensal de resultados.','{chk_social} Social media: planejamento de conteúdo, criação de artes e legendas, agendamento e publicação. Quantidade: {posts} posts/mês.','{chk_audio} Captação e edição audiovisual: gravação de fotos e vídeos e edição para redes, anúncios e institucional. Quantidade: {diarias} diárias/vídeos.','{chk_site} Criação de site ou sistema: desenvolvimento conforme briefing aprovado, com {rodadas} rodada(s) de ajustes inclusas.','{chk_mkt} Marketing geral: estratégia, posicionamento, identidade visual e consultoria.'],
+  nao:'Escopo adicional: {adicional}. Itens fora do escopo serão orçados à parte.',
+  tab3:true,tab:[['Tráfego pago (gestão)','Mensal','{v_trafego}'],['Social media','Mensal','{v_social}'],['Captação e edição audiovisual','Por projeto','{v_audio}'],['Site ou sistema','Por projeto','{v_site}'],['Marketing geral','Mensal','{v_mkt}'],['**Total','','{v_total}']],
+  pag:['Forma de pagamento: {forma}, com vencimento todo dia {venc}.','Projetos (site, sistema, audiovisual): {sinal}% na assinatura e {saldo}% na entrega.','Verba de anúncios: paga pelo Contratante diretamente às plataformas e não inclusa nos valores acima. Verba sugerida: {sym} {verba}/mês.','Prazo: {meses} meses a partir de {inicio}, renovado automaticamente por igual período se nenhuma parte se manifestar.','Validade desta proposta: 15 dias.'],
+  claus:['Obrigações da Contratada: executar os serviços com qualidade e nos prazos combinados, manter o Contratante informado e entregar relatórios quando previstos.','Obrigações do Contratante: fornecer acessos, materiais, informações e aprovações em até 3 dias úteis. Atrasos do Contratante prorrogam os prazos na mesma medida.','Resultados: o tráfego pago e as redes sociais dependem de fatores externos (plataformas, mercado, orçamento). A Contratada se obriga a empregar as melhores práticas, sem garantia de vendas ou números específicos.','Atraso no pagamento: multa de 2% e juros de 1% ao mês. Após 10 dias de atraso, a Contratada pode suspender os serviços até a regularização.','Rescisão: qualquer parte pode encerrar o contrato com aviso prévio de 30 dias por escrito. Valores de serviços já prestados e de projetos iniciados são devidos.','Direitos autorais: após a quitação integral, o Contratante recebe os direitos de uso do material entregue. A Contratada pode exibir os trabalhos em seu portfólio, salvo pedido contrário por escrito.',CL_FIM[0],CL_FIM[1],'Foro: fica eleito o foro da Comarca de Campinas/SP para resolver qualquer questão deste contrato.']}
+};
+const MODK=Object.keys(MOD);
+function varsPadrao(mk,cid){const m=MOD[mk],c=cli(cid)||{},v={};m.vars.forEach(([k,,,d])=>{v[k]=typeof d==='function'?d(c):d});return v}
+function montarContrato(mk,v,c){
+  const m=MOD[mk];c=c||{};const E=emp();v=v||{};
+  const tipos={};m.vars.forEach(([k,,t])=>tipos[k]=t);
+  const total=(m.soma||[]).reduce((s,k)=>s+(+v[k]||0),0);
+  const fv=k=>{
+    if(k==='c_nome')return c.empresa?c.empresa+(c.nome&&c.nome!==c.empresa?' – '+c.nome:''):(c.nome||'[Nome ou razão social]');
+    if(k==='c_doc')return c.documento||'[CNPJ ou CPF]';
+    if(k==='c_end')return [c.endereco,c.cidade].filter(Boolean).join(' – ')||'[Endereço completo]';
+    if(k==='c_rep')return c.responsavel||c.nome||'[Nome do responsável]';
+    if(k==='c_contato')return [c.telefone,c.email].filter(Boolean).join(' · ')||'[Telefone e e-mail]';
+    if(k==='saldo')return String(100-(+v.sinal||0));
+    if(k==='sym')return sym();
+    if(k==='v_total')return num2(total);
+    const t=tipos[k],x=v[k];
+    if(t==='check')return x?'☒':'☐';
+    if(t==='money')return num2(x);
+    if(t==='date')return k==='data_doc'?dataExt(x||hoje()):(x?fd(x):'[__/__/____]');
+    return (x===''||x==null)?'[__]':String(x);
+  };
+  const t=s=>esc(s).replace(/\{(\w+)\}/g,(_,k)=>esc(fv(k)));
+  const cond=s=>{if(s.startsWith('?')){const i=s.indexOf('|');return v[s.slice(1,i)]?s.slice(i+1):null}return s};
+  const li=a=>a.map(cond).filter(x=>x!=null).map(s=>`<li>${t(s)}</li>`).join('');
+  const cl=a=>a.map(s=>`<li>${t(s).replace(/^([^:]{2,70}):/,'<b>$1:</b>')}</li>`).join('');
+  const linhas=m.tab.map(r=>{const r0=cond(r[0]);if(r0==null)return '';const b=r0.startsWith('**');const cells=[b?r0.slice(2):r0,...r.slice(1)].map(x=>`<td${/^\{v_|^\{v/.test(x)?' class="nr"':''}>${b?'<b>':''}${t(x)}${b?'</b>':''}</td>`).join('');return `<tr>${cells}</tr>`}).join('');
+  return `${cab('Proposta comercial e contrato')}<div class="pb">
+  <h1>Proposta comercial – ${esc(m.nome)}</h1><p class="sub">${t(m.sub||'Criar Araújo · Campinas/SP · Proposta válida por 15 dias')}</p>
+  <h2>1. Partes</h2><table class="avoid"><tr><th></th><th>Contratada</th><th>Contratante</th></tr>
+  <tr><th>Nome / Razão social</th><td>${esc(E.nome)}</td><td>${t('{c_nome}')}</td></tr>
+  <tr><th>CNPJ / CPF</th><td>${esc(E.doc)}</td><td>${t('{c_doc}')}</td></tr>
+  <tr><th>Endereço</th><td>${esc(E.end||'[Endereço da empresa]')}</td><td>${t('{c_end}')}</td></tr>
+  <tr><th>Representante</th><td>${esc(E.rep)}</td><td>${t('{c_rep}')}</td></tr>
+  <tr><th>Contato</th><td>${esc(E.contato)}</td><td>${t('{c_contato}')}</td></tr></table>
+  <h2>2. ${esc(m.s2||'Escopo')}</h2><p>${t(m.intro)}</p><ul>${li(m.itens)}</ul>${m.nao?`<p class="sub">${t(m.nao)}</p>`:''}
+  <h2>3. Investimento e pagamento</h2><table class="avoid"><tr>${m.tab3?`<th>Serviço</th><th>Tipo</th><th class="nr">Valor (${esc(sym())})</th>`:`<th>Item</th><th class="nr">Valor (${esc(sym())})</th>`}</tr>${linhas}</table><ul>${li(m.pag)}</ul>
+  <h2>4. Cláusulas</h2><ul>${cl(m.claus)}</ul>
+  <h2>5. Assinaturas</h2><p>Por estarem de acordo, as partes assinam este documento em duas vias.</p><p>${esc(E.cidade)}, ${t('{data_doc}')}.</p>
+  <div class="ass"><div><b>${esc(E.rep)} – Criar Araújo</b><br>${esc(E.cnpj)}</div><div><b>${t('{c_rep}')}</b><br>${t('{c_doc}')}</div></div></div>`;
+}
+
+/* ---------- aba Contratos ---------- */
+let ct={modelo:null};
+function abrirEditorContrato(mk,cid,vars){ct={modelo:mk,clienteId:cid||'',vars:vars||varsPadrao(mk,cid),editId:null,html:null,livre:false,status:'rascunho'};if(location.hash!=='#contratos')location.hash='#contratos';else render();window.scrollTo(0,0)}
+function abrirContratoSalvo(id){const o=S.contratos.find(x=>x.id===id);if(!o)return;ct={modelo:o.modelo,clienteId:o.clienteId,vars:{...varsPadrao(o.modelo,o.clienteId),...(o.vars||{})},editId:o.id,html:o.html,livre:!!o.livre,status:o.status||'rascunho'};if(location.hash!=='#contratos')location.hash='#contratos';else render();window.scrollTo(0,0)}
+const htmlCt=()=>ct.livre&&ct.html?ct.html:montarContrato(ct.modelo,ct.vars,cli(ct.clienteId));
+const ST_CT=[['rascunho','Rascunho'],['enviado','Enviado'],['assinado','Assinado'],['cancelado','Cancelado']];
+const tagCt=s=>`<span class="tag${s==='assinado'?' ok':s==='enviado'?' pri':s==='cancelado'?' bad':''}">${esc(lab(ST_CT,s||'rascunho'))}</span>`;
+function salvarContrato(){
+  if(!ct.clienteId){toast('Escolha o cliente do contrato.');return null}
+  const o={id:ct.editId||uid(),clienteId:ct.clienteId,modelo:ct.modelo,titulo:MOD[ct.modelo].nome,vars:{...ct.vars},html:htmlCt(),livre:ct.livre,status:ct.status||'rascunho',atualizado:new Date().toISOString()};
+  const ant=S.contratos.find(x=>x.id===o.id);o.criado=ant?.criado||o.atualizado;
+  ct.editId=o.id;salvar('contratos',o);toast('Contrato salvo.');return o;
+}
+function vContratos(){
+  if(ct.modelo&&MOD[ct.modelo]){
+    const m=MOD[ct.modelo];
+    const campos=m.vars.map(([k,l,tp])=>{const v=ct.vars[k];const id='ctv_'+k;
+      if(tp==='check')return `<label class="ck2"><input type="checkbox" id="${id}" data-v="${k}"${v?' checked':''}${ct.livre?' disabled':''}> ${esc(l)}</label>`;
+      return `<label>${esc(l)}<input id="${id}" data-v="${k}" type="${tp==='money'||tp==='num'?'number':tp==='date'?'date':'text'}"${tp==='money'?' step="0.01" min="0" inputmode="decimal"':''} value="${esc(v??'')}"${ct.livre?' disabled':''}></label>`}).join('');
+    return `<p style="margin:0 0 8px"><a href="#contratos" data-act="ct-voltar" class="sm">← Contratos</a></p>
+    <div class="hd"><div><h2>${esc(m.nome)}</h2><p>${ct.livre?'Edição livre: clique no documento e altere o texto como quiser.':'Escolha o cliente: os dados dele entram sozinhos. Ajuste os campos e veja a prévia.'}</p></div>
+    <div class="bar">${ct.livre?'<button class="btn g" data-act="ct-campos">Voltar aos campos</button>':'<button class="btn g" data-act="ct-livre">Editar texto livremente</button>'}<button class="btn g" data-act="ct-salvar">Salvar</button><button class="btn" data-act="ct-pdf">Baixar PDF</button></div></div>
+    <div class="ctg"><div class="pn ctf"><div class="fm" style="grid-template-columns:1fr">
+      <label>Cliente*<select id="ctCli">${opts(S.clientes.map(c=>[c.id,c.nome+(c.empresa?' – '+c.empresa:'')]).sort((a,b)=>a[1].localeCompare(b[1])),ct.clienteId,'Escolha o cliente…')}</select></label>
+      ${ct.clienteId&&cli(ct.clienteId)&&(!cli(ct.clienteId).documento||!cli(ct.clienteId).endereco)?`<p class="sm" style="color:var(--wa);margin:0">Faltam CPF/CNPJ ou endereço deste cliente. <a href="#" data-act="edit-cliente" data-id="${esc(ct.clienteId)}">Completar cadastro</a></p>`:''}
+      ${!emp().end?'<p class="sm" style="color:var(--wa);margin:0">Complete o endereço e o CPF da empresa em <a href="#ajustes">Ajustes e backup</a> (ficam salvos só na sua conta).</p>':''}
+      <label>Status<select id="ctSt">${opts(ST_CT,ct.status||'rascunho')}</select></label>
+      ${campos}</div></div>
+      <div class="pv"><div class="paper" id="ctDoc"${ct.livre?' contenteditable="true"':''}>${htmlCt()}</div></div></div>`;
+  }
+  const L=S.contratos.filter(o=>!fCli||o.clienteId===fCli).sort((a,b)=>(b.atualizado||'').localeCompare(a.atualizado||''));
+  return `<div class="hd"><div><h2>Contratos</h2><p>Escolha um modelo, selecione o cliente e o contrato sai preenchido. Edite e baixe em PDF.</p></div></div>
+  <div class="mods">${MODK.map(k=>{const n=S.contratos.filter(o=>o.modelo===k).length;return `<button class="mod" data-act="ct-novo" data-k="${k}"><b>${esc(MOD[k].curto||MOD[k].nome)}</b><span>${esc(MOD[k].desc)}</span><small>${n} contrato(s) · usar modelo →</small></button>`}).join('')}</div>
+  <div class="hd" style="margin-top:22px"><div><h2 style="font-size:22px">Contratos salvos</h2></div><select id="fCli" style="width:auto">${opts(S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1])),fCli,'Todos os clientes')}</select></div>
+  ${L.length?`<div class="pn" style="padding:4px 8px"><table class="stack"><thead><tr><th>Cliente</th><th>Modelo</th><th>Status</th><th>Atualizado</th><th></th></tr></thead><tbody>${L.map(o=>`<tr><td><b>${esc(cliNome(o.clienteId))}</b></td><td>${esc(MOD[o.modelo]?.curto||MOD[o.modelo]?.nome||o.modelo)}</td><td>${tagCt(o.status)}</td><td>${esc(fd(o.atualizado))}</td><td class="num"><button class="btn g s" data-act="ct-abrir" data-id="${esc(o.id)}">Abrir</button> <button class="btn s" data-act="ct-pdf-id" data-id="${esc(o.id)}">PDF</button> <button class="ic" data-act="ct-del" data-id="${esc(o.id)}" aria-label="Excluir contrato">✕</button></td></tr>`).join('')}</tbody></table></div>`:vazio('Nenhum contrato salvo ainda. Escolha um modelo acima.')}`;
+}
+
+/* ---------- Recibos ---------- */
+function numRecibo(p){const pagos=S.pagamentos.filter(x=>x.status==='pago').sort((a,b)=>(a.pagoEm||'').localeCompare(b.pagoEm||'')||(a.id>b.id?1:-1));const i=pagos.findIndex(x=>x.id===p.id)+1;return (p.pagoEm||hoje()).slice(0,4)+'-'+String(i).padStart(4,'0')}
+const MSG_REC='Pagamento confirmado! Obrigado pela confiança na Criar Araújo. Seguimos juntos fazendo a sua marca crescer.';
+function montarRecibo(p){
+  const c=cli(p.clienteId)||{},E=emp(),t=trab(p.trabalhoId);
+  const ref=[p.descricao,t&&t.titulo!==p.descricao?t.titulo:''].filter(Boolean).join(' – ')||'serviços prestados';
+  return `${cab('Recibo de pagamento')}<div class="pb">
+  <div class="rch"><div><h1 style="font-size:34px;letter-spacing:.04em">RECIBO</h1><p class="sub">Nº ${esc(numRecibo(p))}</p></div><div class="rcv">${esc(money(p.valor))}</div></div>
+  <p class="rct">Recebemos de <b>${esc(c.empresa||c.nome||'—')}</b>${c.documento?`, inscrito(a) sob ${esc(c.documento)}`:''}, a importância de <b>${esc(money(p.valor))}</b> (${esc(extenso(p.valor))}), referente a <b>${esc(ref)}</b>.</p>
+  <table class="avoid"><tr><th>Forma de pagamento</th><td>${esc(p.metodo||'—')}</td><th>Data do pagamento</th><td>${esc(fd(p.pagoEm))}</td></tr></table>
+  <div class="rcm">✓ ${esc(S.config.msgRecibo||MSG_REC)}</div>
+  <p>${esc(E.cidade)}, ${esc(dataExt(p.pagoEm||hoje()))}.</p>
+  <div class="ass" style="grid-template-columns:1fr;max-width:340px;margin:44px auto 0"><div><b>${esc(E.rep)} – Criar Araújo</b><br>${esc(E.cnpj)}</div></div></div>`;
+}
+function verRecibo(id){const p=S.pagamentos.find(x=>x.id===id);if(!p)return;
+  const c=cli(p.clienteId)||{};const msg=`Olá, ${(c.responsavel||c.nome||'').split(' ')[0]}! Confirmamos o recebimento de ${money(p.valor)} referente a ${p.descricao||'nossos serviços'}. ${S.config.msgRecibo||MSG_REC}`;
+  abrir(`<h2>Recibo ${esc(numRecibo(p))}</h2><div class="pv" style="max-height:62vh"><div class="paper">${montarRecibo(p)}</div></div><label class="sm" style="display:block;margin-top:12px">Mensagem para enviar junto (WhatsApp / e-mail)<textarea id="rcMsg" style="min-height:70px">${esc(msg)}</textarea></label><div class="ft"><button class="btn g" data-act="fechar">Fechar</button><button class="btn g" data-act="rc-copiar">Copiar mensagem</button><button class="btn" data-act="rc-pdf" data-id="${esc(p.id)}">Baixar PDF</button></div>`,true)}
+function vRecibos(){
+  const L=S.pagamentos.filter(p=>p.status==='pago'&&(!fCli||p.clienteId===fCli)).sort((a,b)=>(b.pagoEm||'').localeCompare(a.pagoEm||''));
+  const pend=S.pagamentos.filter(p=>p.status!=='pago').length;
+  return `<div class="hd"><div><h2>Recibos</h2><p>Todo pagamento marcado como pago gera um recibo com o seu logo, valor por extenso e mensagem de confirmação.</p></div><select id="fCli" style="width:auto">${opts(S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1])),fCli,'Todos os clientes')}</select></div>
+  ${L.length?`<div class="pn" style="padding:4px 8px"><table class="stack"><thead><tr><th>Nº</th><th>Cliente</th><th>Referente a</th><th>Pago em</th><th class="num">Valor</th><th></th></tr></thead><tbody>${L.map(p=>`<tr><td>${esc(numRecibo(p))}</td><td><b>${esc(cliNome(p.clienteId))}</b></td><td>${esc(p.descricao||'—')}</td><td>${esc(fd(p.pagoEm))}</td><td class="num">${esc(money(p.valor))}</td><td class="num"><button class="btn g s" data-act="recibo" data-id="${esc(p.id)}">Ver</button> <button class="btn s" data-act="rc-pdf" data-id="${esc(p.id)}">PDF</button></td></tr>`).join('')}</tbody></table></div>`:vazio('Nenhum pagamento marcado como pago ainda.'+(pend?` Você tem ${pend} pendente(s) em Pagamentos.`:''))}
+  <p class="sm mu" style="margin-top:12px">A mensagem do recibo pode ser trocada em Ajustes e backup.</p>`;
+}
+
+/* ---------- Contas dos clientes ---------- */
+const PLATS=['Instagram','Facebook','Google Meu Negócio','Google Ads','Meta Business / Ads','TikTok','YouTube','LinkedIn','Pinterest','WhatsApp Business','Site / hospedagem','Domínio','E-mail','Outro'].map(x=>[x,x]);
+F.conta={t:'conta',campos:()=>[['clienteId','Cliente*','sel',1,1,S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1])),'Escolha…'],['plataforma','Plataforma*','sel',1,0,PLATS,'Escolha…'],['usuario','Usuário / @'],['link','Link do perfil','url',0,1],['email','E-mail de acesso','email'],['senha','Senha (opcional)','password'],['obs','Observações (2FA, quem tem acesso, ID da conta de anúncios…)','area',0,1]]};
+TIT.conta='conta';
+const verSenha=new Set();
+function listaContas(L,mostrarCli){
+  if(!L.length)return vazio('Nenhuma conta cadastrada.');
+  return `<div class="pn" style="padding:4px 8px"><table class="stack"><thead><tr>${mostrarCli?'<th>Cliente</th>':''}<th>Plataforma</th><th>Usuário</th><th>Acesso</th><th>Observações</th><th></th></tr></thead><tbody>${L.map(a=>`<tr>${mostrarCli?`<td><a href="#c-${esc(a.clienteId)}">${esc(cliNome(a.clienteId))}</a></td>`:''}<td><span class="tag pri">${esc(a.plataforma)}</span></td><td>${a.link&&/^https:\/\//i.test(a.link)?`<a href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.usuario||a.link)}</a>`:esc(a.usuario||'—')}</td><td class="sm">${esc(a.email||'')}${a.senha?`<div><code>${verSenha.has(a.id)?esc(a.senha):'••••••••'}</code> <button class="ic" data-act="ver-senha" data-id="${esc(a.id)}" aria-label="Mostrar senha">${verSenha.has(a.id)?'ocultar':'ver'}</button>${verSenha.has(a.id)?` <button class="ic" data-act="copiar-senha" data-id="${esc(a.id)}">copiar</button>`:''}</div>`:''}</td><td class="sm mu" style="white-space:pre-wrap">${esc(a.obs||'')}</td><td class="num"><button class="btn g s" data-act="edit-conta" data-id="${esc(a.id)}">Editar</button></td></tr>`).join('')}</tbody></table></div>`;
+}
+let fPlat='';
+function vContas(){
+  const q=norm(busca);
+  const L=S.contas.filter(a=>(!fCli||a.clienteId===fCli)&&(!fPlat||a.plataforma===fPlat)).sort((a,b)=>cliNome(a.clienteId).localeCompare(cliNome(b.clienteId))||String(a.plataforma).localeCompare(String(b.plataforma)));
+  return `<div class="hd"><div><h2>Contas dos clientes</h2><p>Instagram, Facebook, Google, contas de anúncio, site e domínio de cada cliente, num lugar só.</p></div><button class="btn" data-act="nova-conta">+ Conta</button></div>
+  <div class="bar" style="margin-bottom:12px"><select id="fCli" style="flex:0 1 260px">${opts(S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1])),fCli,'Todos os clientes')}</select><select id="fPlat" style="flex:0 1 220px">${opts(PLATS,fPlat,'Todas as plataformas')}</select></div>
+  ${!S.clientes.length?vazio('Cadastre um cliente primeiro.','novo-cliente','+ Cadastrar cliente'):listaContas(L,true)}
+  <p class="sm mu" style="margin-top:10px">Senhas ficam salvas na sua conta e só aparecem quando você clica em “ver”. Se puder, prefira dar acesso pelo Gerenciador de Negócios em vez de guardar senhas.</p>`;
+}
+
+/* ---------- Relatórios ---------- */
+let rel={clienteId:'',de:'',ate:'',obs:'',html:null,editId:null};
+function iniRel(){if(!rel.de){const d=new Date();d.setDate(1);rel.de=dstr(d);rel.ate=hoje()}}
+function montarRelatorio(r){
+  const no=d=>d&&d>=r.de&&d<=r.ate;const fc=x=>!r.clienteId||x.clienteId===r.clienteId;const todos=!r.clienteId;
+  const c=cli(r.clienteId);
+  const T=S.trabalhos.filter(fc),And=T.filter(t=>t.status!=='concluido'),Ent=T.filter(t=>t.status==='concluido'&&no(t.concluidoEm));
+  const P=S.pagamentos.filter(fc),Pg=P.filter(p=>p.status==='pago'&&no(p.pagoEm)),Pe=P.filter(p=>p.status!=='pago');
+  const N=S.notas.filter(n=>fc(n)&&no((n.criado||'').slice(0,10))),Ct=S.contas.filter(fc);
+  const sum=a=>a.reduce((s,p)=>s+(+p.valor||0),0);const cc=todos?'<th>Cliente</th>':'';const cv=x=>todos?`<td>${esc(cliNome(x.clienteId))}</td>`:'';
+  const tb=(cabs,rows)=>rows.length?`<table class="avoid"><tr>${cc}${cabs}</tr>${rows.join('')}</table>`:'<p class="sub">Nada neste período.</p>';
+  return `${cab('Relatório de atividades')}<div class="pb">
+  <h1>Relatório de atividades</h1><p class="sub">${esc(todos?'Todos os clientes':(c?.empresa||c?.nome||''))} · ${esc(fd(r.de))} a ${esc(fd(r.ate))}</p>
+  <table class="kpis avoid"><tr><td><small>Em andamento</small><b>${And.length}</b></td><td><small>Entregues no período</small><b>${Ent.length}</b></td><td><small>Recebido no período</small><b>${esc(money(sum(Pg)))}</b></td><td><small>A receber</small><b>${esc(money(sum(Pe)))}</b></td></tr></table>
+  <h2>Em andamento</h2>${tb('<th>Trabalho</th><th>Etapa</th><th>Prazo</th>',And.map(t=>`<tr>${cv(t)}<td>${esc(t.titulo)}${t.servico?` <span class="sub">(${esc(t.servico)})</span>`:''}</td><td>${esc(lab(ST,t.status))}</td><td>${esc(fd(t.prazo))}</td></tr>`))}
+  <h2>Entregue no período</h2>${tb('<th>Serviço</th><th>Entregue em</th><th>O que foi feito</th>',Ent.map(t=>`<tr>${cv(t)}<td>${esc(t.titulo)}</td><td>${esc(fd(t.concluidoEm))}</td><td>${esc(t.descricao||'—')}</td></tr>`))}
+  <h2>Pagamentos</h2>${tb('<th>Descrição</th><th>Situação</th><th class="nr">Valor</th>',[...Pg,...Pe].map(p=>`<tr>${cv(p)}<td>${esc(p.descricao||'—')}</td><td>${p.status==='pago'?'Pago em '+esc(fd(p.pagoEm)):(atrasado(p)?'Atrasado · venceu ':'Vence ')+esc(fd(p.vencimento))}</td><td class="nr">${esc(money(p.valor))}</td></tr>`))}
+  ${N.length?`<h2>Registro de atividades</h2><ul>${N.map(n=>`<li><b>${esc(fd(n.criado))}${todos?' · '+esc(cliNome(n.clienteId)):''}:</b> ${esc(n.texto)}</li>`).join('')}</ul>`:''}
+  ${Ct.length?`<h2>Contas gerenciadas</h2><p>${Ct.map(a=>esc(a.plataforma+(a.usuario?' ('+a.usuario+')':''))).join(' · ')}</p>`:''}
+  <h2>Observações e próximos passos</h2><p style="white-space:pre-wrap">${esc(r.obs||'—')}</p>
+  <p class="sub" style="margin-top:28px">${esc(emp().rep)} – Criar Araújo · ${esc(emp().contato)}</p></div>`;
+}
+function vRelatorios(){
+  iniRel();
+  const L=S.relatorios.slice().sort((a,b)=>(b.criado||'').localeCompare(a.criado||''));
+  return `<div class="hd"><div><h2>Relatórios</h2><p>Escolha cliente e período: o relatório junta trabalhos, entregas, pagamentos e anotações. Edite o texto e baixe em PDF.</p></div></div>
+  <div class="ctg"><div class="pn ctf"><div class="fm" style="grid-template-columns:1fr">
+    <label>Cliente<select id="rlCli">${opts(S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1])),rel.clienteId,'Todos os clientes')}</select></label>
+    <div class="fm"><label>De<input type="date" id="rlDe" value="${esc(rel.de)}"></label><label>Até<input type="date" id="rlAte" value="${esc(rel.ate)}"></label></div>
+    <div class="bar"><button class="btn g s" data-act="rl-per" data-p="mes">Este mês</button><button class="btn g s" data-act="rl-per" data-p="ant">Mês passado</button><button class="btn g s" data-act="rl-per" data-p="30">30 dias</button></div>
+    <label>Observações e próximos passos<textarea id="rlObs" data-keep>${esc(rel.obs)}</textarea></label>
+    ${iaOk()?'<button class="btn g" data-act="rl-ia">✦ Escrever observações com IA</button>':''}
+    <div class="bar"><button class="btn g" data-act="rl-salvar">Salvar</button><button class="btn" data-act="rl-pdf">Baixar PDF</button></div>
+    <p class="sm mu" style="margin:0">Dica: clique no relatório ao lado para editar qualquer texto antes de baixar.</p>
+  </div>
+  ${L.length?`<h3 style="margin:18px 0 8px;font-size:15px">Salvos</h3>${L.slice(0,12).map(r=>`<div class="li"><div><b>${esc(r.clienteId?cliNome(r.clienteId):'Todos os clientes')}</b><div class="sm mu">${esc(fd(r.de))} a ${esc(fd(r.ate))}</div></div><div class="bar"><button class="btn g s" data-act="rl-abrir" data-id="${esc(r.id)}">Abrir</button><button class="ic" data-act="rl-del" data-id="${esc(r.id)}" aria-label="Excluir relatório">✕</button></div></div>`).join('')}`:''}
+  </div><div class="pv"><div class="paper" id="rlDoc" contenteditable="true">${rel.html||montarRelatorio(rel)}</div></div></div>`;
+}
+
+/* ---------- IA (Claude no artefato, ou chave da API no site) ---------- */
+const KEY_LS='crm-ia-chave',MOD_LS='crm-ia-modelo';
+const lsGet=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
+const lsSet=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}};
+let sampleFn=null;
+const iaOk=()=>!!(sampleFn||lsGet(KEY_LS));
+async function iaChamar(messages,{system='',web=false,max=4000}={}){
+  if(sampleFn){
+    const msgs=messages.map((m,i)=>i===0&&m.role==='user'?{role:'user',content:(system?system+'\n\n---\n\n':'')+m.content}:m);
+    const r=await sampleFn(msgs,{modelTier:'default',cache:false});return r.text||'';
+  }
+  const key=lsGet(KEY_LS);if(!key)throw new Error('Configure a IA em Ajustes e backup (chave da API da Anthropic).');
+  const body={model:lsGet(MOD_LS)||'claude-sonnet-5-5',max_tokens:max,system,messages};
+  if(web)body.tools=[{type:'web_search_20250305',name:'web_search',max_uses:5}];
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error?.message||('erro '+r.status));
+  return (j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+}
+function lerJSON(t){t=String(t||'').trim().replace(/^```(?:json)?/i,'').replace(/```\s*$/,'').trim();try{return JSON.parse(t)}catch(e){}const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a>=0&&b>a){try{return JSON.parse(t.slice(a,b+1))}catch(e){}}return null}
+const md=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>');
+const avisoIA=()=>iaOk()?'':`<div class="empty" style="text-align:left"><b style="color:var(--ink)">A IA ainda não está ligada neste aparelho.</b><br>${window.claude?'Recarregue a página e aceite o pedido de permissão para usar o Claude.':'Para usar no site/app, coloque sua chave da API da Anthropic em <a href="#ajustes">Ajustes e backup</a>. Ela fica salva só neste aparelho.'}</div>`;
+
+/* Tendências */
+let tdRes=null,tdBusy=false;
+function vTendencias(){
+  const L=S.pesquisas.slice().sort((a,b)=>(b.criado||'').localeCompare(a.criado||''));
+  return `<div class="hd"><div><h2>Tendências IA</h2><p>Escolha o nicho e o agente pesquisa tendências, ideias de conteúdo, hashtags, datas e ângulos de anúncio.</p></div></div>${avisoIA()}
+  <div class="ctg"><div class="pn ctf"><form id="tdForm" class="fm" style="grid-template-columns:1fr">
+    <label>Nicho*<input name="nicho" id="tdNicho" data-keep required placeholder="ex.: barbearia, clínica de estética, hamburgueria"></label>
+    <label>Região<input name="regiao" id="tdReg" data-keep value="Campinas/SP, Brasil"></label>
+    <label>Público<input name="publico" id="tdPub" data-keep placeholder="ex.: homens 20-40 anos, classe B"></label>
+    <label>Rede principal<select name="rede" id="tdRede">${opts(['Instagram','TikTok','YouTube','Facebook','Google / anúncios','Todas'].map(x=>[x,x]),'Instagram')}</select></label>
+    <label>Objetivo<select name="objetivo" id="tdObj">${opts(['Vender mais','Gerar contatos (leads)','Ganhar seguidores','Fortalecer a marca','Lançar produto'].map(x=>[x,x]),'Vender mais')}</select></label>
+    <label>Cliente (opcional)<select name="clienteId" id="tdCli">${opts(S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1])),'','Nenhum')}</select></label>
+    <button class="btn" type="submit"${tdBusy||!iaOk()?' disabled':''}>${tdBusy?'Pesquisando… pode levar até 1 minuto':'Buscar tendências'}</button>
+    <p class="sm mu" style="margin:0">${sampleFn?'Aqui no Claude a IA usa o conhecimento do Claude, sem busca na web em tempo real.':'No site/app, a IA busca na web em tempo real.'}</p>
+  </form>
+  ${L.length?`<h3 style="margin:18px 0 8px;font-size:15px">Pesquisas salvas</h3>${L.slice(0,15).map(p=>`<div class="li"><div><b>${esc(p.nicho)}</b><div class="sm mu">${esc(p.rede||'')} · ${esc(fd(p.criado))}${p.clienteId?' · '+esc(cliNome(p.clienteId)):''}</div></div><div class="bar"><button class="btn g s" data-act="td-abrir" data-id="${esc(p.id)}">Abrir</button><button class="ic" data-act="td-del" data-id="${esc(p.id)}" aria-label="Excluir pesquisa">✕</button></div></div>`).join('')}`:''}
+  </div><div id="tdOut">${tdRes?vResTend(tdRes):'<div class="empty">Os resultados aparecem aqui.</div>'}</div></div>`;
+}
+function vResTend(p){
+  const r=p.res||{};const A=x=>Array.isArray(x)?x:[];
+  if(!p.res)return `<div class="pn"><h3>${esc(p.nicho)}</h3><div style="white-space:pre-wrap">${esc(p.texto||'')}</div></div>`;
+  return `<div class="pn tdr"><h3>${esc(p.nicho)} <span class="sm mu">${esc(p.rede||'')} · ${esc(p.regiao||'')}</span></h3>${r.resumo?`<p>${esc(r.resumo)}</p>`:''}
+  ${A(r.tendencias).length?`<h4>Tendências</h4>${A(r.tendencias).map(x=>`<div class="tdc"><b>${esc(x.titulo)}</b><p>${esc(x.descricao||'')}</p>${x.por_que?`<p class="sm mu">Por que importa: ${esc(x.por_que)}</p>`:''}</div>`).join('')}`:''}
+  ${A(r.ideias_conteudo).length?`<h4>Ideias de conteúdo</h4>${A(r.ideias_conteudo).map(x=>`<div class="tdc"><span class="tag pri">${esc(x.formato||'post')}</span> <b>${esc(x.titulo)}</b><p class="sm">${esc(x.roteiro||'')}</p></div>`).join('')}`:''}
+  ${A(r.hashtags).length?`<h4>Hashtags</h4><p>${A(r.hashtags).map(h=>`<span class="tag">${esc(String(h).startsWith('#')?h:'#'+h)}</span>`).join(' ')}</p>`:''}
+  ${A(r.datas).length?`<h4>Datas e oportunidades</h4><ul>${A(r.datas).map(x=>`<li><b>${esc(x.data)}:</b> ${esc(x.tema)}</li>`).join('')}</ul>`:''}
+  ${A(r.anuncios).length?`<h4>Ângulos de anúncio</h4>${A(r.anuncios).map(x=>`<div class="tdc"><b>${esc(x.angulo)}</b>${x.publico?` <span class="sm mu">· ${esc(x.publico)}</span>`:''}<p class="sm">${esc(x.copy||'')}</p></div>`).join('')}`:''}
+  ${A(r.fontes).length?`<h4>Fontes</h4><ul class="sm">${A(r.fontes).filter(f=>/^https:\/\//i.test(f.url||'')).map(f=>`<li><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.titulo||f.url)}</a></li>`).join('')}</ul>`:''}
+  <div class="bar" style="margin-top:12px"><button class="btn g s" data-act="td-copiar">Copiar tudo</button></div></div>`;
+}
+async function buscarTendencias(d){
+  if(tdBusy)return;tdBusy=true;render();
+  const sys=`Você é um estrategista de marketing digital da agência Criar Araújo (Campinas/SP). Hoje é ${dataExt(hoje())}. ${sampleFn?'Use seu conhecimento mais recente.':'Use a busca na web para encontrar tendências ATUAIS (últimos 30-60 dias) e cite as fontes.'} Responda em português do Brasil.`;
+  const pedido=`Pesquise tendências para o nicho "${d.nicho}"${d.regiao?` na região ${d.regiao}`:''}${d.publico?`, público: ${d.publico}`:''}. Rede principal: ${d.rede}. Objetivo: ${d.objetivo}.
+No final, responda APENAS com um JSON válido neste formato (sem texto fora dele):
+{"resumo":"2-3 frases","tendencias":[{"titulo":"","descricao":"","por_que":""}],"ideias_conteudo":[{"formato":"reels|carrossel|story|post|vídeo","titulo":"","roteiro":"passo a passo curto"}],"hashtags":["#..."],"datas":[{"data":"dd/mm","tema":""}],"anuncios":[{"publico":"","angulo":"","copy":""}],"fontes":[{"titulo":"","url":"https://..."}]}
+Traga 5 tendências, 6 ideias de conteúdo, 15 hashtags, as datas relevantes dos próximos 60 dias e 3 ângulos de anúncio.`;
+  try{
+    const txt=await iaChamar([{role:'user',content:pedido}],{system:sys,web:!sampleFn,max:6000});
+    const res=lerJSON(txt);
+    const o={id:uid(),nicho:d.nicho,regiao:d.regiao,publico:d.publico,rede:d.rede,objetivo:d.objetivo,clienteId:d.clienteId||'',res,texto:res?'':txt,criado:new Date().toISOString()};
+    tdRes=o;salvar('pesquisas',o);toast('Pesquisa pronta e salva.');
+  }catch(e){toast('IA: '+(e.message||e))}
+  tdBusy=false;render();
+}
+
+/* Criar IA – assistente que executa ações */
+let chat=[];try{chat=JSON.parse(localStorage.getItem('crm-chat')||'[]')}catch(e){chat=[]}
+let chatBusy=false;
+const salvarChat=()=>{try{localStorage.setItem('crm-chat',JSON.stringify(chat.slice(-40)))}catch(e){}};
+function resolverCli(a){if(a.clienteId&&cli(a.clienteId))return a.clienteId;const n=norm(a.cliente||a.clienteNome||'');if(!n)return '';let c=S.clientes.find(x=>norm(x.nome)===n||norm(x.empresa)===n);if(!c)c=S.clientes.find(x=>norm(x.nome).includes(n)||n.includes(norm(x.nome))||(x.empresa&&norm(x.empresa).includes(n)));return c?c.id:''}
+const pick=(o,ks)=>{const r={};ks.forEach(k=>{if(o[k]!==undefined&&o[k]!==null)r[k]=o[k]});return r};
+const CAMPOS_CLI=['nome','empresa','responsavel','email','telefone','documento','endereco','cidade','origem','etapa','valor','tags','obs'];
+const CAMPOS_TRAB=['titulo','servico','status','prioridade','prazo','inicio','valor','descricao'];
+const ACOES={
+  criar_cliente:a=>{if(!a.nome)throw new Error('nome obrigatório');const o={id:uid(),criado:new Date().toISOString(),etapa:'lead',...pick(a,CAMPOS_CLI)};salvar('clientes',o);return {txt:'Cliente cadastrado: '+o.nome,go:'c-'+o.id}},
+  atualizar_cliente:a=>{const id=resolverCli(a.id?{clienteId:a.id}:a);const c=cli(id);if(!c)throw new Error('cliente não encontrado');salvar('clientes',{...c,...pick(a.campos||a,CAMPOS_CLI.filter(k=>k!=='nome'||a.campos))});return {txt:'Cliente atualizado: '+c.nome,go:'c-'+c.id}},
+  criar_trabalho:a=>{const cid=resolverCli(a);if(!cid)throw new Error('cliente não encontrado');const o={id:uid(),criado:new Date().toISOString(),clienteId:cid,status:'afazer',prioridade:'media',...pick(a,CAMPOS_TRAB)};if(o.status==='concluido')o.concluidoEm=hoje();salvar('trabalhos',o);return {txt:'Trabalho criado: '+o.titulo+' ('+cliNome(cid)+')',go:'kanban'}},
+  atualizar_trabalho:a=>{const t=trab(a.id)||S.trabalhos.find(x=>norm(x.titulo)===norm(a.titulo));if(!t)throw new Error('trabalho não encontrado');const n={...t,...pick(a.campos||a,CAMPOS_TRAB.filter(k=>k!=='titulo'||a.campos))};if(n.status==='concluido'&&!n.concluidoEm)n.concluidoEm=hoje();salvar('trabalhos',n);return {txt:'Trabalho atualizado: '+n.titulo,go:'kanban'}},
+  criar_pagamento:a=>{const cid=resolverCli(a);if(!cid)throw new Error('cliente não encontrado');const n=Math.max(1,Math.min(60,parseInt(a.parcelas)||1));const base={clienteId:cid,trabalhoId:a.trabalhoId||'',descricao:a.descricao||'',valor:+a.valor||0,vencimento:a.vencimento||hoje(),status:a.status==='pago'?'pago':'pendente',metodo:a.metodo||'',pagoEm:a.status==='pago'?(a.pagoEm||hoje()):''};
+    for(let i=0;i<n;i++){const d=new Date(base.vencimento+'T12:00');d.setMonth(d.getMonth()+i);salvar('pagamentos',{...base,id:uid(),descricao:n>1?(base.descricao||'Parcela')+` (${i+1}/${n})`:base.descricao,vencimento:dstr(d),status:i===0?base.status:'pendente',pagoEm:i===0?base.pagoEm:''})}
+    return {txt:`${n>1?n+' parcelas lançadas':'Pagamento lançado'}: ${money(base.valor)} – ${cliNome(cid)}`,go:'pagamentos'}},
+  marcar_pago:a=>{const p=S.pagamentos.find(x=>x.id===a.id);if(!p)throw new Error('pagamento não encontrado');salvar('pagamentos',{...p,status:'pago',pagoEm:a.pagoEm||hoje(),metodo:a.metodo||p.metodo||''});return {txt:'Pagamento marcado como pago: '+money(p.valor),recibo:p.id}},
+  criar_nota:a=>{const cid=resolverCli(a);if(!cid)throw new Error('cliente não encontrado');salvar('notas',{id:uid(),clienteId:cid,texto:a.texto||'',criado:new Date().toISOString()});return {txt:'Anotação salva em '+cliNome(cid),go:'c-'+cid}},
+  criar_conta:a=>{const cid=resolverCli(a);if(!cid)throw new Error('cliente não encontrado');salvar('contas',{id:uid(),clienteId:cid,...pick(a,['plataforma','usuario','link','email','obs']),criado:new Date().toISOString()});return {txt:'Conta cadastrada: '+(a.plataforma||'')+' – '+cliNome(cid),go:'contas'}},
+  gerar_contrato:a=>{const mk=MOD[a.modelo]?a.modelo:MODK.find(k=>norm(MOD[k].nome).includes(norm(a.modelo)));if(!mk)throw new Error('modelo inválido');const cid=resolverCli(a);if(!cid)throw new Error('cliente não encontrado');
+    const v={...varsPadrao(mk,cid),...(a.vars||a.variaveis||{})};const o={id:uid(),clienteId:cid,modelo:mk,titulo:MOD[mk].nome,vars:v,html:montarContrato(mk,v,cli(cid)),livre:false,status:'rascunho',criado:new Date().toISOString(),atualizado:new Date().toISOString()};salvar('contratos',o);return {txt:'Contrato de '+MOD[mk].nome+' gerado para '+cliNome(cid),contrato:o.id}},
+  gerar_recibo:a=>{const p=S.pagamentos.find(x=>x.id===(a.pagamentoId||a.id));if(!p)throw new Error('pagamento não encontrado');if(p.status!=='pago')throw new Error('o pagamento ainda não está pago');return {txt:'Recibo pronto: '+money(p.valor)+' – '+cliNome(p.clienteId),recibo:p.id}},
+  gerar_relatorio:a=>{const cid=a.cliente||a.clienteId?resolverCli(a):'';rel={clienteId:cid,de:a.de||rel.de,ate:a.ate||hoje(),obs:a.obs||'',html:null,editId:null};iniRel();return {txt:'Relatório preparado'+(cid?' para '+cliNome(cid):''),go:'relatorios'}},
+  pesquisar_tendencias:a=>{setTimeout(()=>buscarTendencias({nicho:a.nicho||'',regiao:a.regiao||'Campinas/SP, Brasil',publico:a.publico||'',rede:a.rede||'Instagram',objetivo:a.objetivo||'Vender mais',clienteId:resolverCli(a)}),50);return {txt:'Pesquisa de tendências iniciada: '+(a.nicho||''),go:'tendencias'}},
+  navegar:a=>({txt:'Abrindo '+a.aba,go:a.aba})
+};
+function contextoCRM(){
+  const cut=(a,n)=>a.slice(0,n);
+  return JSON.stringify({
+    clientes:cut(S.clientes,200).map(c=>pick(c,['id','nome','empresa','responsavel','etapa','telefone','email','documento','cidade','valor'])),
+    trabalhos:cut(S.trabalhos.filter(t=>t.status!=='concluido').concat(S.trabalhos.filter(t=>t.status==='concluido').slice(-30)),200).map(t=>pick(t,['id','clienteId','titulo','servico','status','prazo','valor','concluidoEm'])),
+    pagamentos:cut(S.pagamentos.filter(p=>p.status!=='pago').concat(S.pagamentos.filter(p=>p.status==='pago').slice(-40)),250).map(p=>pick(p,['id','clienteId','descricao','valor','vencimento','status','pagoEm'])),
+    contratos:S.contratos.slice(-40).map(o=>pick(o,['id','clienteId','modelo','status','atualizado'])),
+    contas:S.contas.map(a=>pick(a,['clienteId','plataforma','usuario'])),
+    moeda:S.config.moeda,servicos:servicos()
+  });
+}
+function sistemaIA(){
+  const vars=MODK.map(k=>`${k} (${MOD[k].nome}): ${MOD[k].vars.map(v=>v[0]).join(', ')}`).join('\n');
+  return `Você é a Criar IA, assistente do CRM da Criar Araújo, agência de marketing, tráfego pago, social media, audiovisual e criação de sites de ${emp().rep} em Campinas/SP. Hoje é ${hoje()} (${dataExt(hoje())}).
+Você responde perguntas sobre os dados do CRM e EXECUTA ações automaticamente quando o usuário pedir.
+RESPONDA SEMPRE APENAS com um JSON válido, sem nenhum texto fora dele:
+{"resposta":"mensagem curta em português para o usuário","acoes":[{"tipo":"...", ...campos}]}
+Use "acoes":[] quando não houver ação. As ações são executadas na ordem.
+Ações disponíveis:
+- criar_cliente {nome, empresa?, responsavel?, email?, telefone?, documento?, endereco?, cidade?, origem?, etapa? (lead|contato|proposta|negociacao|fechado|perdido), valor?, tags?, obs?}
+- atualizar_cliente {clienteId ou cliente(nome), campos:{...}}
+- criar_trabalho {clienteId ou cliente, titulo, servico?, status? (afazer|andamento|revisao|concluido), prioridade? (baixa|media|alta), prazo?, valor?, descricao?}
+- atualizar_trabalho {id, campos:{status?, prazo?, valor?, descricao?, prioridade?}}
+- criar_pagamento {clienteId ou cliente, descricao, valor, vencimento?, status? (pendente|pago), metodo?, parcelas?, trabalhoId?}
+- marcar_pago {id, pagoEm?, metodo?}
+- criar_nota {clienteId ou cliente, texto}
+- criar_conta {clienteId ou cliente, plataforma, usuario?, link?, email?, obs?}  (nunca peça nem guarde senhas por aqui)
+- gerar_contrato {modelo, clienteId ou cliente, vars:{...}}
+- gerar_recibo {pagamentoId}
+- gerar_relatorio {clienteId ou cliente (vazio = todos), de, ate, obs?}
+- pesquisar_tendencias {nicho, regiao?, publico?, rede?, objetivo?, cliente?}
+- navegar {aba: painel|clientes|funil|kanban|pagamentos|arquivos|contratos|relatorios|contas|recibos|tendencias|ia|ajustes}
+Variáveis dos modelos de contrato (valores em número, datas AAAA-MM-DD, checks true/false):
+${vars}
+Regras: para um cliente criado nesta mesma resposta use "cliente" com o nome exato dele. Datas no formato AAAA-MM-DD. Valores numéricos sem símbolo. Não invente dados pessoais (CPF, endereço, telefone) que o usuário não deu. Se faltar algo essencial (ex.: valor de um pagamento), pergunte na "resposta" e não execute. Nunca apague nada. Seja direta e amigável.
+Dados atuais do CRM (JSON):
+${contextoCRM()}`;
+}
+async function enviarIA(txt){
+  if(chatBusy||!txt.trim())return;chatBusy=true;
+  chat.push({role:'user',content:txt.trim()});salvarChat();render();rolarChat();
+  try{
+    const hist=chat.slice(-12).map(m=>({role:m.role,content:m.role==='assistant'?JSON.stringify({resposta:m.content,acoes:[]}):m.content}));
+    while(hist.length&&hist[0].role!=='user')hist.shift();
+    const raw=await iaChamar(hist,{system:sistemaIA(),max:3000});
+    const j=lerJSON(raw);
+    if(!j){chat.push({role:'assistant',content:raw||'Não entendi, pode repetir?'})}
+    else{
+      const res=[];for(const a of (Array.isArray(j.acoes)?j.acoes:[])){const f=ACOES[a.tipo];if(!f){res.push({txt:'Ação desconhecida: '+a.tipo,erro:1});continue}try{res.push(await f(a))}catch(e){res.push({txt:a.tipo+': '+(e.message||e),erro:1})}}
+      chat.push({role:'assistant',content:j.resposta||'Feito.',res});
+    }
+  }catch(e){chat.push({role:'assistant',content:'Não consegui falar com a IA: '+(e.message||e),res:[]})}
+  chatBusy=false;salvarChat();render();rolarChat();
+}
+function rolarChat(){setTimeout(()=>{const b=$('#chatBox');if(b)b.scrollTop=b.scrollHeight},30)}
+const SUGS=['Cadastre o cliente Padaria Sol, responsável João Lima, telefone (19) 99999-0000','Gere um contrato de social media para a Marina Duarte com gestão de 1500 por mês','Quais pagamentos estão atrasados?','Lance 3 parcelas de 800 para o Ricardo, começando dia 10','Prepare o relatório deste mês de todos os clientes','Pesquise tendências para o nicho de barbearias no Instagram'];
+function vIA(){
+  return `<div class="hd"><div><h2>Criar IA</h2><p>Peça em português e ela faz no CRM: cadastra clientes, lança pagamentos, cria trabalhos, gera contratos, recibos, relatórios e pesquisas.</p></div>${chat.length?'<button class="btn g" data-act="chat-limpar">Limpar conversa</button>':''}</div>${avisoIA()}
+  <div class="pn chat"><div id="chatBox" class="chatbox">${chat.length?chat.map(m=>`<div class="msg ${m.role}"><div class="bub">${md(m.content)}${(m.res||[]).length?`<div class="acs">${m.res.map(r=>`<div class="ac${r.erro?' er':''}">${r.erro?'⚠':'✓'} ${esc(r.txt)} ${r.go?`<a href="#${esc(r.go)}">abrir</a>`:''}${r.contrato?`<a href="#" data-act="ct-abrir" data-id="${esc(r.contrato)}">abrir contrato</a> · <a href="#" data-act="ct-pdf-id" data-id="${esc(r.contrato)}">PDF</a>`:''}${r.recibo?`<a href="#" data-act="recibo" data-id="${esc(r.recibo)}">ver recibo</a>`:''}</div>`).join('')}</div>`:''}</div></div>`).join(''):`<div class="mu" style="padding:8px">Experimente:</div><div class="sugs">${SUGS.map(s=>`<button class="btn g s" data-act="chat-sug" data-t="${esc(s)}">${esc(s)}</button>`).join('')}</div>`}${chatBusy?'<div class="msg assistant"><div class="bub mu">Pensando…</div></div>':''}</div>
+  <form id="chatForm" class="chatin"><textarea id="chatTxt" data-keep placeholder="Ex.: crie um trabalho de edição de 3 reels para a Marina com prazo sexta e valor 600" rows="2"${iaOk()?'':' disabled'}></textarea><button class="btn" type="submit"${chatBusy||!iaOk()?' disabled':''}>Enviar</button></form></div>
+  <p class="sm mu" style="margin-top:8px">A Criar IA só cria e altera registros; ela nunca apaga nada. Confira os itens marcados com ✓.</p>`;
+}
+
+/* ---------- ajustes extras ---------- */
+function vAjustesExtra(){
+  const E=emp();
+  return `<div class="g2" style="margin-top:14px"><div class="pn"><h3>Dados da empresa (contratos e recibos)</h3><form id="empF" class="fm">
+    <label class="full">Nome / razão social<input name="nome" value="${esc(E.nome)}"></label><label class="full">CNPJ / CPF (contratos)<input name="doc" value="${esc(E.doc)}"></label>
+    <label>CNPJ (assinatura)<input name="cnpj" value="${esc(E.cnpj)}"></label><label>Representante<input name="rep" value="${esc(E.rep)}"></label>
+    <label class="full">Endereço<input name="end" value="${esc(E.end)}"></label><label>Contato<input name="contato" value="${esc(E.contato)}"></label><label>Cidade (foro e data)<input name="cidade" value="${esc(E.cidade)}"></label>
+    <label class="full">Mensagem do recibo<textarea name="msgRecibo">${esc(S.config.msgRecibo||MSG_REC)}</textarea></label></form><div class="ft"><button class="btn" data-act="salvar-emp">Salvar dados</button></div></div>
+  <div class="pn"><h3>Inteligência artificial</h3>${sampleFn?'<p class="sm">Aqui no Claude, a IA usa o seu próprio Claude. Nada a configurar.</p>':`<p class="sm mu">Para usar a Criar IA e o agente de tendências no site/app, crie uma chave em <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> (cobrança por uso, à parte da assinatura do Claude). A chave fica salva só neste aparelho.</p>
+    <div class="fm" style="grid-template-columns:1fr"><label>Chave da API da Anthropic<input type="password" id="iaKey" autocomplete="off" placeholder="${lsGet(KEY_LS)?'•••••••• (salva)':'sk-ant-…'}"></label><label>Modelo<input id="iaMod" value="${esc(lsGet(MOD_LS)||'claude-sonnet-5-5')}"></label></div>
+    <div class="ft"><button class="btn g" data-act="ia-tirar">Remover chave</button><button class="btn" data-act="ia-salvar">Salvar</button></div>`}</div></div>`;
+}
+
+/* ---------- eventos das extensões ---------- */
+document.addEventListener('click',async e=>{
+  const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;
+  if(a==='ct-novo'){if(!S.clientes.length){toast('Cadastre um cliente primeiro.');return}abrirEditorContrato(el.dataset.k,el.dataset.cli||fCli||'')}
+  if(a==='ct-voltar'){e.preventDefault();ct={modelo:null};render()}
+  if(a==='ct-abrir'){e.preventDefault();abrirContratoSalvo(id)}
+  if(a==='ct-livre'){ct.html=montarContrato(ct.modelo,ct.vars,cli(ct.clienteId));ct.livre=true;render()}
+  if(a==='ct-campos'){confirmar('Voltar aos campos descarta as edições feitas direto no texto. Continuar?',()=>{ct.livre=false;ct.html=null;render()});const b=$('#cfOk');if(b)b.textContent='Descartar edições'}
+  if(a==='ct-salvar')salvarContrato();
+  if(a==='ct-pdf'){if(!ct.clienteId){toast('Escolha o cliente do contrato.');return}const o=salvarContrato();if(o)baixarPDF(o.html,nomeArq(`Contrato ${MOD[o.modelo].curto||MOD[o.modelo].nome} - ${cliNome(o.clienteId)}`)+'.pdf')}
+  if(a==='ct-pdf-id'){e.preventDefault();const o=S.contratos.find(x=>x.id===id);if(o)baixarPDF(o.html,nomeArq(`Contrato ${MOD[o.modelo]?.curto||MOD[o.modelo]?.nome||''} - ${cliNome(o.clienteId)}`)+'.pdf')}
+  if(a==='ct-del'){const o=S.contratos.find(x=>x.id===id);if(o){remover('contratos',id);toast('Contrato excluído.',()=>salvar('contratos',o))}}
+  if(a==='recibo'){e.preventDefault();verRecibo(id)}
+  if(a==='rc-pdf'){const p=S.pagamentos.find(x=>x.id===id);if(p)baixarPDF(montarRecibo(p),nomeArq(`Recibo ${numRecibo(p)} - ${cliNome(p.clienteId)}`)+'.pdf')}
+  if(a==='rc-copiar'){const t=$('#rcMsg').value;navigator.clipboard.writeText(t).then(()=>toast('Mensagem copiada.'),()=>{$('#rcMsg').select();toast('Selecionado: use Ctrl+C.')})}
+  if(a==='nova-conta'){if(!S.clientes.length){toast('Cadastre um cliente primeiro.');return}form('conta',null,{clienteId:el.dataset.cli||fCli||''})}
+  if(a==='edit-conta')form('conta',S.contas.find(x=>x.id===id));
+  if(a==='del-conta')excluirSimples('contas',id,'Conta');
+  if(a==='ver-senha'){verSenha.has(id)?verSenha.delete(id):verSenha.add(id);render()}
+  if(a==='copiar-senha'){const c=S.contas.find(x=>x.id===id);if(c)navigator.clipboard.writeText(c.senha).then(()=>toast('Senha copiada.'),()=>toast('Não foi possível copiar.'))}
+  if(a==='rl-per'){const d=new Date(),p=el.dataset.p;if(p==='mes'){d.setDate(1);rel.de=dstr(d);rel.ate=hoje()}if(p==='ant'){const f=new Date(d.getFullYear(),d.getMonth(),0),i=new Date(f.getFullYear(),f.getMonth(),1);rel.de=dstr(i);rel.ate=dstr(f)}if(p==='30'){const i=new Date();i.setDate(i.getDate()-30);rel.de=dstr(i);rel.ate=hoje()}rel.html=null;render()}
+  if(a==='rl-salvar'||a==='rl-pdf'){const h=$('#rlDoc')?$('#rlDoc').innerHTML:montarRelatorio(rel);const o={id:rel.editId||uid(),clienteId:rel.clienteId,de:rel.de,ate:rel.ate,obs:rel.obs,html:h,criado:new Date().toISOString()};rel.editId=o.id;rel.html=h;salvar('relatorios',o);if(a==='rl-pdf')baixarPDF(h,nomeArq(`Relatorio ${o.clienteId?cliNome(o.clienteId):'geral'} ${fd(o.de).replace(/\//g,'-')} a ${fd(o.ate).replace(/\//g,'-')}`)+'.pdf');else toast('Relatório salvo.')}
+  if(a==='rl-abrir'){const r=S.relatorios.find(x=>x.id===id);if(r){rel={clienteId:r.clienteId,de:r.de,ate:r.ate,obs:r.obs||'',html:r.html,editId:r.id};render();window.scrollTo(0,0)}}
+  if(a==='rl-del'){const r=S.relatorios.find(x=>x.id===id);if(r){remover('relatorios',id);toast('Relatório excluído.',()=>salvar('relatorios',r))}}
+  if(a==='rl-ia'){el.disabled=true;el.textContent='Escrevendo…';try{const base=$('#rlDoc').innerText.slice(0,6000);const t=await iaChamar([{role:'user',content:'Com base neste relatório de atividades de uma agência de marketing, escreva o texto de "Observações e próximos passos" para enviar ao cliente: 1 parágrafo de resumo positivo e honesto e de 3 a 5 próximos passos em tópicos com "- ". Português do Brasil, sem títulos, sem markdown além dos hífens.\n\n'+base}],{max:1200});rel.obs=t.trim();rel.html=null;render();toast('Observações escritas. Revise antes de enviar.')}catch(err){toast('IA: '+(err.message||err));render()}}
+  if(a==='td-abrir'){tdRes=S.pesquisas.find(x=>x.id===id)||null;render()}
+  if(a==='td-del'){const p=S.pesquisas.find(x=>x.id===id);if(p){if(tdRes&&tdRes.id===id)tdRes=null;remover('pesquisas',id);toast('Pesquisa excluída.',()=>salvar('pesquisas',p))}}
+  if(a==='td-copiar'){const t=$('#tdOut').innerText;navigator.clipboard.writeText(t).then(()=>toast('Copiado.'),()=>toast('Não foi possível copiar.'))}
+  if(a==='chat-sug'){const t=$('#chatTxt');if(t){t.value=el.dataset.t;t.focus()}}
+  if(a==='chat-limpar'){chat=[];salvarChat();render()}
+  if(a==='salvar-emp'){const o={};$('#empF').querySelectorAll('[name]').forEach(x=>o[x.name]=x.value.trim());const msg=o.msgRecibo;delete o.msgRecibo;salvarConfig({empresa:o,msgRecibo:msg});toast('Dados da empresa salvos.')}
+  if(a==='ia-salvar'){const k=$('#iaKey').value.trim();if(k)lsSet(KEY_LS,k);lsSet(MOD_LS,$('#iaMod').value.trim());toast('IA configurada neste aparelho.');render()}
+  if(a==='ia-tirar'){lsSet(KEY_LS,'');toast('Chave removida deste aparelho.');render()}
+});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset&&t.dataset.v&&ct.modelo){ct.vars[t.dataset.v]=t.type==='checkbox'?t.checked:t.value;const d=$('#ctDoc');if(d&&!ct.livre)d.innerHTML=htmlCt()}
+  if(t.id==='ctDoc'&&ct.livre)ct.html=t.innerHTML;
+  if(t.id==='rlObs'){rel.obs=t.value;rel.html=null;const d=$('#rlDoc');if(d)d.innerHTML=montarRelatorio(rel)}
+  if(t.id==='rlDoc')rel.html=t.innerHTML;
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.dataset&&t.dataset.v&&t.type==='checkbox'&&ct.modelo){ct.vars[t.dataset.v]=t.checked;const d=$('#ctDoc');if(d&&!ct.livre)d.innerHTML=htmlCt()}
+  if(t.id==='ctCli'){ct.clienteId=t.value;const pad=varsPadrao(ct.modelo,t.value);MOD[ct.modelo].vars.forEach(([k,,tp,d])=>{if(typeof d==='function'&&(!ct.vars[k]||ct.vars[k]==='0'))ct.vars[k]=pad[k]});if(ct.livre)ct.html=montarContrato(ct.modelo,ct.vars,cli(ct.clienteId));render()}
+  if(t.id==='ctSt'){ct.status=t.value;if(ct.editId)salvarContrato()}
+  if(t.id==='fPlat'){fPlat=t.value;render()}
+  if(t.id==='rlCli'){rel.clienteId=t.value;rel.html=null;rel.editId=null;render()}
+  if(t.id==='rlDe'||t.id==='rlAte'){rel[t.id==='rlDe'?'de':'ate']=t.value;rel.html=null;render()}
+});
+document.addEventListener('submit',e=>{
+  if(e.target.id==='tdForm'){e.preventDefault();const f=e.target;const d=Object.fromEntries(new FormData(f).entries());if(!String(d.nicho||'').trim()){toast('Informe o nicho.');return}buscarTendencias(d)}
+  if(e.target.id==='chatForm'){e.preventDefault();const t=$('#chatTxt');const v=t.value;t.value='';enviarIA(v)}
+});
+document.addEventListener('keydown',e=>{if(e.target.id==='chatTxt'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#chatForm').requestSubmit()}});
 
 /* ---------- render ---------- */
 function rota(){return (location.hash||'#painel').slice(1)}
@@ -414,7 +956,7 @@ function render(){
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
   const ae=document.activeElement,aid=ae&&ae.id,sel=ae&&ae.selectionStart,keep={};
   document.querySelectorAll('[data-keep]').forEach(e=>keep[e.id]=e.value);
-  const V={painel:vPainel,clientes:vClientes,funil:vFunil,kanban:vKanban,pagamentos:vPagamentos,arquivos:vArquivos,ajustes:vAjustes};
+  const V={painel:vPainel,clientes:vClientes,funil:vFunil,kanban:vKanban,pagamentos:vPagamentos,arquivos:vArquivos,ajustes:vAjustes,contratos:vContratos,relatorios:vRelatorios,contas:vContas,recibos:vRecibos,tendencias:vTendencias,ia:vIA};
   $('#main').innerHTML=r.startsWith('c-')?vCliente(r.slice(2)):(V[r]||vPainel)();
   for(const k in keep){const e=document.getElementById(k);if(e)e.value=keep[k]}
   if(aid){const e=document.getElementById(aid);if(e&&e!==document.activeElement&&e.closest('#main')){e.focus();try{e.setSelectionRange(sel,sel)}catch(x){}}}
@@ -536,7 +1078,7 @@ async function init(){
     const tm=setTimeout(()=>{if(modo==='carregando')$('#main').innerHTML='<div class="empty">Ainda conectando ao armazenamento… aguarde mais um pouco.</div>'},10000);
     try{db=await c.use('db')}catch(e){db=null}
     clearTimeout(tm);
-    if(db){modo='nuvem';try{assets=await c.use('assets')}catch(e){assets=null}ouvir()}else{modo='local';lsLoad()}
+    if(db){modo='nuvem';try{assets=await c.use('assets')}catch(e){assets=null}try{sampleFn=await c.use('sample')}catch(e){sampleFn=null}ouvir()}else{modo='local';lsLoad()}
   }else if(SUPA_URL.startsWith('https://')&&window.supabase){
     sb=window.supabase.createClient(SUPA_URL,SUPA_KEY);
     modo='login';
