@@ -1,8 +1,17 @@
 // Edge Function "whatsapp-webhook" – recebe as mensagens do WAHA e grava no CRM.
 // Publique com "Verify JWT" DESLIGADO: a segurança é feita pelo cabeçalho X-CRM-Token (HMAC com WAHA_API_KEY).
 const SB = Deno.env.get("SUPABASE_URL")!;
-const SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const H = { apikey: SR, Authorization: "Bearer " + SR, "Content-Type": "application/json" };
+function chaveServidor(): string {
+  try {
+    const novas = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}");
+    const v = Object.values(novas).find((x) => typeof x === "string" && x);
+    if (v) return v as string;
+  } catch { /* usa a chave antiga */ }
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+}
+const SR = chaveServidor();
+// Chaves novas (sb_secret_...) vão só no apikey; as antigas (JWT) também no Authorization.
+const H: Record<string, string> = SR.startsWith("sb_") ? { apikey: SR, "Content-Type": "application/json" } : { apikey: SR, Authorization: "Bearer " + SR, "Content-Type": "application/json" };
 async function hmac(chave: string, msg: string) {
   const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(chave), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const s = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(msg));
@@ -12,14 +21,20 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 async function ler(user: string, col: string, id?: string) {
   const q = `${SB}/rest/v1/registros?select=id,data&user_id=eq.${user}&col=eq.${col}` + (id ? `&id=eq.${encodeURIComponent(id)}` : "");
   const r = await fetch(q, { headers: H });
+  if (!r.ok) console.error("ler", col, r.status, await r.clone().text());
   return r.ok ? (await r.json()) as { id: string; data: Record<string, unknown> }[] : [];
 }
 async function gravar(user: string, col: string, id: string, data: unknown, ignorar = false) {
-  await fetch(`${SB}/rest/v1/registros?on_conflict=user_id,col,id`, {
+  const r = await fetch(`${SB}/rest/v1/registros?on_conflict=user_id,col,id`, {
     method: "POST",
     headers: { ...H, Prefer: ignorar ? "resolution=ignore-duplicates,return=minimal" : "resolution=merge-duplicates,return=minimal" },
     body: JSON.stringify({ user_id: user, col, id, data, atualizado: new Date().toISOString() }),
   });
+  if (!r.ok) {
+    const t = await r.text();
+    console.error("gravar", col, r.status, t);
+    throw new Error("Falha ao gravar " + col + ": " + r.status + " " + t.slice(0, 200));
+  }
 }
 Deno.serve(async (req) => {
   const ok = () => new Response("ok");
@@ -56,6 +71,7 @@ Deno.serve(async (req) => {
     await gravar(user, "wa_chats", chatId, chat);
     return ok();
   } catch (e) {
+    console.error("webhook", e);
     return new Response(String((e as Error)?.message || e), { status: 500 });
   }
 });
