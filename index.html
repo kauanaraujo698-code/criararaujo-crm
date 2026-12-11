@@ -722,9 +722,17 @@ function vRelatorios(){
 const KEY_LS='crm-ia-chave',MOD_LS='crm-ia-modelo';
 const lsGet=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
 const lsSet=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}};
-let sampleFn=null;
-const iaOk=()=>!!(sampleFn||lsGet(KEY_LS));
-async function iaChamar(messages,{system='',web=false,max=4000}={}){
+let sampleFn=null,iaFontes=[];
+const iaServidor=()=>!!(sb&&sbUser);
+const iaOk=()=>!!(sampleFn||iaServidor()||lsGet(KEY_LS));
+async function iaChamar(messages,{system='',web=false,max=4000,formato=''}={}){
+  iaFontes=[];
+  if(iaServidor()){
+    const {data,error}=await sb.functions.invoke('ia',{body:{system,messages,web,max,formato}});
+    if(error){let msg=error.message||'erro';try{const b=await error.context.json();if(b&&b.error)msg=b.error}catch(e){}throw new Error(msg)}
+    if(!data||data.error)throw new Error((data&&data.error)||'sem resposta');
+    iaFontes=Array.isArray(data.fontes)?data.fontes:[];return data.text||'';
+  }
   if(sampleFn){
     const msgs=messages.map((m,i)=>i===0&&m.role==='user'?{role:'user',content:(system?system+'\n\n---\n\n':'')+m.content}:m);
     const r=await sampleFn(msgs,{modelTier:'default',cache:false});return r.text||'';
@@ -739,7 +747,7 @@ async function iaChamar(messages,{system='',web=false,max=4000}={}){
 }
 function lerJSON(t){t=String(t||'').trim().replace(/^```(?:json)?/i,'').replace(/```\s*$/,'').trim();try{return JSON.parse(t)}catch(e){}const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a>=0&&b>a){try{return JSON.parse(t.slice(a,b+1))}catch(e){}}return null}
 const md=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>');
-const avisoIA=()=>iaOk()?'':`<div class="empty" style="text-align:left"><b style="color:var(--ink)">A IA ainda não está ligada neste aparelho.</b><br>${window.claude?'Recarregue a página e aceite o pedido de permissão para usar o Claude.':'Para usar no site/app, coloque sua chave da API da Anthropic em <a href="#ajustes">Ajustes e backup</a>. Ela fica salva só neste aparelho.'}</div>`;
+const avisoIA=()=>iaOk()?'':`<div class="empty" style="text-align:left"><b style="color:var(--ink)">A IA ainda não está ligada.</b><br>${window.claude?'Recarregue a página e aceite o pedido de permissão para usar o Claude.':'Entre na sua conta do CRM para usar a IA gratuita.'}</div>`;
 
 /* Tendências */
 let tdRes=null,tdBusy=false;
@@ -754,7 +762,7 @@ function vTendencias(){
     <label>Objetivo<select name="objetivo" id="tdObj">${opts(['Vender mais','Gerar contatos (leads)','Ganhar seguidores','Fortalecer a marca','Lançar produto'].map(x=>[x,x]),'Vender mais')}</select></label>
     <label>Cliente (opcional)<select name="clienteId" id="tdCli">${opts(S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1])),'','Nenhum')}</select></label>
     <button class="btn" type="submit"${tdBusy||!iaOk()?' disabled':''}>${tdBusy?'Pesquisando… pode levar até 1 minuto':'Buscar tendências'}</button>
-    <p class="sm mu" style="margin:0">${sampleFn?'Aqui no Claude a IA usa o conhecimento do Claude, sem busca na web em tempo real.':'No site/app, a IA busca na web em tempo real.'}</p>
+    <p class="sm mu" style="margin:0">${sampleFn?'Aqui no Claude a IA usa o conhecimento do Claude, sem busca na web em tempo real.':iaServidor()?'IA gratuita (Google Gemini) com busca no Google quando o plano gratuito permite.':'No site/app, a IA busca na web em tempo real.'}</p>
   </form>
   ${L.length?`<h3 style="margin:18px 0 8px;font-size:15px">Pesquisas salvas</h3>${L.slice(0,15).map(p=>`<div class="li"><div><b>${esc(p.nicho)}</b><div class="sm mu">${esc(p.rede||'')} · ${esc(fd(p.criado))}${p.clienteId?' · '+esc(cliNome(p.clienteId)):''}</div></div><div class="bar"><button class="btn g s" data-act="td-abrir" data-id="${esc(p.id)}">Abrir</button><button class="ic" data-act="td-del" data-id="${esc(p.id)}" aria-label="Excluir pesquisa">✕</button></div></div>`).join('')}`:''}
   </div><div id="tdOut">${tdRes?vResTend(tdRes):'<div class="empty">Os resultados aparecem aqui.</div>'}</div></div>`;
@@ -773,7 +781,7 @@ function vResTend(p){
 }
 async function buscarTendencias(d){
   if(tdBusy)return;tdBusy=true;render();
-  const sys=`Você é um estrategista de marketing digital da agência Criar Araújo (Campinas/SP). Hoje é ${dataExt(hoje())}. ${sampleFn?'Use seu conhecimento mais recente.':'Use a busca na web para encontrar tendências ATUAIS (últimos 30-60 dias) e cite as fontes.'} Responda em português do Brasil.`;
+  const sys=`Você é um estrategista de marketing digital da agência Criar Araújo (Campinas/SP). Hoje é ${dataExt(hoje())}. ${sampleFn?'Use seu conhecimento mais recente.':'Se tiver busca na web disponível, use-a para encontrar tendências ATUAIS (últimos 30-60 dias) e cite as fontes; senão, use seu conhecimento mais recente.'} Responda em português do Brasil.`;
   const pedido=`Pesquise tendências para o nicho "${d.nicho}"${d.regiao?` na região ${d.regiao}`:''}${d.publico?`, público: ${d.publico}`:''}. Rede principal: ${d.rede}. Objetivo: ${d.objetivo}.
 No final, responda APENAS com um JSON válido neste formato (sem texto fora dele):
 {"resumo":"2-3 frases","tendencias":[{"titulo":"","descricao":"","por_que":""}],"ideias_conteudo":[{"formato":"reels|carrossel|story|post|vídeo","titulo":"","roteiro":"passo a passo curto"}],"hashtags":["#..."],"datas":[{"data":"dd/mm","tema":""}],"anuncios":[{"publico":"","angulo":"","copy":""}],"fontes":[{"titulo":"","url":"https://..."}]}
@@ -781,6 +789,7 @@ Traga 5 tendências, 6 ideias de conteúdo, 15 hashtags, as datas relevantes dos
   try{
     const txt=await iaChamar([{role:'user',content:pedido}],{system:sys,web:!sampleFn,max:6000});
     const res=lerJSON(txt);
+    if(res&&(!Array.isArray(res.fontes)||!res.fontes.length)&&iaFontes.length)res.fontes=iaFontes.slice(0,8);
     const o={id:uid(),nicho:d.nicho,regiao:d.regiao,publico:d.publico,rede:d.rede,objetivo:d.objetivo,clienteId:d.clienteId||'',res,texto:res?'':txt,criado:new Date().toISOString()};
     tdRes=o;salvar('pesquisas',o);toast('Pesquisa pronta e salva.');
   }catch(e){toast('IA: '+(e.message||e))}
@@ -857,7 +866,7 @@ async function enviarIA(txt){
   try{
     const hist=chat.slice(-12).map(m=>({role:m.role,content:m.role==='assistant'?JSON.stringify({resposta:m.content,acoes:[]}):m.content}));
     while(hist.length&&hist[0].role!=='user')hist.shift();
-    const raw=await iaChamar(hist,{system:sistemaIA(),max:3000});
+    const raw=await iaChamar(hist,{system:sistemaIA(),max:3000,formato:'json'});
     const j=lerJSON(raw);
     if(!j){chat.push({role:'assistant',content:raw||'Não entendi, pode repetir?'})}
     else{
@@ -884,7 +893,7 @@ function vAjustesExtra(){
     <label>CNPJ (assinatura)<input name="cnpj" value="${esc(E.cnpj)}"></label><label>Representante<input name="rep" value="${esc(E.rep)}"></label>
     <label class="full">Endereço<input name="end" value="${esc(E.end)}"></label><label>Contato<input name="contato" value="${esc(E.contato)}"></label><label>Cidade (foro e data)<input name="cidade" value="${esc(E.cidade)}"></label>
     <label class="full">Mensagem do recibo<textarea name="msgRecibo">${esc(S.config.msgRecibo||MSG_REC)}</textarea></label></form><div class="ft"><button class="btn" data-act="salvar-emp">Salvar dados</button></div></div>
-  <div class="pn"><h3>Inteligência artificial</h3>${sampleFn?'<p class="sm">Aqui no Claude, a IA usa o seu próprio Claude. Nada a configurar.</p>':`<p class="sm mu">Para usar a Criar IA e o agente de tendências no site/app, crie uma chave em <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> (cobrança por uso, à parte da assinatura do Claude). A chave fica salva só neste aparelho.</p>
+  <div class="pn"><h3>Inteligência artificial</h3>${iaServidor()?'<p class="sm">IA gratuita ligada: <b>Google Gemini</b>, rodando no seu servidor Supabase. Funciona em qualquer aparelho em que você entrar, sem configurar nada.</p><div class="ft"><button class="btn" data-act="ia-testar">Testar IA</button></div><p id="iaTeste" class="sm"></p>':sampleFn?'<p class="sm">Aqui no Claude, a IA usa o seu próprio Claude. Nada a configurar.</p>':`<p class="sm mu">Para usar a Criar IA e o agente de tendências no site/app, crie uma chave em <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> (cobrança por uso, à parte da assinatura do Claude). A chave fica salva só neste aparelho.</p>
     <div class="fm" style="grid-template-columns:1fr"><label>Chave da API da Anthropic<input type="password" id="iaKey" autocomplete="off" placeholder="${lsGet(KEY_LS)?'•••••••• (salva)':'sk-ant-…'}"></label><label>Modelo<input id="iaMod" value="${esc(lsGet(MOD_LS)||'claude-sonnet-5-5')}"></label></div>
     <div class="ft"><button class="btn g" data-act="ia-tirar">Remover chave</button><button class="btn" data-act="ia-salvar">Salvar</button></div>`}</div></div>`;
 }
@@ -921,6 +930,7 @@ document.addEventListener('click',async e=>{
   if(a==='chat-limpar'){chat=[];salvarChat();render()}
   if(a==='salvar-emp'){const o={};$('#empF').querySelectorAll('[name]').forEach(x=>o[x.name]=x.value.trim());const msg=o.msgRecibo;delete o.msgRecibo;salvarConfig({empresa:o,msgRecibo:msg});toast('Dados da empresa salvos.')}
   if(a==='ia-salvar'){const k=$('#iaKey').value.trim();if(k)lsSet(KEY_LS,k);lsSet(MOD_LS,$('#iaMod').value.trim());toast('IA configurada neste aparelho.');render()}
+  if(a==='ia-testar'){const o=$('#iaTeste');o.style.color='';o.textContent='Testando…';try{const t=await iaChamar([{role:'user',content:'Responda apenas: IA da Criar Araújo funcionando!'}],{max:100});o.style.color='var(--ok)';o.textContent='✓ '+t.trim()}catch(err){o.style.color='var(--bad)';o.textContent='✕ '+(err.message||err)}}
   if(a==='ia-tirar'){lsSet(KEY_LS,'');toast('Chave removida deste aparelho.');render()}
 });
 document.addEventListener('input',e=>{
