@@ -47,17 +47,11 @@ Deno.serve(async (req) => {
     if (numero && !chat.numero) chat.numero = numero;
     chat.ultima = texto; chat.ultimaEm = em; chat.ultimaDe = fromMe ? "eu" : "contato";
     chat.naoLidas = fromMe ? 0 : (Number(chat.naoLidas) || 0) + 1;
-    if (!atual && !fromMe) {
+    if (!atual && numero) {
+      // Só vincula a um cliente que JÁ existe com o mesmo telefone. Nunca cria cliente nem cartão sozinho.
       const fim = String(numero).slice(-8);
-      let cliente = fim ? (await ler(user, "clientes")).find((c) => String(c.data.telefone || "").replace(/\D/g, "").endsWith(fim)) : undefined;
-      let clienteId = cliente?.id;
-      if (!clienteId) {
-        clienteId = uid();
-        await gravar(user, "clientes", clienteId, { nome: chat.nome, telefone: numero ? "+" + numero : "", origem: "WhatsApp", etapa: "lead", tags: "whatsapp", criado: em, obs: "Contato criado automaticamente pela primeira mensagem no WhatsApp." });
-      }
-      const trabalhoId = uid();
-      await gravar(user, "trabalhos", trabalhoId, { clienteId, titulo: "WhatsApp – " + chat.nome, status: "afazer", prioridade: "media", descricao: "Primeira mensagem: " + texto.slice(0, 500), criado: em, origem: "whatsapp", waChat: chatId });
-      chat.clienteId = clienteId; chat.trabalhoId = trabalhoId;
+      const cliente = (await ler(user, "clientes")).find((c) => String(c.data.telefone || "").replace(/\D/g, "").endsWith(fim));
+      if (cliente) chat.clienteId = cliente.id;
     }
     await gravar(user, "wa_chats", chatId, chat);
     return ok();
