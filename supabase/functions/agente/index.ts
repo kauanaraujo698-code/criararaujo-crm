@@ -61,11 +61,11 @@ function horariosLivres(cfg: Record<string, any>, agenda: Row[]) {
   return out.slice(0, 8);
 }
 // ---------- IA ----------
-async function gemini(system: string, user: string) {
+async function gemini(system: string, user: string, max = 1024) {
   const key = Deno.env.get("GEMINI_API_KEY"); if (!key) throw new Error("GEMINI_API_KEY ausente");
   for (const m of MODELOS) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, signal: AbortSignal.timeout(30000),
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: user }] }], generationConfig: { temperature: 0.8, maxOutputTokens: 1024, responseMimeType: "application/json" } }) }).catch(() => null);
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: user }] }], generationConfig: { temperature: 0.8, maxOutputTokens: max, responseMimeType: "application/json" } }) }).catch(() => null);
     if (!r || !r.ok) continue;
     const j = await r.json().catch(() => ({}));
     const t = (j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("");
@@ -199,7 +199,7 @@ async function buscaMapa(nicho: string, cidade: string, qtd: number) {
   const L = (r.elements || []).map((e: any) => e.tags || {}).filter((t: any) => t.name && (t.phone || t["contact:phone"] || t["contact:whatsapp"] || t["contact:mobile"] || t.mobile))
     .map((t: any) => ({ nome: t.name, telefone: t["contact:whatsapp"] || t["contact:mobile"] || t.mobile || t.phone || t["contact:phone"], instagram: t["contact:instagram"] || "", site: t.website || t["contact:website"] || "", bairro: t["addr:suburb"] || "", observacao: (t.website || t["contact:website"]) ? "" : "sem site no mapa" }));
   for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
-  return L.slice(0, qtd * 3);
+  return L.slice(0, qtd * 2);
 }
 async function buscarLeads(cfgRow: Record<string, any>, nicho: string, cidade: string, qtd: number) {
   const cfg = cfgRow.agente || {}, emp = cfgRow.empresa || {};
@@ -214,7 +214,7 @@ Responda SÓ com um array JSON: [{"nome":"","telefone":"","instagram":"","site":
     L = await buscaMapa(nicho, cidade, qtd);
     if (!L.length) throw e;
     try {
-      const msgs = await gemini(`Você escreve primeiras mensagens de WhatsApp de ${quem}, da ${marca} (tráfego pago, social media, audiovisual, sites). Tom humano, simpático, curto, sem cara de vendedor e sem preço; termine com uma pergunta leve; 2 ou 3 mensagens curtas separadas por linha em branco. Responda JSON {"msgs":["..."]} na mesma ordem.`, `Nicho: ${nicho}. Cidade: ${cidade}.${ref ? "\nModelo de estilo:\n" + ref : ""}\nEmpresas:\n` + L.map((l, i) => `${i + 1}. ${l.nome}${l.observacao ? " (" + l.observacao + ")" : ""}${l.instagram ? " Instagram " + l.instagram : ""}`).join("\n"));
+      const msgs = await gemini(`Você escreve primeiras mensagens de WhatsApp de ${quem}, da ${marca} (tráfego pago, social media, audiovisual, sites). Tom humano, simpático, curto, sem cara de vendedor e sem preço; termine com uma pergunta leve; 2 ou 3 mensagens curtas separadas por linha em branco. Responda JSON {"msgs":["..."]} na mesma ordem.`, `Nicho: ${nicho}. Cidade: ${cidade}.${ref ? "\nModelo de estilo:\n" + ref : ""}\nEmpresas:\n` + L.map((l, i) => `${i + 1}. ${l.nome}${l.observacao ? " (" + l.observacao + ")" : ""}${l.instagram ? " Instagram " + l.instagram : ""}`).join("\n"), 8192);
       (msgs.msgs || []).forEach((m: string, i: number) => { if (L[i]) L[i].mensagem = m; });
     } catch { /* usa a mensagem padrão */ }
   }
