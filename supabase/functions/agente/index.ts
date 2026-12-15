@@ -192,8 +192,10 @@ async function buscaMapa(nicho: string, cidade: string, qtd: number) {
   if (!k) return [];
   const cid = cidade.split(",").map((x) => x.trim()).filter(Boolean).pop() || cidade;
   const q = `[out:json][timeout:60];area["name"="${cid.replace(/"/g, "")}"]["boundary"="administrative"]["admin_level"~"^(7|8)$"]->.a;(${OSM_TAGS[k].map((t) => `nwr${t}["name"](area.a);`).join("")});out tags 300;`;
-  const pede = (u: string) => fetch(u, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "CRM-CriarAraujo/1.0" }, signal: AbortSignal.timeout(75000) }).then((x) => x.ok ? x.json() : Promise.reject(x.status));
-  const r = await Promise.any([pede("https://overpass-api.de/api/interpreter"), pede("https://overpass.kumi.systems/api/interpreter")]).catch((e) => { throw new Error("mapa indisponível (" + String(e?.errors?.join?.(",") || e) + ")"); }) as { elements?: any[] };
+  const pede = (u: string) => fetch(u + "?data=" + encodeURIComponent(q), { headers: { Accept: "application/json,*/*", "User-Agent": "CriarAraujoCRM/1.0 (+https://criararaujo.com.br)", Referer: "https://criararaujo.com.br/" }, signal: AbortSignal.timeout(75000) })
+    .then(async (x) => { const t = await x.text(); if (!x.ok || !t.trim().startsWith("{")) throw u.split("/")[2] + " " + x.status; return JSON.parse(t); });
+  const r = await Promise.any(["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"].map(pede))
+    .catch((e) => { throw new Error("mapa indisponível (" + String(e?.errors?.join?.(", ") || e) + ")"); }) as { elements?: any[] };
   const L = (r.elements || []).map((e: any) => e.tags || {}).filter((t: any) => t.name && (t.phone || t["contact:phone"] || t["contact:whatsapp"] || t["contact:mobile"] || t.mobile))
     .map((t: any) => ({ nome: t.name, telefone: t["contact:whatsapp"] || t["contact:mobile"] || t.mobile || t.phone || t["contact:phone"], instagram: t["contact:instagram"] || "", site: t.website || t["contact:website"] || "", bairro: t["addr:suburb"] || "", observacao: (t.website || t["contact:website"]) ? "" : "sem site no mapa" }));
   for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
