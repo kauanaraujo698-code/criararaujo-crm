@@ -118,11 +118,11 @@ async function retrato() {
   const recMes = pags.filter((p) => p.data.status === "pago" && String(p.data.pagoEm || p.data.vencimento || "").startsWith(mes)).reduce((s, p) => s + v(p.data.valor), 0);
   const despMes = desp.filter((d) => d.data.recorrente === "mensal" ? String(d.data.data || "").slice(0, 7) <= mes : String(d.data.data || "").startsWith(mes)).reduce((s, d) => s + v(d.data.valor), 0);
   const L: string[] = [`HOJE: ${dia} (${br().wd})`, `FINANCEIRO DO MÊS: recebido ${money(recMes)}; despesas ${money(despMes)}; lucro ${money(recMes - despMes)}`];
-  L.push("PAGAMENTOS EM ABERTO (cliente | descrição | valor | vencimento):", ...pags.filter((p) => p.data.status !== "pago").sort((a, b) => String(a.data.vencimento).localeCompare(String(b.data.vencimento))).slice(0, 60).map((p) => `- ${nome(p.data.clienteId)} | ${p.data.descricao || ""} | ${money(p.data.valor)} | ${fd(p.data.vencimento)}${p.data.vencimento && p.data.vencimento < dia ? " (ATRASADO)" : ""}`));
+  L.push("PAGAMENTOS EM ABERTO (cliente | descrição | valor | vencimento):", ...pags.filter((p) => p.data.status !== "pago").sort((a, b) => String(a.data.vencimento).localeCompare(String(b.data.vencimento))).slice(0, 60).map((p) => `- [pag:${p.id}] ${nome(p.data.clienteId)} | ${p.data.descricao || ""} | ${money(p.data.valor)} | ${fd(p.data.vencimento)}${p.data.vencimento && p.data.vencimento < dia ? " (ATRASADO)" : ""}`));
   L.push("AGENDA (próximos 14 dias e últimos 3):", ...agenda.filter((e) => e.data.data && e.data.data >= addD(dia, -3) && e.data.data <= addD(dia, 14)).sort((a, b) => (a.data.data + (a.data.hora || "")).localeCompare(b.data.data + (b.data.hora || ""))).map((e) => `- ${fd(e.data.data)} ${e.data.hora || ""} | ${e.data.titulo}${e.data.clienteId ? " | " + nome(e.data.clienteId) : ""}${e.data.local ? " | " + e.data.local : ""}`));
-  L.push("TRABALHOS (título | cliente | etapa | prazo | valor):", ...trabs.slice(0, 80).map((t) => `- ${t.data.titulo} | ${nome(t.data.clienteId)} | ${(cols.find((c) => c[0] === t.data.status) || cols[0])[1]} | ${t.data.prazo ? fd(t.data.prazo) : "sem prazo"} | ${money(t.data.valor)}`));
+  L.push("TRABALHOS (título | cliente | etapa | prazo | valor):", ...trabs.slice(0, 80).map((t) => `- [trab:${t.id}] ${t.data.titulo} | ${nome(t.data.clienteId)} | ${(cols.find((c) => c[0] === t.data.status) || cols[0])[1]} | ${t.data.prazo ? fd(t.data.prazo) : "sem prazo"} | ${money(t.data.valor)}`));
   const ET: Record<string, string> = { lead: "Lead", contato: "Contato feito", proposta: "Proposta enviada", negociacao: "Negociação", fechado: "Cliente ativo", perdido: "Perdido" };
-  L.push("CLIENTES (nome | etapa do funil | telefone | origem):", ...cli.slice(0, 120).map((c) => `- ${c.data.nome} | ${ET[c.data.etapa] || c.data.etapa || "Lead"} | ${c.data.telefone || ""} | ${c.data.origem || ""}`));
+  L.push("CLIENTES (nome | etapa do funil | telefone | origem):", ...cli.slice(0, 120).map((c) => `- [cli:${c.id}] ${c.data.nome} | ${ET[c.data.etapa] || c.data.etapa || "Lead"} | ${c.data.telefone || ""} | ${c.data.origem || ""}`));
   L.push(`POSTS AGUARDANDO APROVAÇÃO: ${posts.filter((p) => p.data.status === "aprovacao").map((p) => p.data.titulo + " (" + nome(p.data.clienteId) + ")").join("; ") || "nenhum"}`);
   L.push(`POSTS COM AJUSTE PEDIDO: ${posts.filter((p) => p.data.status === "ajustar").map((p) => p.data.titulo + " (" + nome(p.data.clienteId) + "): " + (p.data.comentario || "")).join("; ") || "nenhum"}`);
   L.push(`AVALIAÇÕES: ${avs.map((a) => nome(a.data.clienteId) + " " + a.data.nota + "/10" + (a.data.comentario ? " “" + a.data.comentario + "”" : "")).join("; ") || "nenhuma"}`);
@@ -131,19 +131,89 @@ async function retrato() {
   const ag = chats.filter((c) => c.data.agente);
   L.push(`AGENTE DE PROSPECÇÃO: ${cfg.agente?.ativo ? "ligado" : "desligado"}; fila aguardando envio ${fila.filter((f) => f.data.status === "pronto").length}; para aprovar ${fila.filter((f) => f.data.status === "aprovar").length}; enviados no total ${fila.filter((f) => f.data.status === "enviado").length}; conversas: ${ag.map((c) => (c.data.nome || c.id.split("@")[0]) + " (" + c.data.agente + ")").join("; ") || "nenhuma"}`);
   L.push(`WHATSAPP COM MENSAGENS NÃO LIDAS: ${chats.filter((c) => c.data.naoLidas > 0 && c.data.ultimaDe === "contato").slice(0, 20).map((c) => (c.data.clienteId ? nome(c.data.clienteId) : c.data.nome || c.id.split("@")[0]) + ": “" + String(c.data.ultima || "").slice(0, 80) + "”").join("; ") || "nenhuma"}`);
-  return { txt: L.join("\n").slice(0, 60000), cfg };
+  L.push("ETAPAS DO KANBAN DE TRABALHOS (chave = nome): " + cols.map((c) => c[0] + " = " + c[1]).join("; "));
+  return { txt: L.join("\n").slice(0, 60000), cfg, cli, pags, trabs, cols };
 }
 const addD = (d: string, n: number) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+async function geminiJson(system: string, contents: { role: string; parts: { text: string }[] }[]) {
+  const key = Deno.env.get("GEMINI_API_KEY"); if (!key) throw new Error("sem IA");
+  for (const m of MODELOS) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, signal: AbortSignal.timeout(40000),
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig: { temperature: 0.75, maxOutputTokens: 2048, responseMimeType: "application/json" } }) }).catch(() => null);
+    if (!r || !r.ok) continue;
+    const j = await r.json().catch(() => ({}));
+    const t = (j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("");
+    try { const a = t.indexOf("{"), b = t.lastIndexOf("}"); return JSON.parse(t.slice(a, b + 1)); } catch { /* próximo */ }
+  }
+  throw new Error("IA indisponível");
+}
+const uidA = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+async function executar(a: Record<string, any>, ctx: Awaited<ReturnType<typeof retrato>>) {
+  const agora = new Date().toISOString(), { dia } = br();
+  const cl = (id: string) => ctx.cli.find((c) => c.id === id);
+  const tipo = String(a.tipo || "");
+  if (tipo === "receber") {
+    const p = a.pagamentoId && ctx.pags.find((x) => x.id === a.pagamentoId);
+    if (p) { await gravar("pagamentos", p.id, { ...p.data, status: "pago", pagoEm: a.data || dia, metodo: a.metodo || p.data.metodo || "Pix" }); return `Pagamento marcado como recebido ✅`; }
+    if (!cl(a.clienteId)) throw new Error("cliente não encontrado");
+    await gravar("pagamentos", uidA(), { clienteId: a.clienteId, descricao: a.descricao || "Pagamento", valor: Number(a.valor) || 0, status: "pago", vencimento: a.data || dia, pagoEm: a.data || dia, metodo: a.metodo || "Pix", criado: agora });
+    return "Recebimento registrado ✅";
+  }
+  if (tipo === "cobranca") { if (!cl(a.clienteId)) throw new Error("cliente não encontrado"); await gravar("pagamentos", uidA(), { clienteId: a.clienteId, descricao: a.descricao || "Pagamento", valor: Number(a.valor) || 0, status: "pendente", vencimento: a.data || dia, criado: agora }); return "Lançamento a receber criado ✅"; }
+  if (tipo === "compromisso") { await gravar("agenda", uidA(), { titulo: a.titulo || "Compromisso", tipo: a.categoria || "reuniao", data: a.data || dia, hora: /^\d{2}:\d{2}$/.test(a.hora || "") ? a.hora : "", duracao: Number(a.duracao) || 60, clienteId: cl(a.clienteId) ? a.clienteId : "", local: a.local || "", obs: a.obs || "", criado: agora }); return "Compromisso na agenda ✅ (já vai pro Google Agenda)"; }
+  if (tipo === "cliente") { await gravar("clientes", uidA(), { nome: a.nome, empresa: a.empresa || a.nome, telefone: a.telefone || "", email: a.email || "", etapa: a.etapa || "lead", origem: a.origem || "WhatsApp", obs: a.obs || "", criado: agora }); return "Cliente cadastrado ✅"; }
+  if (tipo === "despesa") { await gravar("despesas", uidA(), { descricao: a.descricao || "Despesa", valor: Number(a.valor) || 0, data: a.data || dia, categoria: a.categoria || "Outros", recorrente: a.recorrente ? "mensal" : "", clienteId: cl(a.clienteId) ? a.clienteId : "", criado: agora }); return "Despesa lançada ✅"; }
+  if (tipo === "nota") { if (!cl(a.clienteId)) throw new Error("cliente não encontrado"); await gravar("notas", uidA(), { clienteId: a.clienteId, texto: a.texto || "", criado: agora }); return "Anotação salva no cliente ✅"; }
+  if (tipo === "etapa") { const c = cl(a.clienteId); if (!c) throw new Error("cliente não encontrado"); await gravar("clientes", c.id, { ...c.data, etapa: a.etapa }); return "Etapa do funil atualizada ✅"; }
+  if (tipo === "trabalho") {
+    const t = a.trabalhoId && ctx.trabs.find((x) => x.id === a.trabalhoId);
+    if (t) { const d: Record<string, any> = { ...t.data }; if (a.status) { d.status = a.status; d.concluidoEm = a.status === "concluido" ? (d.concluidoEm || dia) : ""; } if (a.prazo) d.prazo = a.prazo; if (a.valor) d.valor = Number(a.valor); await gravar("trabalhos", t.id, d); return "Trabalho atualizado ✅"; }
+    if (!cl(a.clienteId)) throw new Error("cliente não encontrado");
+    await gravar("trabalhos", uidA(), { clienteId: a.clienteId, titulo: a.titulo || "Trabalho", servico: a.servico || "", status: a.status || ctx.cols[0][0], prazo: a.prazo || "", valor: Number(a.valor) || 0, prioridade: "media", criado: agora }); return "Trabalho criado ✅";
+  }
+  throw new Error("ação desconhecida");
+}
 async function perguntar(texto: string, log: string[]) {
-  const { txt, cfg } = await retrato();
+  const ctx = await retrato(); const { txt, cfg } = ctx;
   if (!cfg.zap?.assistente) return;
+  const chatId = await zapChat(cfg);
+  const pend = (await ler("push_estado", "&id=eq.pendente"))[0]?.data;
+  const valida = pend && pend.acao && Date.now() - new Date(pend.em).getTime() < 15 * 60000;
   let resp = "";
-  if (/^\s*(ajuda|menu|oi|ol[áa]|comandos)\s*[!?.]*$/i.test(texto)) resp = "Oi! Sou o assistente do seu CRM 🤖\n\nPergunte do seu jeito, por exemplo:\n• *agenda de hoje*\n• *quanto tenho a receber?*\n• *quem está atrasado?*\n• *prazos da semana*\n• *lucro do mês*\n• *como está o agente?*\n• *dados do cliente Lauro*\n• *resumo*";
-  else {
+  if (valida && /^\s*(sim|s|isso|ok|pode|confirma(do)?|confirmo|manda|bora|fechou|pode sim|isso mesmo|certo)\b/i.test(texto)) {
+    try { resp = await executar(pend.acao, ctx); } catch (e) { resp = "Não consegui registrar: " + (e as Error).message + ". Pode me passar de novo?"; }
+    await apagar("push_estado", "pendente");
+  } else if (valida && /^\s*(n[ãa]o|nao|cancela|esquece|errado|deixa)\b/i.test(texto)) {
+    await apagar("push_estado", "pendente"); resp = "Beleza, cancelei. Nada foi registrado.";
+  } else {
+    const hist = chatId ? (await ler("wa_msgs", `&data->>chatId=eq.${encodeURIComponent(chatId)}&order=data->>em.desc&limit=14`)).map((r) => r.data).filter((m) => m.texto).reverse() : [];
+    const contents = hist.slice(-12).map((m) => ({ role: m.de === "eu" ? "model" : "user", parts: [{ text: String(m.texto).slice(0, 1500) }] }));
+    if (!contents.length || contents[contents.length - 1].role !== "user" || contents[contents.length - 1].parts[0].text !== texto) contents.push({ role: "user", parts: [{ text: texto }] });
+    while (contents.length && contents[0].role !== "user") contents.shift();
+    const quem = (cfg.empresa?.rep || "Kauan").split(" ")[0];
+    const sys = `Você é o braço direito do ${quem} (dono da ${cfg.empresa?.razao || "Criar Araújo"}) e conversa com ele no WhatsApp pessoal, consultando e registrando coisas no CRM dele.
+JEITO DE FALAR: como um assistente esperto e próximo, natural e variado. NÃO cumprimente nem chame pelo nome em toda mensagem (nada de "Fala, ${quem}!" de novo); só responda direto, como numa conversa que já está rolando. Cumprimente apenas se ele cumprimentar. Frases curtas, sem formalidade, sem repetir a pergunta dele, sem frases de enchimento ("segue", "aqui está", "espero ter ajudado"). Use *negrito* (um asterisco) só em números e nomes-chave, listas com • quando houver 3+ itens, e no máximo 1 emoji quando fizer sentido. Datas dd/mm. Se ele pedir opinião ("tô bem esse mês?"), analise os números e dê sua leitura com sinceridade.
+REGRAS: responda SOMENTE com base nos DADOS DO CRM; se não estiver lá, diga que não achou. Nunca invente valores, nomes ou datas.
+AÇÕES: se ele pedir para registrar/alterar algo, monte a ação e peça confirmação curta mostrando o que vai gravar. Tipos e campos (use os ids entre colchetes dos DADOS):
+- receber: {pagamentoId} se existir lançamento em aberto que bate; senão {clienteId, valor, descricao, data, metodo}
+- cobranca (novo a receber): {clienteId, valor, descricao, data (vencimento)}
+- compromisso: {titulo, data AAAA-MM-DD, hora HH:MM, duracao, clienteId?, local?, obs?, categoria: gravacao|reuniao|entrega|outro}
+- cliente: {nome, telefone?, email?, etapa?, origem?, obs?}
+- despesa: {descricao, valor, data, categoria (Ferramentas e assinaturas|Verba de anúncio|Freelancer / equipe|Equipamento|Transporte|Impostos e taxas|Outros), recorrente true/false, clienteId?}
+- nota: {clienteId, texto}
+- etapa: {clienteId, etapa: lead|contato|proposta|negociacao|fechado|perdido}
+- trabalho: atualizar {trabalhoId, status? (chave do kanban), prazo?, valor?} ou criar {clienteId, titulo, servico?, prazo?, valor?}
+Se faltar algo essencial (ex.: qual cliente, quando), pergunte em vez de montar a ação. Datas relativas ("quinta", "amanhã") calcule a partir de HOJE.
+RESPONDA SÓ EM JSON: {"texto":"mensagem para ele","acao":null} ou {"texto":"pedido de confirmação curto, ex.: Registro *R$ 600* recebidos da *Dheangellys* hoje (Pix)? Confirma?","acao":{"tipo":"...", ...campos}}
+
+DADOS DO CRM:
+${txt}`;
     try {
-      resp = await gemini(`Você é o assistente do CRM da ${cfg.empresa?.razao || "Criar Araújo"} e conversa com o dono (${cfg.empresa?.rep || "Kauan"}) pelo WhatsApp dele. Responda SOMENTE com base nos DADOS abaixo; se a informação não estiver lá, diga que não encontrou no CRM. Nunca invente valores, datas ou nomes. Seja direto e prático: comece pela resposta, use *negrito* do WhatsApp para números e nomes importantes e listas com • quando houver vários itens. Sem markdown de títulos (#). Datas no formato dd/mm. Máximo de ~15 linhas, a não ser que peçam lista completa.\n\nDADOS DO CRM:\n${txt}`, texto);
-    } catch { resp = "Não consegui consultar a IA agora 😕 Tente de novo em alguns minutos. Enquanto isso, mande *resumo* que eu te passo o básico."; }
-    if (/^\s*resumo\s*$/i.test(texto) && /IA agora/.test(resp)) resp = txt.split("\n").slice(0, 25).join("\n");
+      const r = await geminiJson(sys, contents);
+      resp = String(r.texto || "").trim();
+      if (r.acao && r.acao.tipo) { await gravar("push_estado", "pendente", { acao: r.acao, em: new Date().toISOString() }); if (!/confirm|\?\s*$/i.test(resp)) resp += "\n\nConfirma? (sim / não)"; }
+    } catch { resp = "A IA não respondeu agora 😕 tenta de novo em 1 minutinho."; }
+    if (!resp) resp = "Não entendi bem. Pode falar de outro jeito?";
   }
   resp = resp.replace(/\*\*(.+?)\*\*/g, "*$1*").replace(/^#+\s*/gm, "").replace(/^\s*[-*]\s+/gm, "• ");
   await zapEnviar(cfg, resp);

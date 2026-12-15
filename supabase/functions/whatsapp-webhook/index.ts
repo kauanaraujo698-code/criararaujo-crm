@@ -55,6 +55,27 @@ function textoDe(p: Record<string, any>): string {
   if (m.contactMessage) return "[contato]";
   return p.hasMedia ? "[mídia]" : "";
 }
+// Áudio recebido → texto (Gemini). Precisa do arquivo de mídia que o WAHA disponibiliza em payload.media.url.
+async function transcrever(p: Record<string, any>): Promise<string> {
+  const url = p.media?.url, key = Deno.env.get("GEMINI_API_KEY");
+  if (!url || !key) return "";
+  const base = (Deno.env.get("WAHA_URL") || "").replace(/\/+$/, "");
+  const u = /^https?:/.test(url) ? url.replace(/^https?:\/\/[^/]+/, base || "$&") : base + url;
+  const r = await fetch(u, { headers: { "X-Api-Key": Deno.env.get("WAHA_API_KEY") || "" }, signal: AbortSignal.timeout(20000) });
+  if (!r.ok) return "";
+  const buf = new Uint8Array(await r.arrayBuffer()); if (buf.length > 15e6) return "";
+  let bin = ""; for (let i = 0; i < buf.length; i += 32768) bin += String.fromCharCode(...buf.subarray(i, i + 32768));
+  const mime = String(p.media?.mimetype || "audio/ogg").split(";")[0];
+  for (const m of (Deno.env.get("GEMINI_MODEL") || "gemini-flash-lite-latest,gemini-3.5-flash-lite,gemini-3.1-flash-lite").split(",").map((x) => x.trim())) {
+    const g = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, signal: AbortSignal.timeout(30000),
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ inline_data: { mime_type: mime, data: btoa(bin) } }, { text: "Transcreva este áudio em português exatamente como foi falado, sem comentários. Se não houver fala, responda apenas: (sem fala)" }] }], generationConfig: { temperature: 0 } }) }).catch(() => null);
+    if (!g || !g.ok) continue;
+    const j = await g.json().catch(() => ({}));
+    const t = (j.candidates?.[0]?.content?.parts || []).map((x: any) => x.text || "").join("").trim();
+    if (t) return "🎤 " + t;
+  }
+  return "";
+}
 Deno.serve(async (req) => {
   const ok = () => new Response("ok");
   try {
@@ -73,7 +94,8 @@ Deno.serve(async (req) => {
     const d = p._data || {};
     const nomeContato: string = fromMe ? "" : (d.notifyName || d.pushName || d.PushName || p.notifyName || "");
     const numero = chatId.endsWith("@c.us") ? chatId.split("@")[0] : (String(d.key?.remoteJidAlt || d.Info?.SenderAlt || "").split("@")[0].replace(/\D/g, "") || "");
-    const texto: string = textoDe(p);
+    let texto: string = textoDe(p);
+    if (!fromMe && texto === "[áudio]") texto = await transcrever(p).catch((e) => { console.error("transcrição", e); return ""; }) || texto;
     if (!texto) return ok(); // reações, edições e avisos do sistema
     const em = new Date((Number(p.timestamp) || Date.now() / 1000) * 1000).toISOString();
     let repetida = false;
