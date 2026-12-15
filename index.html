@@ -63,6 +63,13 @@ nav.side a.sub{display:none;min-height:34px;padding:7px 12px 7px 40px;font-size:
 .wadl{grid-template-columns:84px 1fr}
 body:has(.wacx) .hd p{display:none}body:has(.wacx) .hd{margin-bottom:10px}body:has(.wacx) .hd h2{font-size:26px}
 @media(max-width:1100px){.wacx{grid-template-columns:280px 1fr}}@media(max-width:760px){.wacx{grid-template-columns:1fr;height:calc(100dvh - 220px)}}
+.hjg{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px}.hj-b h3{display:flex;align-items:center;gap:8px}
+.pcg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}.pch{font-size:12px;color:var(--mu);text-align:center;padding:4px}.pcd{min-height:104px;background:var(--pn);border:1px solid var(--ln);border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:4px;min-width:0}.pcd.vz{background:transparent;border:0}.pcd.hj{border-color:var(--pri)}
+.pcn{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mu)}.pcn .ic{width:22px;height:22px;font-size:14px;opacity:.5}.pcd:hover .pcn .ic{opacity:1}
+.pcp{display:block;text-align:left;border:0;border-left:3px solid var(--mu);background:var(--zn);color:inherit;font:inherit;font-size:11.5px;padding:4px 6px;border-radius:6px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcl{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.pcl .pcp{cursor:default}
+.st-ideia{border-left-color:#8a8a8a}.st-producao{border-left-color:#5b9bff}.st-aprovacao{border-left-color:#ffde59}.st-ajustar{border-left-color:#ff6b6b}.st-aprovado{border-left-color:#3ddc84}.st-publicado{border-left-color:#b48cff}
+@media(max-width:760px){.pcg{grid-template-columns:1fr}.pch,.pcd.vz{display:none}.pcd{min-height:0}.hjg{grid-template-columns:1fr}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -97,17 +104,20 @@ main{padding:22px clamp(14px,2.4vw,32px) 60px;max-width:1400px;width:100%}
 <div class="shell">
 <nav class="side" id="nav">
   <button class="minbtn" data-act="min-nav" aria-label="Minimizar menu" title="Minimizar menu"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <a href="#hoje" data-v="hoje"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Hoje</a>
   <a href="#painel" data-v="painel"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Painel</a>
   <a href="#clientes" data-v="clientes"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-6"/></svg>Clientes</a>
   <a href="#clientes" data-v="clientes" class="sub" data-g="clientes">Lista de clientes</a>
   <a href="#contratos" data-v="contratos" class="sub" data-g="clientes">Contratos</a>
   <a href="#pagamentos" data-v="pagamentos" class="sub" data-g="clientes">Pagamentos</a>
   <a href="#contas" data-v="contas" class="sub" data-g="clientes">Contas dos clientes</a>
+  <a href="#posts" data-v="posts" class="sub" data-g="clientes">Calendário de posts</a>
   <a href="#funil" data-v="funil"><svg viewBox="0 0 24 24"><path d="M3 4h18l-7 8v7l-4 2v-9z"/></svg>Funil de vendas</a>
   <a href="#funil" data-v="funil" class="sub" data-g="funil">Funil</a>
   <a href="#kanban" data-v="kanban" class="sub" data-g="funil">Kanban</a>
   <a href="#prospeccao" data-v="prospeccao" class="sub" data-g="funil">Prospecção</a>
   <a href="#whatsapp" data-v="whatsapp" class="sub" data-g="funil">WhatsApp</a>
+  <a href="#agenda" data-v="agenda"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Agenda</a>
   <a href="#arquivos" data-v="arquivos"><svg viewBox="0 0 24 24"><path d="M4 4h6l2 2h8v14H4z"/></svg>Arquivos</a>
   <a href="#relatorios" data-v="relatorios"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Relatórios</a>
   <a href="#tendencias" data-v="tendencias"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Tendências IA</a>
@@ -334,8 +344,8 @@ const pad=n=>String(n).padStart(2,'0');
 const dstr=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const hoje=()=>dstr(new Date());
 const fd=s=>s?String(s).slice(0,10).split('-').reverse().join('/'):'—';
-const COLS=['clientes','trabalhos','pagamentos','notas','arquivos','contratos','relatorios','contas','pesquisas'];
-const S={clientes:[],trabalhos:[],pagamentos:[],notas:[],arquivos:[],contratos:[],relatorios:[],contas:[],pesquisas:[],config:{moeda:'BRL',nome:'Criar Araújo CRM',servicos:'Produção audiovisual, Tráfego pago, Social media, Logotipo e identidade visual, Fotografia, Edição de vídeo'}};
+const COLS=['clientes','trabalhos','pagamentos','notas','arquivos','contratos','relatorios','contas','pesquisas','agenda','posts','briefings'];
+const S={agenda:[],posts:[],briefings:[],clientes:[],trabalhos:[],pagamentos:[],notas:[],arquivos:[],contratos:[],relatorios:[],contas:[],pesquisas:[],config:{moeda:'BRL',nome:'Criar Araújo CRM',servicos:'Produção audiovisual, Tráfego pago, Social media, Logotipo e identidade visual, Fotografia, Edição de vídeo'}};
 const ETAPAS=[['lead','Lead'],['contato','Contato feito'],['proposta','Proposta enviada'],['negociacao','Negociação'],['fechado','Cliente ativo'],['perdido','Perdido']];
 const ST_PAD=[['afazer','Pré-produção'],['andamento','Gravação / produção'],['revisao','Edição / revisão'],['concluido','Entregue']];
 const ST=ST_PAD.map(x=>x.slice());
@@ -374,7 +384,7 @@ async function carregarSupa(){
   if(error){toast('Erro ao carregar: '+error.message);return}
   COLS.forEach(c=>S[c]=[]);
   (data||[]).forEach(r=>{if(r.col==='config')Object.assign(S.config,r.data);else if(S[r.col])S[r.col].push({...r.data,id:r.id})});
-  render();assinar();
+  render();assinar();setTimeout(gerarMensalidades,1500);
 }
 async function assinar(){
   const ps=[...S.arquivos.filter(a=>a.storage==='supa').map(a=>a.assetId),S.config.logoPath].filter(p=>p&&!SIGN[p]);
@@ -419,7 +429,7 @@ function confirmar(msg,ok){abrir(`<h2>Confirmar</h2><p>${esc(msg)}</p><div class
 /* ---------- formulários ---------- */
 const opts=(arr,v,vazio)=>(vazio!==undefined?`<option value="">${esc(vazio)}</option>`:'')+arr.map(([k,l])=>`<option value="${esc(k)}"${k===v?' selected':''}>${esc(l)}</option>`).join('');
 const F={
-  cliente:{t:'cliente',campos:()=>[['nome','Nome*','text',1],['empresa','Empresa'],['responsavel','Responsável / representante'],['cpfResponsavel','CPF do responsável'],['email','E-mail','email'],['telefone','Telefone / WhatsApp','tel'],['documento','CPF / CNPJ / RUC'],['cidade','Cidade'],['endereco','Endereço','text',0,1],['origem','Como chegou','sel',0,0,ORI,'—'],['etapa','Etapa do funil','sel',0,0,ETAPAS],['valor','Valor estimado do negócio','number'],['tags','Etiquetas (separadas por vírgula)','text',0,1],['obs','Observações','area',0,1]]},
+  cliente:{t:'cliente',campos:()=>[['nome','Nome*','text',1],['empresa','Empresa'],['responsavel','Responsável / representante'],['cpfResponsavel','CPF do responsável'],['email','E-mail','email'],['telefone','Telefone / WhatsApp','tel'],['documento','CPF / CNPJ / RUC'],['cidade','Cidade'],['endereco','Endereço','text',0,1],['origem','Como chegou','sel',0,0,ORI,'—'],['etapa','Etapa do funil','sel',0,0,ETAPAS],['valor','Valor estimado do negócio','number'],['mensalidade','Mensalidade fixa (R$) — gera a cobrança todo mês','number'],['diaVenc','Dia do vencimento da mensalidade','number'],['servicoMensal','Serviço da mensalidade (ex.: Social media)','text',0,1],['tags','Etiquetas (separadas por vírgula)','text',0,1],['obs','Observações','area',0,1]]},
   trabalho:{t:'trabalho',campos:()=>[['clienteId','Cliente*','sel',1,1,S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1])),'Escolha…'],['titulo','Título do trabalho*','text',1,1],['servico','Tipo de serviço','sel',0,0,servicos().map(s=>[s,s]),'—'],['status','Status','sel',0,0,ST],['prioridade','Prioridade','sel',0,0,PRI],['prazo','Prazo','date'],['inicio','Data de início','date'],['valor','Valor do trabalho','number'],['descricao','Descrição / o que foi feito','area',0,1]]},
   pagamento:{t:'pagamento',campos:()=>[['clienteId','Cliente*','sel',1,1,S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1])),'Escolha…'],['trabalhoId','Trabalho relacionado','sel',0,1,S.trabalhos.map(t=>[t.id,cliNome(t.clienteId)+' — '+t.titulo]),'Nenhum'],['descricao','Descrição','text',0,1],['valor','Valor*','number',1],['vencimento','Vencimento','date'],['status','Status','sel',0,0,[['pendente','Pendente'],['pago','Pago']]],['pagoEm','Pago em','date'],['metodo','Forma de pagamento','sel',0,0,MET,'—'],['parcelas','Repetir (nº de parcelas mensais)','number']]},
   link:{t:'link',campos:()=>[['nome','Nome*','text',1,1],['link','Endereço (https://…)*','url',1,1]]}
@@ -543,7 +553,7 @@ function vFunil(){
 
 function tabelaPag(L,mostrarCli){
   if(!L.length)return vazio('Nenhum pagamento aqui.');
-  return `<div class="pn" style="padding:4px 8px"><table class="stack"><thead><tr>${mostrarCli?'<th>Cliente</th>':''}<th>Descrição</th><th>Vencimento</th><th>Status</th><th class="num">Valor</th><th></th></tr></thead><tbody>${L.map(p=>`<tr>${mostrarCli?`<td><a href="#c-${esc(p.clienteId)}">${esc(cliNome(p.clienteId))}</a></td>`:''}<td>${esc(p.descricao||'—')}${p.trabalhoId&&trab(p.trabalhoId)?`<div class="sm mu">${esc(trab(p.trabalhoId).titulo)}</div>`:''}</td><td>${esc(fd(p.vencimento))}${p.pagoEm?`<div class="sm mu">pago ${esc(fd(p.pagoEm))}${p.metodo?' · '+esc(p.metodo):''}</div>`:''}</td><td>${tagPag(p)}</td><td class="num"><b>${esc(money(p.valor))}</b></td><td class="num">${p.status!=='pago'?`<button class="btn s" data-act="pagar" data-id="${esc(p.id)}">Marcar pago</button> `:''}${p.status==='pago'?`<button class="btn g s" data-act="recibo" data-id="${esc(p.id)}">Recibo</button> `:''}<button class="btn g s" data-act="edit-pag" data-id="${esc(p.id)}">Editar</button></td></tr>`).join('')}</tbody></table></div>`;
+  return `<div class="pn" style="padding:4px 8px"><table class="stack"><thead><tr>${mostrarCli?'<th>Cliente</th>':''}<th>Descrição</th><th>Vencimento</th><th>Status</th><th class="num">Valor</th><th></th></tr></thead><tbody>${L.map(p=>`<tr>${mostrarCli?`<td><a href="#c-${esc(p.clienteId)}">${esc(cliNome(p.clienteId))}</a></td>`:''}<td>${esc(p.descricao||'—')}${p.trabalhoId&&trab(p.trabalhoId)?`<div class="sm mu">${esc(trab(p.trabalhoId).titulo)}</div>`:''}</td><td>${esc(fd(p.vencimento))}${p.pagoEm?`<div class="sm mu">pago ${esc(fd(p.pagoEm))}${p.metodo?' · '+esc(p.metodo):''}</div>`:''}</td><td>${tagPag(p)}</td><td class="num"><b>${esc(money(p.valor))}</b></td><td class="num">${p.status!=='pago'?`<button class="btn s" data-act="pagar" data-id="${esc(p.id)}">Marcar pago</button> <button class="btn g s" data-act="pag-cobrar" data-id="${esc(p.id)}">Cobrar</button> `:''}${p.status==='pago'?`<button class="btn g s" data-act="recibo" data-id="${esc(p.id)}">Recibo</button> <button class="btn g s" data-act="pag-avisar" data-id="${esc(p.id)}">Avisar</button> `:''}<button class="btn g s" data-act="edit-pag" data-id="${esc(p.id)}">Editar</button></td></tr>`).join('')}</tbody></table></div>`;
 }
 let pagAba='lanc';
 function vPagamentos(){return `<div class="tabs" style="margin-top:0"><button class="${pagAba==='lanc'?'on':''}" data-act="pag-aba" data-k="lanc">Lançamentos</button><button class="${pagAba==='recibos'?'on':''}" data-act="pag-aba" data-k="recibos">Recibos (${S.pagamentos.filter(p=>p.status==='pago').length})</button></div>`+(pagAba==='recibos'?vRecibos():vLancamentos())}
@@ -574,11 +584,12 @@ function vCliente(id){
   const c=cli(id);if(!c)return vazio('Cliente não encontrado.')+'<p><a href="#clientes">← Voltar para clientes</a></p>';
   const T=S.trabalhos.filter(t=>t.clienteId===id),P=S.pagamentos.filter(p=>p.clienteId===id),N=S.notas.filter(n=>n.clienteId===id).sort((a,b)=>(b.criado||'').localeCompare(a.criado||'')),A=S.arquivos.filter(a=>a.clienteId===id);
   const pago=P.filter(p=>p.status==='pago').reduce((s,p)=>s+(+p.valor||0),0),pend=P.filter(p=>p.status!=='pago').reduce((s,p)=>s+(+p.valor||0),0);
-  const tabs=[['trabalhos',`Trabalhos (${T.length})`],['servicos',`Serviços feitos (${T.filter(t=>t.status==='concluido').length})`],['pagamentos',`Pagamentos (${P.length})`],['arquivos',`Arquivos (${A.length})`],['notas',`Anotações (${N.length})`],['contas',`Contas (${S.contas.filter(a=>a.clienteId===id).length})`],['contratos',`Contratos (${S.contratos.filter(o=>o.clienteId===id).length})`],['dados','Dados']];
+  const tabs=[['trabalhos',`Trabalhos (${T.length})`],['servicos',`Serviços feitos (${T.filter(t=>t.status==='concluido').length})`],['pagamentos',`Pagamentos (${P.length})`],['arquivos',`Arquivos (${A.length})`],['notas',`Anotações (${N.length})`],['contas',`Contas (${S.contas.filter(a=>a.clienteId===id).length})`],['contratos',`Contratos (${S.contratos.filter(o=>o.clienteId===id).length})`],['briefing','Briefing'],['dados','Dados']];
   if(aba==='contas')corpo=`<div class="bar" style="justify-content:flex-end;margin-bottom:10px"><button class="btn" data-act="nova-conta" data-cli="${esc(id)}">+ Conta</button></div>`+listaContas(S.contas.filter(a=>a.clienteId===id),false);
   if(aba==='contratos'){const CT=S.contratos.filter(o=>o.clienteId===id);corpo=`<div class="mods" style="margin-bottom:14px">${MODK.map(k=>`<button class="mod" data-act="ct-novo" data-k="${k}" data-cli="${esc(id)}"><b>${esc(MOD[k].curto||MOD[k].nome)}</b><small>gerar para este cliente →</small></button>`).join('')}</div>`+(CT.length?CT.map(o=>`<div class="li"><div><b>${esc(MOD[o.modelo]?.nome||o.modelo)}</b><div class="sm mu">${esc(fd(o.atualizado))}</div></div><div class="bar">${tagCt(o.status)}<button class="btn g s" data-act="ct-abrir" data-id="${esc(o.id)}">Abrir</button><button class="btn s" data-act="ct-pdf-id" data-id="${esc(o.id)}">PDF</button><button class="btn g s" data-act="as-abrir" data-id="${esc(o.id)}">${o.assinatura?'Assinaturas':'Assinar'}</button></div></div>`).join(''):vazio('Nenhum contrato deste cliente ainda.'))}
   let corpo='';
   if(aba==='trabalhos')corpo=quadroTrab(T,false,id);
+  if(aba==='briefing')corpo=abaBriefing(id);
   if(aba==='servicos'){const D=T.filter(t=>t.status==='concluido').sort((a,b)=>(b.concluidoEm||'').localeCompare(a.concluidoEm||''));corpo=D.length?`<div class="pn" style="padding:4px 8px"><table class="stack"><thead><tr><th>Serviço</th><th>Concluído em</th><th>Arquivos</th><th class="num">Valor</th><th></th></tr></thead><tbody>${D.map(t=>{const temPag=P.some(p=>p.trabalhoId===t.id);return `<tr><td><b>${esc(t.titulo)}</b>${t.servico?` <span class="tag">${esc(t.servico)}</span>`:''}${t.descricao?`<div class="sm mu" style="white-space:pre-wrap">${esc(t.descricao)}</div>`:''}</td><td>${esc(fd(t.concluidoEm))}</td><td>${S.arquivos.filter(a=>a.trabalhoId===t.id).length}</td><td class="num">${esc(money(t.valor))}</td><td class="num">${temPag?'<span class="tag ok">Cobrado</span>':`<button class="btn s" data-act="cobrar" data-id="${esc(t.id)}">Gerar cobrança</button>`} <button class="btn g s" data-act="edit-trab" data-id="${esc(t.id)}">Editar</button></td></tr>`}).join('')}</tbody></table></div>`:vazio('Nenhum serviço concluído ainda. Mova um trabalho para “Concluído” no kanban para registrá-lo aqui.')}
   if(aba==='pagamentos')corpo=`<div class="bar" style="justify-content:flex-end;margin-bottom:10px"><button class="btn" data-act="novo-pag" data-cli="${esc(id)}">+ Pagamento</button></div>`+tabelaPag(P.slice().sort((a,b)=>(b.vencimento||'').localeCompare(a.vencimento||'')),false);
   if(aba==='arquivos')corpo=`<div class="drop" id="drop" data-cli="${esc(id)}">${assets?`<b>Arraste fotos, vídeos, PDFs ou HTML aqui</b><div class="sm mu" style="margin:4px 0 10px">até 50 MB por arquivo</div><div class="bar" style="justify-content:center"><select id="arqTrab" style="width:auto;max-width:280px">${opts(T.map(t=>[t.id,t.titulo]),'','Sem trabalho específico')}</select><label class="btn" style="display:inline-flex;align-items:center">Escolher arquivos<input type="file" id="upl" multiple accept="image/*,video/*,application/pdf,.html,.htm,text/html" hidden></label><button class="btn g" data-act="add-link" data-cli="${esc(id)}">+ Link externo</button></div><div id="uplSt" class="sm mu" style="margin-top:8px"></div>`:`<b>Envio de arquivos indisponível nesta visualização</b><div class="sm mu" style="margin:4px 0 10px">${modo==='local'?'Abra o CRM pelo link publicado para enviar arquivos.':'Apenas o dono ou editores podem enviar arquivos.'} Você ainda pode guardar links (Drive, YouTube…).</div><button class="btn g" data-act="add-link" data-cli="${esc(id)}">+ Link externo</button>`}</div>`+gradeArq(A.sort((a,b)=>(b.criado||'').localeCompare(a.criado||'')));
@@ -781,7 +792,7 @@ const tagCt=s=>`<span class="tag${s==='assinado'?' ok':s==='enviado'?' pri':s===
 function salvarContrato(){
   if(!ct.clienteId){toast('Escolha o cliente do contrato.');return null}
   const o={id:ct.editId||uid(),clienteId:ct.clienteId,modelo:ct.modelo,titulo:MOD[ct.modelo].nome,vars:{...ct.vars},html:htmlCt(),livre:ct.livre,status:ct.status||'rascunho',atualizado:new Date().toISOString()};
-  const ant=S.contratos.find(x=>x.id===o.id);o.criado=ant?.criado||o.atualizado;
+  const ant=S.contratos.find(x=>x.id===o.id);o.criado=ant?.criado||o.atualizado;o.fim=fimContrato({vars:o.vars});
   ct.editId=o.id;salvar('contratos',o);toast('Contrato salvo.');return o;
 }
 function vContratos(){
@@ -1062,12 +1073,15 @@ function vIA(){
 /* ---------- ajustes extras ---------- */
 function vAjustesExtra(){
   const E=emp();
-  return `<div class="g2" style="margin-top:14px"><div class="pn"><h3>Dados da empresa (contratos e recibos)</h3><form id="empF" class="fm">
+  return `<div class="pn" style="margin-top:14px"><h3>Briefing de clientes</h3><p class="sm mu" style="margin-top:-4px">Escreva uma pergunta por linha. Elas aparecem na aba “Briefing” de cada cliente. O link para o cliente preencher sozinho vem numa próxima etapa.</p><textarea id="brPerg" style="min-height:120px" placeholder="Ex.: Qual o objetivo principal da marca?">${esc(S.config.briefingPerguntas||'')}</textarea><div class="bar" style="justify-content:flex-end;margin-top:8px"><button class="btn" data-act="br-perg">Salvar perguntas</button></div></div>
+  <div class="g2" style="margin-top:14px"><div class="pn"><h3>Dados da empresa (contratos e recibos)</h3><form id="empF" class="fm">
     <label>Razão social<input name="razao" value="${esc(E.razao)}"></label><label>CNPJ (número)<input name="cnpjNum" value="${esc(E.cnpjNum)}"></label>
     <label>Responsável<input name="rep" value="${esc(E.rep)}"></label><label>CPF do responsável<input name="cpfRep" value="${esc(E.cpfRep)}" placeholder="000.000.000-00"></label>
     <label class="full">Endereço completo (rua, nº, bairro, cidade/UF, CEP)<input name="end" value="${esc(E.end)}"></label>
     <label>Telefone<input name="tel" value="${esc(E.tel)}"></label><label>Site / contato<input name="contato" value="${esc(E.contato)}"></label>
     <label>CNPJ (linha da assinatura)<input name="cnpj" value="${esc(E.cnpj)}"></label><label>Cidade (foro e data)<input name="cidade" value="${esc(E.cidade)}"></label>
+    <label>Chave Pix (para cobranças)<input name="pix" value="${esc(E.pix||'')}" placeholder="CNPJ, e-mail, celular +55… ou chave aleatória"></label><label>Nome do recebedor no Pix<input name="pixNome" value="${esc(E.pixNome||'')}" placeholder="Como aparece no banco"></label>
+    <label>Cidade do Pix<input name="pixCidade" value="${esc(E.pixCidade||'')}" placeholder="Campinas"></label>
     <input type="hidden" name="nome" value="${esc(E.nome)}"><input type="hidden" name="doc" value="${esc(E.doc)}">
     <label class="full">Mensagem do recibo<textarea name="msgRecibo">${esc(S.config.msgRecibo||MSG_REC)}</textarea></label></form><div class="ft"><button class="btn" data-act="salvar-emp">Salvar dados</button></div></div>
   <div class="pn"><h3>Assinatura (contratos e recibos)</h3><div style="background:#fff;border-radius:10px;padding:12px;text-align:center;min-height:90px;display:grid;place-items:center">${S.config.assinatura?`<img src="${esc(S.config.assinatura)}" alt="Sua assinatura" style="max-height:80px;max-width:100%">`:'<span style="color:#777" class="sm">Nenhuma assinatura enviada.</span>'}</div><p class="sm mu">Envie uma foto ou imagem da sua assinatura (fundo branco ou transparente). O fundo é removido sozinho e ela aparece na sua parte dos contratos e recibos. Fica salva só na sua conta.</p><div class="bar"><label class="btn" style="display:inline-flex;align-items:center">Enviar assinatura<input type="file" id="sigUp" accept="image/*" hidden></label>${S.config.assinatura?'<button class="btn g" data-act="tirar-sig">Remover</button>':''}</div></div>
@@ -1273,7 +1287,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='prForm'){e.preventDefau
 ACOES.prospectar=a=>{const n=NICHOS.find(x=>norm(x[0]).includes(norm(a.nicho||'').split(' ')[0]));if(n)prosp.nicho=n[0];else{prosp.nicho=NICHOS[NICHOS.length-1][0];prosp.termo=a.nicho||''}if(a.cidade)prosp.cidade=a.cidade;setTimeout(buscarLeads,50);return {txt:'Prospecção iniciada: '+(a.nicho||prosp.nicho)+' em '+prosp.cidade,go:'prospeccao'}};
 
 /* ================= MENU DO CELULAR ================= */
-const MAIS=[['funil','Funil de vendas'],['kanban','Kanban'],['prospeccao','Prospecção'],['pagamentos','Pagamentos'],['contratos','Contratos'],['contas','Contas dos clientes'],['relatorios','Relatórios'],['arquivos','Arquivos'],['tendencias','Tendências IA'],['ia','Criar IA'],['ajustes','Ajustes e backup']];
+const MAIS=[['hoje','Hoje'],['agenda','Agenda'],['posts','Calendário de posts'],['funil','Funil de vendas'],['kanban','Kanban'],['prospeccao','Prospecção'],['pagamentos','Pagamentos'],['contratos','Contratos'],['contas','Contas dos clientes'],['relatorios','Relatórios'],['arquivos','Arquivos'],['tendencias','Tendências IA'],['ia','Criar IA'],['ajustes','Ajustes e backup']];
 function abrirMais(){abrir(`<h2>Menu</h2><div class="maisg">${MAIS.map(([k,l])=>`<a href="#${k}" class="mais" data-act="fechar-nav">${document.querySelector('#nav a[data-v="'+k+'"] svg')?.outerHTML||''}<span>${esc(l)}</span></a>`).join('')}</div><div class="ft"><button class="btn g" data-act="fechar">Fechar</button></div>`)}
 function abrirNovo(){abrir(`<h2>Adicionar</h2><div class="maisg"><button class="mais" data-act="novo-cliente">＋<span>Cliente</span></button><button class="mais" data-act="novo-trab">＋<span>Trabalho</span></button><button class="mais" data-act="novo-pag">＋<span>Pagamento</span></button><a class="mais" href="#contratos" data-act="fechar-nav">＋<span>Contrato</span></a><a class="mais" href="#prospeccao" data-act="fechar-nav">＋<span>Prospectar leads</span></a><button class="mais" data-act="nova-conta">＋<span>Conta de cliente</span></button></div><div class="ft"><button class="btn g" data-act="fechar">Fechar</button></div>`)}
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
@@ -1293,7 +1307,7 @@ let rzT;window.addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(a
 
 /* ---------- render ---------- */
 function rota(){return (location.hash||'#painel').slice(1)}
-const GRUPOS={funil:[['funil','Funil'],['kanban','Kanban'],['prospeccao','Prospecção'],['whatsapp','WhatsApp']],clientes:[['clientes','Clientes'],['contratos','Contratos'],['pagamentos','Pagamentos'],['contas','Contas dos clientes']]};
+const GRUPOS={funil:[['funil','Funil'],['kanban','Kanban'],['prospeccao','Prospecção'],['whatsapp','WhatsApp']],clientes:[['clientes','Clientes'],['contratos','Contratos'],['pagamentos','Pagamentos'],['contas','Contas dos clientes'],['posts','Calendário de posts']]};
 function render(){
   {const cc=S.config&&Array.isArray(S.config.colunas)&&S.config.colunas.length?S.config.colunas:ST_PAD;ST.splice(0,ST.length,...cc.map(x=>x.slice()))}
   if(modo==='carregando')return;
@@ -1305,7 +1319,7 @@ function render(){
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.classList.contains('sub')?a.dataset.v===v0:a.dataset.v===v));document.querySelectorAll('#nav a.sub').forEach(a=>a.classList.toggle('vis',a.dataset.g===grp));
   const ae=document.activeElement,aid=ae&&ae.id,sel=ae&&ae.selectionStart,keep={};
   document.querySelectorAll('[data-keep]').forEach(e=>keep[e.id]=e.value);
-  const V={painel:vPainel,clientes:vClientes,funil:vFunil,kanban:vKanban,pagamentos:vPagamentos,arquivos:vArquivos,ajustes:vAjustes,contratos:vContratos,relatorios:vRelatorios,contas:vContas,recibos:()=>{pagAba='recibos';return vPagamentos()},tendencias:vTendencias,ia:vIA,prospeccao:vProspeccao,whatsapp:vWhatsApp};
+  const V={painel:vPainel,clientes:vClientes,funil:vFunil,kanban:vKanban,pagamentos:vPagamentos,arquivos:vArquivos,ajustes:vAjustes,contratos:vContratos,relatorios:vRelatorios,contas:vContas,recibos:()=>{pagAba='recibos';return vPagamentos()},tendencias:vTendencias,ia:vIA,prospeccao:vProspeccao,whatsapp:vWhatsApp,hoje:vHoje,agenda:vAgenda,posts:vPosts};
   $('#main').innerHTML=(grp&&!r.startsWith('c-')?`<nav class="subt">${GRUPOS[grp].map(([k,l])=>`<a href="#${k}"${k===v0?' class="on"':''}>${l}</a>`).join('')}</nav>`:'')+(r.startsWith('c-')?vCliente(r.slice(2)):(V[r]||vPainel)());
   for(const k in keep){const e=document.getElementById(k);if(e)e.value=keep[k]}
   if(aid){const e=document.getElementById(aid);if(e&&e!==document.activeElement&&e.closest('#main')){e.focus();try{e.setSelectionRange(sel,sel)}catch(x){}}}
@@ -1430,7 +1444,7 @@ async function init(){
     const tm=setTimeout(()=>{if(modo==='carregando')$('#main').innerHTML='<div class="empty">Ainda conectando ao armazenamento… aguarde mais um pouco.</div>'},10000);
     try{db=await c.use('db')}catch(e){db=null}
     clearTimeout(tm);
-    if(db){modo='nuvem';try{assets=await c.use('assets')}catch(e){assets=null}try{sampleFn=await c.use('sample')}catch(e){sampleFn=null}ouvir()}else{modo='local';lsLoad()}
+    if(db){modo='nuvem';try{assets=await c.use('assets')}catch(e){assets=null}try{sampleFn=await c.use('sample')}catch(e){sampleFn=null}ouvir()}else{modo='local';lsLoad();setTimeout(gerarMensalidades,1500)}
   }else if(SUPA_URL.startsWith('https://')&&window.supabase){
     sb=window.supabase.createClient(SUPA_URL,SUPA_KEY);
     modo='login';
@@ -1440,7 +1454,7 @@ async function init(){
       else{sbUser=null;assets=null;modo='login';COLS.forEach(c=>S[c]=[]);$('#main').innerHTML='';render()}
     });
     return;
-  }else{modo='local';lsLoad()}
+  }else{modo='local';lsLoad();setTimeout(gerarMensalidades,1500)}
   render();
 }
 init();
@@ -1710,6 +1724,151 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   if(a==='wa-emoi'){const t=$('#waTxt');if(t){const i=t.selectionStart??t.value.length;t.value=t.value.slice(0,i)+el.dataset.e+t.value.slice(t.selectionEnd??i);t.focus();t.selectionStart=t.selectionEnd=i+el.dataset.e.length}}
 });
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act=wa-addopen]');if(el){wa.addOpen=!wa.addOpen;render()}});
+/* ================= ROTINA: Hoje, Agenda, Posts, Mensalidades, Cobrança, Briefing ================= */
+const fmtD=d=>dstr(d);
+const addDias=(n,base)=>{const d=new Date((base||hoje())+'T12:00');d.setDate(d.getDate()+n);return fmtD(d)};
+const pNome=n=>String(n||'').trim().split(/\s+/)[0]||'';
+const semAc=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'');
+TIT.evento='compromisso';TIT.post='post';
+const TIPOS_EV=[['gravacao','Gravação'],['reuniao','Reunião'],['entrega','Entrega'],['outro','Outro']];
+const REDES=[['Instagram','Instagram'],['Facebook','Facebook'],['TikTok','TikTok'],['YouTube','YouTube'],['LinkedIn','LinkedIn'],['Google','Google']];
+const FORMATOS=[['Feed','Feed'],['Carrossel','Carrossel'],['Reels','Reels'],['Stories','Stories'],['Vídeo','Vídeo']];
+const ST_POST=[['ideia','Ideia'],['producao','Em produção'],['aprovacao','Aguardando aprovação'],['ajustar','Ajustar'],['aprovado','Aprovado'],['publicado','Publicado']];
+const cliOpts=()=>S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1]));
+F.evento={t:'evento',campos:()=>[['titulo','Título*','text',1,1],['tipo','Tipo','sel',0,0,TIPOS_EV],['clienteId','Cliente','sel',0,0,cliOpts(),'—'],['data','Data*','date',1],['hora','Hora','time'],['duracao','Duração (min)','number'],['local','Local','text',0,1],['obs','Observações','area',0,1]]};
+F.post={t:'post',campos:()=>[['clienteId','Cliente*','sel',1,1,cliOpts(),'Escolha…'],['data','Data de publicação*','date',1],['rede','Rede','sel',0,0,REDES],['formato','Formato','sel',0,0,FORMATOS],['titulo','Tema / título*','text',1,1],['legenda','Legenda','area',0,1],['link','Link da arte ou vídeo (https://…)','text',0,1],['status','Status','sel',0,0,ST_POST],['comentario','Comentário do cliente','area',0,1]]};
+const enviarBase=enviar;
+enviar=function(){const {tipo,novo}=fCtx;
+  if(tipo!=='evento'&&tipo!=='post')return enviarBase();
+  const o={...fCtx.obj};let erro='';
+  $('#fm').querySelectorAll('[name]').forEach(el=>{let v=el.value.trim();if(el.type==='number')v=v===''?'':+v;o[el.name]=v;if(el.required&&(v===''||v==null))erro='Preencha os campos com *.'});
+  if(o.link&&!/^https:\/\//i.test(o.link))erro='O link precisa começar com https://';
+  if(erro){$('#ferr').textContent=erro;return}
+  if(novo){o.id=uid();o.criado=new Date().toISOString()}
+  if(tipo==='post'&&!o.status)o.status='ideia';
+  salvar(tipo==='evento'?'agenda':'posts',o);fechar();toast(tipo==='evento'?'Compromisso salvo.':'Post salvo.')};
+
+/* ---------- Mensalidades automáticas ---------- */
+let mensRodou=false;
+async function gerarMensalidades(){if(mensRodou||modo==='login')return;mensRodou=true;
+  const mes=hoje().slice(0,7),feitas={...(S.config.mensGeradas||{})},novas={};
+  const nomeMes=new Date(mes+'-15T12:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+  for(const c of S.clientes){const v=+c.mensalidade||0;if(v<=0||c.etapa==='perdido')continue;
+    const k=c.id+'_'+mes,id='mens_'+c.id+'_'+mes;if(feitas[k]||S.pagamentos.some(p=>p.id===id))continue;
+    const dia=String(Math.min(28,Math.max(1,parseInt(c.diaVenc)||10))).padStart(2,'0');
+    await salvar('pagamentos',{id,clienteId:c.id,descricao:`Mensalidade${c.servicoMensal?' '+c.servicoMensal:''} – ${nomeMes}`,valor:v,vencimento:`${mes}-${dia}`,status:'pendente',mensalidade:true,criado:new Date().toISOString()});novas[k]=1}
+  if(Object.keys(novas).length){await salvarConfig({mensGeradas:{...feitas,...novas}});toast(Object.keys(novas).length+' mensalidade(s) do mês geradas.')}}
+
+/* ---------- Pix copia e cola ---------- */
+function crc16(s){let c=0xFFFF;for(let i=0;i<s.length;i++){c^=s.charCodeAt(i)<<8;for(let j=0;j<8;j++)c=c&0x8000?(c<<1)^0x1021:c<<1;c&=0xFFFF}return c.toString(16).toUpperCase().padStart(4,'0')}
+function pixCopiaCola(valor,txid){const E=emp();if(!E.pix)return '';
+  const f=(id,v)=>id+String(v.length).padStart(2,'0')+v;const tx=semAc(txid||'CRM').replace(/[^A-Za-z0-9]/g,'').slice(0,25)||'CRM';
+  const p=f('00','01')+f('26',f('00','br.gov.bcb.pix')+f('01',E.pix.trim()))+f('52','0000')+f('53','986')+(valor?f('54',(+valor).toFixed(2)):'')+f('58','BR')+f('59',semAc(E.pixNome||E.razao||'Criar Araujo').toUpperCase().slice(0,25))+f('60',semAc(E.pixCidade||'Campinas').toUpperCase().slice(0,15))+f('62',f('05',tx))+'6304';
+  return p+crc16(p)}
+async function mandarPartes(cid,partes){for(let i=0;i<partes.length;i++){if(i)await new Promise(r=>setTimeout(r,900));const r=await waMandar(cid,partes[i]);if(r==='wa.me')return 'wa.me'}return 'crm'}
+async function cobrar(p){const c=cli(p.clienteId);if(!c)return;
+  const pix=pixCopiaCola(p.valor,p.id);
+  const partes=[`Oi ${pNome(c.responsavel||c.nome)}, tudo certo? 😊`,`Passando pra lembrar do pagamento ${p.descricao?'de '+p.descricao:''} (${money(p.valor)})${p.vencimento?(atrasado(p)?', que venceu dia '+fd(p.vencimento):', vence dia '+fd(p.vencimento)):''}`];
+  if(pix)partes.push('Segue o Pix copia e cola 👇\n'+pix);
+  try{await mandarPartes(c.id,partes);toast(pix?'Cobrança enviada.':'Cobrança enviada. Cadastre sua chave Pix em Ajustes para mandar o Pix junto.')}catch(e){toast('WhatsApp: '+(e.message||e))}}
+async function avisarPago(p){const c=cli(p.clienteId);if(!c)return;
+  try{await mandarPartes(c.id,[`Recebi aqui o pagamento de ${money(p.valor)} ✅`,`Obrigado, ${pNome(c.responsavel||c.nome)}! 🙏 Se precisar do recibo é só falar`]);toast('Mensagem enviada.')}catch(e){toast('WhatsApp: '+(e.message||e))}}
+
+/* ---------- Contratos: data de término ---------- */
+function fimContrato(o){if(o.fim)return o.fim;const v=o.vars||{};if(!v.inicio||!(+v.meses))return '';const d=new Date(v.inicio+'T12:00');d.setMonth(d.getMonth()+(+v.meses));return fmtD(d)}
+
+/* ---------- Google Agenda ---------- */
+function linkGoogle(e){const ini=(e.data||hoje()).replace(/-/g,'')+'T'+((e.hora||'09:00').replace(':','')+'00');
+  const d=new Date((e.data||hoje())+'T'+(e.hora||'09:00'));d.setMinutes(d.getMinutes()+(+e.duracao||60));
+  const fim=fmtD(d).replace(/-/g,'')+'T'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0')+'00';
+  const c=e.clienteId&&cli(e.clienteId);
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(e.titulo+(c?' – '+c.nome:''))+'&dates='+ini+'/'+fim+'&ctz=America/Sao_Paulo&location='+encodeURIComponent(e.local||'')+'&details='+encodeURIComponent(e.obs||'')}
+function linhaEvento(e,lembrar){const c=e.clienteId&&cli(e.clienteId);
+  return `<div class="li"><div><b>${esc(e.hora||'—')} · ${esc(e.titulo)}</b><div class="sm mu">${esc(lab(TIPOS_EV,e.tipo||'outro'))}${c?' · '+esc(c.nome):''}${e.local?' · '+esc(e.local):''}</div></div><div class="bar">${lembrar&&c?`<button class="btn s" data-act="ev-lembrar" data-id="${esc(e.id)}">Lembrar cliente</button>`:''}<a class="btn g s" href="${esc(linkGoogle(e))}" target="_blank" rel="noopener">Google Agenda</a><button class="btn g s" data-act="ev-edit" data-id="${esc(e.id)}">Editar</button></div></div>`}
+let agVer='prox';
+function vAgenda(){const h=hoje();
+  const L=S.agenda.filter(e=>agVer==='prox'?e.data>=h:e.data<h).sort((a,b)=>(a.data+(a.hora||'')).localeCompare(b.data+(b.hora||'')));if(agVer!=='prox')L.reverse();
+  const dias={};L.slice(0,80).forEach(e=>(dias[e.data]=dias[e.data]||[]).push(e));
+  return `<div class="hd"><div><h2>Agenda</h2><p>Gravações, reuniões e entregas. Mande para o Google Agenda e lembre o cliente na véspera.</p></div><div class="bar"><button class="btn g" data-act="ag-ver">${agVer==='prox'?'Ver passados':'Ver próximos'}</button><button class="btn" data-act="novo-ev">+ Compromisso</button></div></div>
+  ${Object.keys(dias).length?Object.entries(dias).map(([d,E])=>`<div class="pn" style="margin-bottom:10px"><h3>${esc(new Date(d+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'}))}${d===h?' <span class="tag pri">hoje</span>':d===addDias(1)?' <span class="tag">amanhã</span>':''}</h3>${E.map(e=>linhaEvento(e,d>=h)).join('')}</div>`).join(''):vazio(agVer==='prox'?'Nenhum compromisso marcado.':'Nenhum compromisso passado.','novo-ev','+ Compromisso')}`}
+
+/* ---------- Calendário de posts ---------- */
+let pcCli='',pcMes='';
+function vPosts(){if(!pcMes)pcMes=hoje().slice(0,7);
+  const [y,m]=pcMes.split('-').map(Number);const ini=new Date(y,m-1,1),nd=new Date(y,m,0).getDate(),pad=(ini.getDay()+6)%7;
+  const P=S.posts.filter(p=>(!pcCli||p.clienteId===pcCli)&&(p.data||'').startsWith(pcMes));
+  const c=pcCli&&cli(pcCli);const pend=S.posts.filter(p=>p.clienteId===pcCli&&p.status==='aprovacao').length;
+  const cel=[];for(let i=0;i<pad;i++)cel.push('<div class="pcd vz"></div>');
+  for(let d=1;d<=nd;d++){const k=`${pcMes}-${String(d).padStart(2,'0')}`;const D=P.filter(p=>p.data===k);
+    cel.push(`<div class="pcd${k===hoje()?' hj':''}"><div class="pcn"><span>${d}</span><button class="ic" data-act="novo-post" data-d="${k}" aria-label="Novo post no dia ${d}">+</button></div>${D.map(p=>`<button class="pcp st-${esc(p.status||'ideia')}" data-act="post-edit" data-id="${esc(p.id)}" title="${esc(lab(ST_POST,p.status||'ideia'))}">${pcCli?'':`<b>${esc(cliNome(p.clienteId))}</b> `}${esc(p.formato||'')} · ${esc(p.titulo)}</button>`).join('')}</div>`)}
+  return `<div class="hd"><div><h2>Calendário de posts</h2><p>Planeje o mês de cada cliente e mande um link para ele aprovar, sem precisar de login.</p></div><div class="bar"><button class="btn" data-act="novo-post">+ Post</button></div></div>
+  <div class="bar" style="margin-bottom:12px"><select id="pcCli" style="flex:0 1 260px">${opts(cliOpts(),pcCli,'Todos os clientes')}</select><button class="btn g s" data-act="pc-mes" data-d="-1">←</button><b style="min-width:150px;text-align:center">${esc(ini.toLocaleDateString('pt-BR',{month:'long',year:'numeric'}))}</b><button class="btn g s" data-act="pc-mes" data-d="1">→</button>
+  ${c?`<span style="flex:1"></span><button class="btn g" data-act="pc-link">Copiar link de aprovação</button><button class="btn" data-act="pc-wa">Mandar link no WhatsApp${pend?` (${pend})`:''}</button>`:'<span class="sm mu">Escolha um cliente para gerar o link de aprovação.</span>'}</div>
+  <div class="pcl">${ST_POST.map(([k,l])=>`<span class="pcp st-${k}">${l}</span>`).join('')}</div>
+  <div class="pcg">${['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(x=>`<div class="pch">${x}</div>`).join('')}${cel.join('')}</div>`}
+async function linkAprovacao(){const c=cli(pcCli);if(!c)return '';let t=c.aprovToken;
+  if(!t){const a=new Uint8Array(18);crypto.getRandomValues(a);t=[...a].map(b=>b.toString(16).padStart(2,'0')).join('');await salvar('clientes',{...c,aprovToken:t})}
+  return location.origin+location.pathname.replace(/[^/]*$/,'')+'aprovar.html?t='+t}
+
+/* ---------- Briefing (base: perguntas definidas em Ajustes) ---------- */
+const pergBriefing=()=>String(S.config.briefingPerguntas||'').split('\n').map(x=>x.trim()).filter(Boolean);
+function abaBriefing(id){const Q=pergBriefing();const b=S.briefings.find(x=>x.clienteId===id)||{};const R=b.respostas||{};
+  if(!Q.length)return `<div class="empty">O briefing ainda não foi definido.<br><span class="sm">Quando você definir as perguntas em <a href="#ajustes">Ajustes → Briefing</a>, elas aparecem aqui. O link para o cliente preencher sozinho entra numa próxima etapa.</span></div>`;
+  return `<div class="pn"><h3>Briefing ${b.atualizado?`<span class="sm mu">atualizado ${esc(fd(b.atualizado.slice(0,10)))}</span>`:''}</h3><form id="brF" class="fm" style="grid-template-columns:1fr">${Q.map((q,i)=>`<label>${esc(q)}<textarea name="q${i}">${esc(R[q]||'')}</textarea></label>`).join('')}</form>
+  <div class="bar" style="justify-content:flex-end;margin-top:8px"><button class="btn g" disabled title="Em breve">Link para o cliente preencher (em breve)</button><button class="btn" data-act="br-salvar" data-cli="${esc(id)}">Salvar briefing</button></div></div>`}
+
+/* ---------- HOJE ---------- */
+let hojeWa=false;
+function vHoje(){const h=hoje(),am=addDias(1),fu=Math.max(1,+S.config.fuDias||3),lim=addDias(-fu);
+  if(!hojeWa&&iaServidor()){hojeWa=true;waChats().then(render).catch(()=>{})}
+  const resp=wa.chats.filter(c=>c.ultimaDe==='contato'&&(c.naoLidas>0||String(c.ultimaEm||'')>=addDias(-2)));
+  const fus=wa.chats.filter(c=>c.ultimaDe==='eu'&&c.ultimaEm&&c.ultimaEm.slice(0,10)<=lim&&c.ultimaEm.slice(0,10)>=addDias(-30));
+  const leads=S.clientes.filter(c=>['lead','contato','proposta','negociacao'].includes(c.etapa||'lead')&&String(c.atualizado||c.criado||'').slice(0,10)<=lim&&!wa.chats.some(w=>w.clienteId===c.id&&String(w.ultimaEm||'').slice(0,10)>lim));
+  const evH=S.agenda.filter(e=>e.data===h).sort((a,b)=>(a.hora||'').localeCompare(b.hora||'')),evA=S.agenda.filter(e=>e.data===am);
+  const praz=S.trabalhos.filter(t=>t.status!==ST[ST.length-1][0]&&t.status!=='concluido'&&t.prazo&&t.prazo<=am).sort((a,b)=>a.prazo.localeCompare(b.prazo));
+  const pag=S.pagamentos.filter(p=>p.status!=='pago'&&p.vencimento&&p.vencimento<=addDias(3)).sort((a,b)=>a.vencimento.localeCompare(b.vencimento));
+  const ctv=S.contratos.filter(o=>o.status!=='cancelado'&&fimContrato(o)&&fimContrato(o)<=addDias(15)&&fimContrato(o)>=addDias(-30));
+  const posts=S.posts.filter(p=>p.status==='ajustar'||(p.data===h&&p.status!=='publicado')||(p.status==='aprovacao'&&p.data<=addDias(3)));
+  const bloco=(ic,t,n,corpo,vazioTxt)=>`<div class="pn hj-b"><h3>${ic} ${t} ${n?`<span class="tag pri">${n}</span>`:''}</h3>${n?corpo:`<p class="mu sm" style="margin:0">${vazioTxt}</p>`}</div>`;
+  const nome=c=>esc(c.nome||c.numero||'Contato');
+  const total=resp.length+fus.length+leads.length+evH.length+praz.length+pag.length+ctv.length+posts.length;
+  return `<div class="hd"><div><h2>Hoje, ${esc(new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'}))}</h2><p>${total?total+' coisa(s) pedindo atenção':'Tudo em dia por aqui ✨'}</p></div><div class="bar"><label class="sm mu" style="display:flex;gap:6px;align-items:center">Follow-up após<select id="fuDias" style="width:auto">${[1,2,3,4,5,7,10].map(n=>`<option value="${n}"${n===fu?' selected':''}>${n} dia${n>1?'s':''}</option>`).join('')}</select></label></div></div>
+  <div class="hjg">
+  ${bloco('💬','Responder no WhatsApp',resp.length,resp.slice(0,8).map(c=>`<div class="li"><div><b>${nome(c)}</b><div class="sm mu">${esc(String(c.ultima||'').slice(0,70))}</div></div><button class="btn s" data-act="hj-chat" data-id="${esc(c.chatId)}">Abrir</button></div>`).join(''),'Ninguém esperando resposta.')}
+  ${bloco('🔁','Follow-ups do dia',fus.length,fus.slice(0,8).map(c=>`<div class="li"><div><b>${nome(c)}</b><div class="sm mu">sem resposta há ${Math.round((Date.now()-new Date(c.ultimaEm))/864e5)} dias</div></div><button class="btn s" data-act="hj-fu" data-id="${esc(c.chatId)}">✨ Sugerir follow-up</button></div>`).join(''),'Nenhuma conversa parada.')}
+  ${bloco('📅','Agenda de hoje e amanhã',evH.length+evA.length,evH.map(e=>linhaEvento(e,false)).join('')+(evA.length?`<div class="sm mu" style="margin:8px 0 2px">Amanhã</div>`+evA.map(e=>linhaEvento(e,true)).join(''):''),'Nada marcado.')}
+  ${bloco('💰','Pagamentos para cobrar',pag.length,pag.slice(0,8).map(p=>`<div class="li"><div><b>${esc(cliNome(p.clienteId))} · ${esc(money(p.valor))}</b><div class="sm mu">${esc(p.descricao||'—')} · ${atrasado(p)?'<span style="color:var(--bad)">venceu '+esc(fd(p.vencimento))+'</span>':'vence '+esc(fd(p.vencimento))}</div></div><div class="bar"><button class="btn s" data-act="pag-cobrar" data-id="${esc(p.id)}">Cobrar</button><button class="btn g s" data-act="pagar" data-id="${esc(p.id)}">Pago</button></div></div>`).join(''),'Nenhum pagamento vencendo.')}
+  ${bloco('🎬','Prazos de trabalhos',praz.length,praz.slice(0,8).map(t=>`<div class="li"><div><b>${esc(t.titulo)}</b><div class="sm mu">${esc(cliNome(t.clienteId))} · ${esc(lab(ST,t.status))}</div></div><span class="tag${t.prazo<h?' bad':''}">${t.prazo<h?'atrasado':t.prazo===h?'hoje':'amanhã'}</span></div>`).join(''),'Nenhum prazo para hoje ou amanhã.')}
+  ${bloco('🧊','Leads parados',leads.length,leads.slice(0,8).map(c=>`<div class="li"><div><b>${esc(c.nome)}</b><div class="sm mu">${esc(lab(ETAPAS,c.etapa||'lead'))} · parado desde ${esc(fd(String(c.atualizado||c.criado).slice(0,10)))}</div></div><a class="btn g s" href="#c-${esc(c.id)}">Abrir</a></div>`).join(''),'Nenhum lead parado.')}
+  ${bloco('📣','Posts pedindo atenção',posts.length,posts.slice(0,8).map(p=>`<div class="li"><div><b>${esc(cliNome(p.clienteId))} · ${esc(p.titulo)}</b><div class="sm mu">${esc(lab(ST_POST,p.status||'ideia'))} · ${esc(fd(p.data))}${p.comentario?' · “'+esc(p.comentario.slice(0,60))+'”':''}</div></div><button class="btn g s" data-act="post-edit" data-id="${esc(p.id)}">Abrir</button></div>`).join(''),'Nenhum post pendente.')}
+  ${bloco('📝','Contratos vencendo',ctv.length,ctv.map(o=>`<div class="li"><div><b>${esc(cliNome(o.clienteId))}</b><div class="sm mu">${esc(MOD[o.modelo]?.curto||'Contrato')} · ${fimContrato(o)<h?'venceu':'vence'} ${esc(fd(fimContrato(o)))}</div></div><button class="btn s" data-act="ct-abrir" data-id="${esc(o.id)}">Renovar</button></div>`).join(''),'Nenhum contrato vencendo nos próximos 15 dias.')}
+  </div>`}
+
+/* ---------- eventos ---------- */
+document.addEventListener('change',e=>{
+  if(e.target.id==='fuDias'){salvarConfig({fuDias:+e.target.value});render()}
+  if(e.target.id==='pcCli'){pcCli=e.target.value;render()}});
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;
+  if(a==='novo-ev')form('evento',null,{data:hoje(),tipo:'gravacao',duracao:60});
+  if(a==='ev-edit'){const o=S.agenda.find(x=>x.id===id);if(o)form('evento',o)}
+  if(a==='del-evento'){confirmar('Excluir este compromisso?',()=>{remover('agenda',id);fechar()})}
+  if(a==='ag-ver'){agVer=agVer==='prox'?'pass':'prox';render()}
+  if(a==='ev-lembrar'){const o=S.agenda.find(x=>x.id===id);const c=o&&cli(o.clienteId);if(!c)return;el.disabled=true;
+    try{await mandarPartes(c.id,[`Oi ${pNome(c.responsavel||c.nome)}! Passando pra lembrar 😊`,`${lab(TIPOS_EV,o.tipo||'outro')} amanhã${o.hora?' às '+o.hora:''}${o.local?' em '+o.local:''}. Tudo certo por aí?`]);toast('Lembrete enviado.')}catch(err){toast('WhatsApp: '+(err.message||err))}el.disabled=false}
+  if(a==='novo-post')form('post',null,{clienteId:pcCli||'',data:el.dataset.d||hoje(),rede:'Instagram',formato:'Feed',status:'ideia'});
+  if(a==='post-edit'){const o=S.posts.find(x=>x.id===id);if(o)form('post',o)}
+  if(a==='del-post'){confirmar('Excluir este post?',()=>{remover('posts',id);fechar()})}
+  if(a==='pc-mes'){const [y,m]=pcMes.split('-').map(Number);const d=new Date(y,m-1+(+el.dataset.d),1);pcMes=fmtD(d).slice(0,7);render()}
+  if(a==='pc-link'){const l=await linkAprovacao();if(l)navigator.clipboard.writeText(l).then(()=>toast('Link de aprovação copiado.'),()=>abrir(`<h2>Link de aprovação</h2><p style="word-break:break-all">${esc(l)}</p>`))}
+  if(a==='pc-wa'){const c=cli(pcCli);const l=await linkAprovacao();if(!c||!l)return;el.disabled=true;
+    try{await mandarPartes(c.id,[`Oi ${pNome(c.responsavel||c.nome)}! Os posts tão prontos pra você dar uma olhada 👀`,`É só abrir aqui e aprovar ou pedir ajuste: ${l}`]);toast('Link enviado.')}catch(err){toast('WhatsApp: '+(err.message||err))}el.disabled=false}
+  if(a==='pag-cobrar'){const p=S.pagamentos.find(x=>x.id===id);if(p){el.disabled=true;await cobrar(p);el.disabled=false}}
+  if(a==='pag-avisar'){const p=S.pagamentos.find(x=>x.id===id);if(p){el.disabled=true;await avisarPago(p);el.disabled=false}}
+  if(a==='hj-chat'||a==='hj-fu'){wa.atual=id;wa.addOpen=false;location.hash='whatsapp';if(a==='hj-fu')setTimeout(async()=>{await waMsgs();waSugerir()},600)}
+  if(a==='br-salvar'){const cid=el.dataset.cli;const Q=pergBriefing();const R={};Q.forEach((q,i)=>{R[q]=$('#brF [name=q'+i+']')?.value.trim()||''});
+    const b=S.briefings.find(x=>x.clienteId===cid);await salvar('briefings',{id:b?.id||'br_'+cid,clienteId:cid,respostas:R,atualizado:new Date().toISOString()});toast('Briefing salvo.')}
+  if(a==='br-perg'){await salvarConfig({briefingPerguntas:$('#brPerg').value});toast('Perguntas do briefing salvas.')}
+});
 }
 </script>
 </body>
