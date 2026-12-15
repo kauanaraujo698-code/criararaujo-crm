@@ -67,7 +67,7 @@ Deno.serve(async (req) => {
     if (ev.event !== "message.any" && ev.event !== "message") return ok();
     const p = ev.payload || {};
     const d0 = p._data || {};
-    const chatId: string = p.fromMe ? (d0.key?.remoteJid || d0.Info?.Chat || p.to) : p.from;
+    const chatId: string = String((p.fromMe ? (p.to || d0.key?.remoteJid || d0.Info?.Chat) : p.from) || "").replace(/@s\.whatsapp\.net$/, "@c.us");
     if (!chatId || /@g\.us$|@newsletter$|broadcast/.test(chatId)) return ok();
     const fromMe = !!p.fromMe;
     const d = p._data || {};
