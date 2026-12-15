@@ -7,6 +7,25 @@ async function hmac(chave: string, msg: string) {
   const s = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(msg));
   return [...new Uint8Array(s)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+function textoDe(p: Record<string, any>): string {
+  if (p.body) return String(p.body);
+  const d = p._data || {};
+  let m = d.message || d.Message || {};
+  if (m.ephemeralMessage?.message) m = m.ephemeralMessage.message;
+  if (m.viewOnceMessage?.message) m = m.viewOnceMessage.message;
+  const t = m.conversation || m.extendedTextMessage?.text || m.imageMessage?.caption || m.videoMessage?.caption || m.documentMessage?.caption ||
+    m.buttonsResponseMessage?.selectedDisplayText || m.listResponseMessage?.title || m.templateButtonReplyMessage?.selectedDisplayText || m.editedMessage?.message?.protocolMessage?.editedMessage?.conversation;
+  if (t) return String(t);
+  if (m.reactionMessage || m.protocolMessage || m.senderKeyDistributionMessage || m.messageContextInfo && Object.keys(m).length === 1) return "";
+  if (m.audioMessage) return "[áudio]";
+  if (m.imageMessage) return "[imagem]";
+  if (m.videoMessage) return "[vídeo]";
+  if (m.stickerMessage) return "[figurinha]";
+  if (m.documentMessage) return "[documento]";
+  if (m.locationMessage) return "[localização]";
+  if (m.contactMessage) return "[contato]";
+  return p.hasMedia ? "[mídia]" : "";
+}
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
@@ -86,14 +105,14 @@ Deno.serve(async (req) => {
         msgs.sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
         for (const x of msgs) {
           const mid = sid(x.id);
-          if (!mid) continue;
-          msgsRows.push({ user_id: user.id, col: "wa_msgs", id: mid, data: { chatId: id, de: x.fromMe ? "eu" : "contato", texto: String(x.body || (x.hasMedia ? "[mídia]" : "")), em: iso(x.timestamp), midia: !!x.hasMedia, importada: true } });
+          if (!mid || !textoDe(x)) continue;
+          msgsRows.push({ user_id: user.id, col: "wa_msgs", id: mid, data: { chatId: id, de: x.fromMe ? "eu" : "contato", texto: textoDe(x), em: iso(x.timestamp), midia: !!x.hasMedia, importada: true } });
         }
         const ult = msgs[msgs.length - 1] || (c.lastMessage as Record<string, unknown>) || {};
         const numero = id.endsWith("@c.us") ? id.split("@")[0] : "";
         const fim = numero.slice(-8);
         const cli = fim ? clientes.find((k) => String(k.data.telefone || "").replace(/\D/g, "").endsWith(fim)) : undefined;
-        chatRows.push({ user_id: user.id, col: "wa_chats", id, data: { chatId: id, nome: String(c.name || (c as Record<string, unknown>).pushName || numero || id), numero, etiquetas: [], naoLidas: 0, ultima: String(ult.body || ""), ultimaEm: iso(ult.timestamp || c.conversationTimestamp), ultimaDe: ult.fromMe ? "eu" : "contato", criado: new Date().toISOString(), ...(cli ? { clienteId: cli.id } : {}) } });
+        chatRows.push({ user_id: user.id, col: "wa_chats", id, data: { chatId: id, nome: String(c.name || (c as Record<string, unknown>).pushName || numero || id), numero, etiquetas: [], naoLidas: 0, ultima: textoDe(ult as Record<string, any>), ultimaEm: iso(ult.timestamp || c.conversationTimestamp), ultimaDe: ult.fromMe ? "eu" : "contato", criado: new Date().toISOString(), ...(cli ? { clienteId: cli.id } : {}) } });
         n++;
       }
       for (const rows of [msgsRows, chatRows]) {

@@ -36,6 +36,25 @@ async function gravar(user: string, col: string, id: string, data: unknown, igno
     throw new Error("Falha ao gravar " + col + ": " + r.status + " " + t.slice(0, 200));
   }
 }
+function textoDe(p: Record<string, any>): string {
+  if (p.body) return String(p.body);
+  const d = p._data || {};
+  let m = d.message || d.Message || {};
+  if (m.ephemeralMessage?.message) m = m.ephemeralMessage.message;
+  if (m.viewOnceMessage?.message) m = m.viewOnceMessage.message;
+  const t = m.conversation || m.extendedTextMessage?.text || m.imageMessage?.caption || m.videoMessage?.caption || m.documentMessage?.caption ||
+    m.buttonsResponseMessage?.selectedDisplayText || m.listResponseMessage?.title || m.templateButtonReplyMessage?.selectedDisplayText || m.editedMessage?.message?.protocolMessage?.editedMessage?.conversation;
+  if (t) return String(t);
+  if (m.reactionMessage || m.protocolMessage || m.senderKeyDistributionMessage || m.messageContextInfo && Object.keys(m).length === 1) return "";
+  if (m.audioMessage) return "[áudio]";
+  if (m.imageMessage) return "[imagem]";
+  if (m.videoMessage) return "[vídeo]";
+  if (m.stickerMessage) return "[figurinha]";
+  if (m.documentMessage) return "[documento]";
+  if (m.locationMessage) return "[localização]";
+  if (m.contactMessage) return "[contato]";
+  return p.hasMedia ? "[mídia]" : "";
+}
 Deno.serve(async (req) => {
   const ok = () => new Response("ok");
   try {
@@ -54,7 +73,8 @@ Deno.serve(async (req) => {
     const d = p._data || {};
     const nomeContato: string = fromMe ? "" : (d.notifyName || d.pushName || d.PushName || p.notifyName || "");
     const numero = chatId.endsWith("@c.us") ? chatId.split("@")[0] : (String(d.key?.remoteJidAlt || d.Info?.SenderAlt || "").split("@")[0].replace(/\D/g, "") || "");
-    const texto: string = p.body || (p.hasMedia ? "[mídia]" : "");
+    const texto: string = textoDe(p);
+    if (!texto) return ok(); // reações, edições e avisos do sistema
     const em = new Date((Number(p.timestamp) || Date.now() / 1000) * 1000).toISOString();
     let repetida = false;
     if (fromMe && texto) {

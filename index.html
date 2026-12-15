@@ -1491,7 +1491,7 @@ let waTimer=null;
 const waAtivo=()=>rota()==='whatsapp'&&iaServidor();
 async function waStatus(){try{const r=await chamarFn('whatsapp',{acao:'status'});const antes=wa.status;wa.configurado=r.configurado!==false;wa.status=r.status||'';wa.me=r.me||null;wa.erro=r.configurado===false?r.error:(r.error||'');if(wa.status==='WORKING'&&antes!=='WORKING')waAuto();if(wa.status==='SCAN_QR_CODE'){const q=await chamarFn('whatsapp',{acao:'qr'}).catch(()=>null);wa.qr=q&&q.imagem||wa.qr}else wa.qr=''}catch(e){wa.erro=e.message||String(e)}}
 async function waChats(){const {data}=await sb.from('registros').select('id,data').eq('col','wa_chats');const novos=(data||[]).map(r=>({...r.data,chatId:r.id}));const antes=new Set(wa.chats.map(c=>c.chatId));const temNovo=wa.chats.length&&novos.some(c=>!antes.has(c.chatId));wa.chats=novos.sort((a,b)=>String(b.ultimaEm||'').localeCompare(String(a.ultimaEm||'')));if(temNovo)carregarSupa()}
-async function waMsgs(){if(!wa.atual){wa.msgs=[];return}const {data}=await sb.from('registros').select('id,data').eq('col','wa_msgs').filter('data->>chatId','eq',wa.atual).limit(500);wa.msgs=(data||[]).map(r=>({...r.data,id:r.id})).sort((a,b)=>String(a.em).localeCompare(String(b.em)))}
+async function waMsgs(){if(!wa.atual){wa.msgs=[];return}const {data}=await sb.from('registros').select('id,data').eq('col','wa_msgs').filter('data->>chatId','eq',wa.atual).limit(500);wa.msgs=(data||[]).map(r=>({...r.data,id:r.id})).filter(m=>String(m.texto||'').trim()).sort((a,b)=>String(a.em).localeCompare(String(b.em)))}
 async function waTick(primeira){
   if(!waAtivo()){clearInterval(waTimer);waTimer=null;return}
   const caixa=$('#waMsgs');const noFim=caixa?caixa.scrollHeight-caixa.scrollTop-caixa.clientHeight<60:true;
