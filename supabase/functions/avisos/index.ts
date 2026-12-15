@@ -145,6 +145,7 @@ async function perguntar(texto: string, log: string[]) {
     } catch { resp = "Não consegui consultar a IA agora 😕 Tente de novo em alguns minutos. Enquanto isso, mande *resumo* que eu te passo o básico."; }
     if (/^\s*resumo\s*$/i.test(texto) && /IA agora/.test(resp)) resp = txt.split("\n").slice(0, 25).join("\n");
   }
+  resp = resp.replace(/\*\*(.+?)\*\*/g, "*$1*").replace(/^#+\s*/gm, "").replace(/^\s*[-*]\s+/gm, "• ");
   await zapEnviar(cfg, resp);
   log.push("assistente respondeu");
 }
