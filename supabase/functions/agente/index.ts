@@ -161,6 +161,65 @@ async function primeiroContato(cfg: Record<string, any>, log: string[]) {
   est.proximo = new Date(Date.now() + (dMin + Math.random() * (dMax - dMin)) * 60000).toISOString();
   await gravar("ag_estado", "estado", est);
 }
+// ---------- busca de leads (Google, Maps e Instagram via Gemini com Google Search) ----------
+async function geminiBusca(prompt: string) {
+  const key = Deno.env.get("GEMINI_API_KEY"); if (!key) throw new Error("GEMINI_API_KEY ausente");
+  let erro = "";
+  for (const m of MODELOS) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, signal: AbortSignal.timeout(90000),
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.3, maxOutputTokens: 8192 } }) }).catch((e) => { erro = String(e); return null; });
+    if (!r) continue;
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { erro = j.error?.message || String(r.status); continue; }
+    const t = (j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("");
+    const a = t.indexOf("["), b = t.lastIndexOf("]");
+    if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)) as Record<string, any>[]; } catch { erro = "resposta inválida"; } }
+  }
+  throw new Error("Busca indisponível: " + erro.slice(0, 120));
+}
+const soDig = (x: unknown) => String(x || "").replace(/\D/g, "");
+const normNome = (x: unknown) => String(x || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+function telBR(t: unknown) { let d = soDig(String(t || "").split(/[;,/]/)[0]); d = d.replace(/^0+/, ""); if (!d.startsWith("55") && (d.length === 10 || d.length === 11)) d = "55" + d; return d.length >= 12 && d.length <= 13 ? d : ""; }
+async function buscarLeads(cfgRow: Record<string, any>, nicho: string, cidade: string, qtd: number) {
+  const cfg = cfgRow.agente || {}, emp = cfgRow.empresa || {};
+  const quem = emp.rep || "Kauan", marca = emp.razao || "Criar Araújo";
+  const ref = cfgRow.modelos?.[nicho]?.pros || "";
+  const prompt = `Pesquise no Google, no Google Maps e no Instagram empresas REAIS e em funcionamento do nicho "${nicho}" em ${cidade}. Quero ${qtd} empresas pequenas ou médias (evite grandes redes e franquias).
+Para cada uma, traga somente dados que você encontrou na pesquisa: nome, telefone (prefira celular/WhatsApp com DDD), Instagram (@), site, bairro, nota no Google e uma observação curta sobre a presença digital (ex.: "sem site", "Instagram parado desde 2024", "poucas avaliações", "anúncios fracos"). NUNCA invente telefone: se não achar, deixe vazio.
+Escreva também a "mensagem": primeira mensagem de WhatsApp de ${quem}, da ${marca} (tráfego pago, social media, audiovisual, sites), para essa empresa. Tom humano, simpático, curto, sem cara de vendedor e sem preço; cite algo específico que você viu sobre a empresa; termine com uma pergunta leve. Separe em 2 ou 3 mensagens curtas com uma linha em branco entre elas. Use {nome} onde iria o nome do contato se não souber.${ref ? `\nUse este modelo como referência de estilo:\n${ref}` : ""}
+Responda SÓ com um array JSON: [{"nome":"","telefone":"","instagram":"","site":"","bairro":"","nota":"","observacao":"","mensagem":""}]`;
+  const L = await geminiBusca(prompt);
+  const [cli, chats, fila] = await Promise.all([ler("clientes"), ler("wa_chats"), ler("ag_fila")]);
+  const telVisto = new Set<string>(), nomeVisto = new Set<string>();
+  for (const r of [...cli, ...fila]) { const t = telBR(r.data.telefone); if (t) telVisto.add(t.slice(-8)); nomeVisto.add(normNome(r.data.nome)); }
+  for (const r of chats) { telVisto.add(soDig(r.id.split("@")[0]).slice(-8)); }
+  const novos: string[] = [];
+  for (const l of L.slice(0, qtd + 5)) {
+    const tel = telBR(l.telefone), nn = normNome(l.nome);
+    if (!tel || !nn || telVisto.has(tel.slice(-8)) || nomeVisto.has(nn)) continue;
+    telVisto.add(tel.slice(-8)); nomeVisto.add(nn);
+    const nome = String(l.nome).slice(0, 120);
+    const texto = String(l.mensagem || "").replace(/\{nome\}/g, nome).trim() || `Oi! Tudo bem? Sou o ${quem}, da ${marca}. Vi o trabalho de vocês e tive umas ideias pro digital, posso te mandar?`;
+    const obs = [l.observacao, l.instagram && "Instagram: " + l.instagram, l.site && "Site: " + l.site, l.bairro && "Bairro: " + l.bairro, l.nota && "Nota Google: " + l.nota].filter(Boolean).join(" · ").slice(0, 600);
+    await gravar("ag_fila", "f_" + uid(), { nome, telefone: tel, nicho, cidade, instagram: String(l.instagram || ""), site: String(l.site || ""), obs, texto, origem: "Busca IA (Google/Maps/Instagram)", status: cfg.modo === "auto" ? "pronto" : "aprovar", criado: new Date().toISOString() });
+    novos.push(nome);
+    if (novos.length >= qtd) break;
+  }
+  return novos;
+}
+async function buscaAutomatica(cfgRow: Record<string, any>, log: string[]) {
+  const cfg = cfgRow.agente || {};
+  if (!cfg.autoBusca) return;
+  const nichos = String(cfg.nichos || "").split(",").map((x) => x.trim()).filter(Boolean), cidades = String(cfg.cidades || "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (!nichos.length || !cidades.length) return;
+  const pend = (await ler("ag_fila")).filter((f) => f.data.status === "pronto" || f.data.status === "aprovar").length;
+  if (pend >= Math.max(1, Number(cfg.minFila) || 10)) return;
+  const est = (await ler("ag_estado", "&id=eq.busca"))[0]?.data || {};
+  if (est.ultima && Date.now() - new Date(est.ultima).getTime() < 55 * 60000) return;
+  const i = Number(est.idx) || 0, n = nichos[i % nichos.length], c = cidades[Math.floor(i / nichos.length) % cidades.length];
+  await gravar("ag_estado", "busca", { ultima: new Date().toISOString(), idx: i + 1 });
+  try { const nv = await buscarLeads(cfgRow, n, c, 10); log.push(`busca ${n} em ${c}: ${nv.length} novos`); } catch (e) { log.push("busca falhou: " + (e as Error).message); }
+}
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
@@ -175,6 +234,13 @@ Deno.serve(async (req) => {
     const cfgRow = (await ler("config"))[0]?.data || {};
     const cfg = cfgRow.agente || {}, emp = cfgRow.empresa || {};
     const log: string[] = [];
+    const corpo = await req.json().catch(() => ({}));
+    if (corpo.acao === "buscar") {
+      const nicho = String(corpo.nicho || "").slice(0, 80), cidade = String(corpo.cidade || "").slice(0, 80);
+      if (!nicho || !cidade) return json({ error: "Informe nicho e cidade." }, 400);
+      const novos = await buscarLeads(cfgRow, nicho, cidade, Math.max(1, Math.min(20, Number(corpo.qtd) || 10)));
+      return json({ ok: true, novos });
+    }
     if (!cfg.ativo) return json({ ok: true, log: ["agente desligado"] });
     const { hm, util } = agoraBR();
     if (!util || hm < (cfg.hIni || "09:00") || hm >= (cfg.hFim || "18:00")) return json({ ok: true, log: ["fora do horário"] });
@@ -182,6 +248,7 @@ Deno.serve(async (req) => {
     const chats = (await ler("wa_chats", "&data->>agente=eq.ativo")).filter((c) => c.data.ultimaDe === "contato" && String(c.data.ultimaEm || "") > String(c.data.agVisto || "") && !c.data.agRasc && Date.now() - new Date(c.data.ultimaEm).getTime() > 75000);
     for (const ch of chats.slice(0, 3)) { try { await responder(cfg, emp, ch, agenda, log); } catch (e) { log.push("falha " + ch.id + ": " + (e as Error).message); } }
     await primeiroContato(cfg, log);
+    await buscaAutomatica(cfgRow, log);
     return json({ ok: true, log });
   } catch (e) {
     return json({ error: String((e as Error)?.message || e) }, 500);
