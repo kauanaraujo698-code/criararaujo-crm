@@ -201,7 +201,7 @@ async function buscaMapa(nicho: string, cidade: string, qtd: number) {
   for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
   return L.slice(0, qtd * 2);
 }
-async function buscarLeads(cfgRow: Record<string, any>, nicho: string, cidade: string, qtd: number) {
+async function buscarLeads(cfgRow: Record<string, any>, nicho: string, cidade: string, qtd: number, soGoogle = false) {
   const cfg = cfgRow.agente || {}, emp = cfgRow.empresa || {};
   const quem = emp.rep || "Kauan", marca = emp.razao || "Criar Araújo";
   const ref = cfgRow.modelos?.[nicho]?.pros || "";
@@ -211,6 +211,7 @@ Escreva também a "mensagem": primeira mensagem de WhatsApp de ${quem}, da ${mar
 Responda SÓ com um array JSON: [{"nome":"","telefone":"","instagram":"","site":"","bairro":"","nota":"","observacao":"","mensagem":""}]`;
   let L: Record<string, any>[] = [];
   try { L = await geminiBusca(prompt); } catch (e) {
+    if (soGoogle) throw e;
     L = await buscaMapa(nicho, cidade, qtd);
     if (!L.length) throw new Error("Nada com telefone no mapa para esse nicho/cidade.");
     try {
@@ -267,7 +268,7 @@ Deno.serve(async (req) => {
     if (corpo.acao === "buscar") {
       const nicho = String(corpo.nicho || "").slice(0, 80), cidade = String(corpo.cidade || "").slice(0, 80);
       if (!nicho || !cidade) return json({ error: "Informe nicho e cidade." }, 400);
-      const novos = await buscarLeads(cfgRow, nicho, cidade, Math.max(1, Math.min(20, Number(corpo.qtd) || 10)));
+      const novos = await buscarLeads(cfgRow, nicho, cidade, Math.max(1, Math.min(20, Number(corpo.qtd) || 10)), !!corpo.soGoogle);
       return json({ ok: true, novos });
     }
     if (!cfg.ativo) return json({ ok: true, log: ["agente desligado"] });

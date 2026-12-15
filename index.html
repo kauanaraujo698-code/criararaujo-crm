@@ -2312,7 +2312,10 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
     if(r.acao==='encerrar'){mud.agente='parado';et.add('Sem interesse')}
     mud.etiquetas=[...et];await waSalvarChat(r.chatId,mud);await agApagar('ag_rasc',id);await agCarregar();toast(r.acao==='agendar'?'Enviado e marcado na agenda.':'Resposta enviada.')}
   if(a==='ag-buscar'){const f=$('#agBusca');const nicho=f.nicho.value.trim(),cidade=f.cidade.value.trim();if(!nicho||!cidade){toast('Informe nicho e cidade.');return}el.disabled=true;el.textContent='Pesquisando… (até 1 min)';
-    const r=await chamarFn('agente',{acao:'buscar',nicho,cidade,qtd:+f.qtd.value||10});await agCarregar();toast((r.novos||[]).length?(r.novos.length+' lead(s) novos na fila.'):'Nenhum lead novo com telefone encontrado. Tente outro bairro ou nicho.')}
+    const qtd=+f.qtd.value||10;let novos=null;
+    try{const r=await chamarFn('agente',{acao:'buscar',nicho,cidade,qtd,soGoogle:true});novos=r.novos||[]}catch(x){novos=null}
+    if(!novos||!novos.length){el.textContent='Pesquisando no mapa…';novos=await agBuscaMapa(nicho,cidade,qtd)}
+    await agCarregar();el.disabled=false;el.textContent='Buscar agora';toast(novos.length?(novos.length+' lead(s) novos na fila.'):'Nenhum lead novo com telefone encontrado. Tente outro bairro ou nicho.')}
   if(a==='ag-rodar'){el.disabled=true;el.textContent='Rodando…';const r=await chamarFn('agente',{});ag.log=(r.log||[]).join(' · ')||'nada a fazer';await agCarregar()}
   if(a==='ag-prosp-sel'){const L=prosp.leads.filter(l=>prosp.sel.has(l.oid)&&telWa(l.whatsapp||l.telefone));if(!L.length){toast('Selecione leads com telefone.');return}
     await agFila(L.map(l=>({nome:l.nome,telefone:l.whatsapp||l.telefone,nicho:Object.keys(MODS_NICHO).find(n=>semAc(prosp.nicho||'').toLowerCase().includes(semAc(n).toLowerCase().slice(0,6)))||'' })));prosp.sel.clear();toast(L.length+' lead(s) enviados ao agente.');location.hash='agente'}
@@ -2321,6 +2324,19 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
 
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.chg==='ag-wa'&&wa.atual)waSalvarChat(wa.atual,{agente:e.target.value,agRasc:false})});
 window.addEventListener('hashchange',()=>{if(rota()==='agente')agCarregar()});
+
+const AG_MAPA={'Hamburguerias':'Hamburguerias e lanchonetes','Lanchonetes':'Hamburguerias e lanchonetes','Imobiliárias':'Imobiliárias','Barbearias':'Barbearias e salões de beleza','Docerias e confeitarias':'Cafés e padarias','Padarias':'Cafés e padarias','Clínicas odontológicas':'Dentistas','Clínicas de estética':'Clínicas de estética'};
+async function agBuscaMapa(nicho,cidade,qtd){const alvo=AG_MAPA[nicho]||(NICHOS.find(n=>semAc(n[0]).toLowerCase().includes(semAc(nicho).toLowerCase().slice(0,6)))||[])[0];
+  const ant={nicho:prosp.nicho,cidade:prosp.cidade,termo:prosp.termo};
+  if(alvo){prosp.nicho=alvo}else{prosp.nicho=NICHOS[NICHOS.length-1][0];prosp.termo=nicho}
+  prosp.cidade=cidade;prosp.busy=false;await buscarLeads();
+  const visto=new Set([...S.clientes.map(c=>telWa(c.telefone).slice(-8)),...ag.fila.map(f=>telWa(f.telefone).slice(-8)),...wa.chats.map(c=>String(c.chatId).split('@')[0].slice(-8))].filter(Boolean));
+  const nomes=new Set([...S.clientes,...ag.fila].map(x=>semAc(x.nome||'').toLowerCase().replace(/[^a-z0-9]/g,'')));
+  const L=[];for(const l of prosp.leads){const t=telWa(l.whatsapp||l.telefone),nn=semAc(l.nome||'').toLowerCase().replace(/[^a-z0-9]/g,'');if(!t||visto.has(t.slice(-8))||nomes.has(nn))continue;visto.add(t.slice(-8));nomes.add(nn);L.push(l);if(L.length>=qtd)break}
+  const modo=agCfg().modo;
+  for(const l of L){const obs=[...(typeof oportunidades==='function'?oportunidades(l):[]),l.instagram&&'Instagram: '+l.instagram,l.site&&'Site: '+l.site].filter(Boolean).join(' · ');
+    await sbSet('ag_fila','f_'+uid(),{nome:l.nome,telefone:l.whatsapp||l.telefone,nicho,cidade,instagram:l.instagram||'',site:l.site||'',obs,texto:agTexto(l.nome,nicho),origem:'Mapa',status:modo==='auto'?'pronto':'aprovar',criado:new Date().toISOString()})}
+  Object.assign(prosp,ant);return L.map(l=>l.nome)}
 }
 </script>
 </body>
