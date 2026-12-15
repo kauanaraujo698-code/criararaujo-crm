@@ -337,83 +337,84 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
  .stack td:has(.btn){padding-inline-start:0!important;display:flex!important;flex-wrap:wrap;gap:6px;margin-top:8px}
  .stack td:has(.btn) .btn{flex:1}
 }
-/* ===== Identidade Criar Araújo (site criararaujo.com.br): preto, amarelo #FFDD5E, Unbounded + Inter ===== */
-:root{--bg:#0a0a0a;--pn:#111111;--zn:#171717;--ln:#222222;--ink:#f5f5f2;--mu:#9a9a93;--pri:#ffdd5e;--strip:#050505;--ok:#4ad295;--bad:#ff6363;--rad:16px}
-body{background:var(--bg);font-family:Inter,system-ui,sans-serif;font-size:15px;letter-spacing:-.005em;-webkit-font-smoothing:antialiased}
-h1,h2,.hd h2{font-family:Unbounded,Inter,sans-serif;font-weight:700;letter-spacing:-.025em}
-.hd{margin-bottom:22px;padding-bottom:18px;border-bottom:1px solid var(--ln)}
-.hd h2{font-size:clamp(22px,2.4vw,30px)}
-.hd p{color:var(--mu);font-size:14px;margin-top:6px}
-h3{font-family:Inter,sans-serif;font-size:11.5px!important;font-weight:700!important;text-transform:uppercase;letter-spacing:.12em;color:var(--mu)}
-h3 a,h3 .sm{text-transform:none;letter-spacing:0;font-weight:600}
-.pn h3{display:flex;align-items:center;gap:8px;margin-bottom:12px}
-.pn h3::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--pri);flex:none}
-.hjb h3::before,.wadh h3::before{display:none}
-/* topo e menu */
-.top{background:var(--strip);border-bottom:1px solid var(--ln);padding:12px max(2vw,18px)}
-.shell{grid-template-columns:232px minmax(0,1fr)}
-nav.side{background:var(--bg);border-right:1px solid var(--ln);padding:18px 12px;gap:1px}
-nav.side a{border-radius:10px;color:#c9c9c2;font-weight:500;font-size:14px;min-height:40px;padding:9px 12px;position:relative;transition:background .15s,color .15s}
-nav.side a svg{opacity:.75;stroke-width:1.6}
-nav.side a:hover{background:#141414;color:var(--ink)}
-nav.side a.on{background:#151515;color:var(--pri)}
-nav.side a.on::before{content:"";position:absolute;left:-12px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:var(--pri)}
-nav.side a.on svg{opacity:1}
-nav.side a.sub{font-size:13px;color:var(--mu);min-height:32px;padding:6px 12px 6px 42px}
-nav.side a.sub.on{background:transparent;color:var(--pri)}nav.side a.sub.on::before{display:none}
-main{padding:30px clamp(16px,3vw,44px) 70px}
-/* cartões */
-.pn{background:var(--pn);border:1px solid var(--ln);border-radius:var(--rad);padding:20px}
-.kp{gap:14px;margin-bottom:18px}
-.kp .pn{padding:18px 20px;position:relative;overflow:hidden}
-.kp .pn small{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--mu);font-weight:600}
-.kp .pn b{display:block;font-family:Unbounded,Inter,sans-serif;font-size:clamp(18px,1.7vw,24px);font-weight:700;letter-spacing:-.02em;margin:8px 0 2px}
-.kp .pn small+b+small,.kp .pn b+small{text-transform:none;letter-spacing:0;font-weight:500}
-.kp .pn.hi{background:var(--pri);border-color:var(--pri);color:#0a0a0a}.kp .pn.hi small{color:#0a0a0a;opacity:.7}
-/* botões */
-.btn{border-radius:999px;padding:10px 20px;min-height:42px;font-weight:600;font-size:14px;letter-spacing:-.005em;transition:transform .12s,filter .15s,background .15s}
-.btn:hover{filter:brightness(1.06)}.btn:active{transform:translateY(1px)}
-.btn.g{background:transparent;border:1px solid #2c2c2c;color:var(--ink)}.btn.g:hover{background:#171717;border-color:#3a3a3a;filter:none}
-.btn.s{min-height:32px;padding:5px 14px;font-size:13px}
-.btn.d{background:transparent;border:1px solid #4a2222;color:var(--bad)}
-.ic{border-radius:999px;border-color:#2a2a2a}
-/* formulários */
-input,select,textarea{background:#0d0d0d;border:1px solid #252525;border-radius:12px;padding:10px 13px;transition:border-color .15s}
-input:focus,select:focus,textarea:focus{outline:none;border-color:var(--pri);box-shadow:0 0 0 3px rgba(255,221,94,.12)}
-.fm label{font-size:12.5px;color:var(--mu);font-weight:600;letter-spacing:.01em}
-/* tabelas, listas, etiquetas */
-th{font-size:11px;text-transform:uppercase;letter-spacing:.1em;font-weight:700;color:#7d7d77;padding:10px 12px}
-td{padding:12px;border-bottom:1px solid #1b1b1b}
-tbody tr:hover td{background:#131313}
-.li{border-bottom:1px solid #1b1b1b;padding:11px 0}
-.tag{border-radius:999px;background:#1a1a1a;border:1px solid #2a2a2a;font-size:11.5px;font-weight:600;padding:3px 10px;letter-spacing:.01em}
-.tag.pri{background:rgba(255,221,94,.12);border-color:rgba(255,221,94,.35);color:var(--pri)}
-.tag.ok{background:rgba(74,210,149,.1);border-color:rgba(74,210,149,.35);color:var(--ok)}
-.tag.bad{background:rgba(255,99,99,.1);border-color:rgba(255,99,99,.35);color:var(--bad)}
-.empty{border:1px dashed #2a2a2a;border-radius:var(--rad);background:#0d0d0d}
-.col{background:#0d0d0d;border-color:#1d1d1d;border-radius:var(--rad)}
-.col h3{color:var(--ink)}
-.subt a.on{color:var(--pri)}
-/* Hoje */
-.hjc{background:#111;border-color:#242424;font-weight:500}.hjc b{font-family:Unbounded,Inter,sans-serif;font-size:13px}
-.hjb{padding:18px 20px}.hjb h3{color:var(--ink);font-size:12px!important}
-.hji{border-top:1px solid #1b1b1b;padding:10px 0}
-.hjq{background:#1a1a1a;color:var(--pri)}
-/* WhatsApp */
-.wacx{border-radius:var(--rad);border-color:var(--ln);background:var(--pn)}
-.wac.on{background:#171717;box-shadow:inset 3px 0 0 var(--pri)}
-/* modal */
-#modal .box,.modal .box,.mbox{border-radius:20px!important;border:1px solid #262626!important;background:#101010!important}
-@media(max-width:760px){main{padding:18px 14px 90px}.hd{padding-bottom:12px}.pn{padding:16px}}
-.top .btn{border-radius:999px;background:transparent;border:1px solid #2e2e2e;color:var(--ink);font-weight:600;min-height:38px;padding:7px 16px}.top .btn:hover{border-color:var(--pri);color:var(--pri);background:transparent}
-.pn h3{justify-content:flex-start}.pn h3>a,.pn h3>.sm{margin-left:auto}
-.pn div[style*="font-size:24px"]{font-family:Unbounded,Inter,sans-serif;font-size:20px!important;letter-spacing:-.02em;margin-top:4px}
-.pn small.mu{font-size:11px;text-transform:uppercase;letter-spacing:.1em;font-weight:600}
 #waFu{position:relative;flex:none;height:0;z-index:7}
 #waFu .wafu{position:absolute;left:10px;right:10px;bottom:8px;max-height:min(60vh,460px);overflow:auto;background:#101010;border:1px solid #2a2a2a;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.6);padding:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;align-items:start}
 #waFu .wafu>span{grid-column:1/-1;padding:6px 4px}
 #waFu .wafu>.ic{position:absolute;top:8px;right:8px;background:#101010}
 #waFu .wafuc{margin:0}
+/* ===== Tema profissional Criar Araújo ===== */
+:root{--bg:#0b0b0c;--pn:#121213;--zn:#18181a;--ln:#232326;--ink:#ededeb;--mu:#8b8b86;--pri:#ffdd5e;--strip:#0b0b0c;--ok:#34c77b;--bad:#f25555;--wa:#e8b33a}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif;font-feature-settings:"cv11","ss01","tnum";-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:Inter,system-ui,sans-serif}
+/* topo */
+.top{background:var(--bg);border-bottom:1px solid var(--ln);padding:0 20px;height:56px;gap:14px}
+.top h1 img,#logoImg{height:30px;width:auto}
+.top .modo{font-size:12px;color:var(--mu)}
+.top .qa button{background:transparent;border:1px solid var(--ln);color:var(--ink);border-radius:8px;height:34px;padding:0 12px;font-size:13px;font-weight:500;cursor:pointer}
+.top .qa button:hover{background:var(--zn);border-color:#33333a}
+/* menu */
+.shell{grid-template-columns:220px minmax(0,1fr);min-height:calc(100vh - 56px)}
+nav.side{background:var(--bg);border-right:1px solid var(--ln);padding:14px 10px;gap:1px;top:56px;height:calc(100vh - 56px)}
+nav.side a{border-radius:8px;color:#a5a5a0;font-weight:500;font-size:13.5px;min-height:36px;padding:7px 10px;gap:10px;position:relative}
+nav.side a svg{width:17px;height:17px;opacity:.8;stroke-width:1.7}
+nav.side a:hover{background:var(--pn);color:var(--ink)}
+nav.side a.on{background:var(--zn);color:var(--ink)}
+nav.side a.on svg{opacity:1;stroke:var(--pri)}
+nav.side a.sub{font-size:13px;color:var(--mu);min-height:30px;padding:5px 10px 5px 37px}
+nav.side a.sub.on{background:transparent;color:var(--pri);font-weight:600}
+.minbtn{color:var(--mu)}
+main{padding:28px clamp(16px,3vw,40px) 64px;max-width:1440px}
+/* cabeçalho de página */
+.hd{margin-bottom:20px;align-items:center}
+.hd h2{font-size:22px;font-weight:600;letter-spacing:-.02em;line-height:1.25}
+.hd p{color:var(--mu);font-size:13.5px;margin-top:4px}
+/* cartões e títulos de seção */
+.pn{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:18px}
+h3{font-size:14px;font-weight:600;color:var(--ink);letter-spacing:-.005em;text-transform:none}
+.pn h3{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.pn h3>a,.pn h3>.sm{margin-left:auto;font-weight:500;font-size:12.5px}
+a{color:var(--pri)}
+/* indicadores */
+.kp{gap:12px;margin-bottom:16px}
+.kp .pn{padding:16px 18px}
+.kp .pn small{display:block;font-size:12.5px;color:var(--mu);font-weight:500}
+.kp .pn b{display:block;font-size:22px;font-weight:600;letter-spacing:-.02em;margin:6px 0 2px;color:var(--ink)}
+.kp .pn.hi{background:var(--pn);border-color:var(--ln)}
+.kp .pn.hi b{color:var(--pri)}
+/* botões */
+.btn{border-radius:8px;height:36px;min-height:36px;padding:0 14px;font-size:13.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;line-height:1}
+.btn:hover{filter:brightness(1.05)}
+.btn.g{background:var(--zn);border:1px solid var(--ln);color:var(--ink)}.btn.g:hover{background:#1f1f22;border-color:#34343a;filter:none}
+.btn.s{height:30px;min-height:30px;padding:0 10px;font-size:12.5px}
+.btn.d{background:transparent;border:1px solid #4a2424;color:var(--bad)}
+.ic{border-radius:8px;border-color:var(--ln);min-height:30px;min-width:30px}
+/* formulários */
+input,select,textarea{background:#0e0e0f;border:1px solid #26262a;border-radius:8px;padding:8px 11px;min-height:38px;font-size:14px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:rgba(255,221,94,.6);box-shadow:0 0 0 3px rgba(255,221,94,.12)}
+.fm{gap:14px}.fm label{font-size:12.5px;color:var(--mu);font-weight:500}
+/* tabelas e listas */
+th{font-size:12px;font-weight:500;color:var(--mu);padding:10px 12px;border-bottom:1px solid var(--ln);text-transform:none;letter-spacing:0}
+td{padding:11px 12px;border-bottom:1px solid #1c1c1f}
+tbody tr:hover td{background:#151517}
+.li{border-bottom:1px solid #1c1c1f;padding:10px 0}
+.tag{border-radius:6px;background:var(--zn);border:1px solid var(--ln);font-size:12px;font-weight:500;padding:2px 8px}
+.tag.pri{background:rgba(255,221,94,.1);border-color:rgba(255,221,94,.25);color:var(--pri)}
+.tag.ok{background:rgba(52,199,123,.1);border-color:rgba(52,199,123,.25);color:var(--ok)}
+.tag.bad{background:rgba(242,85,85,.1);border-color:rgba(242,85,85,.25);color:var(--bad)}
+.empty{border:1px dashed #2a2a2e;border-radius:12px;background:transparent}
+/* kanban */
+.col{background:#0f0f10;border:1px solid var(--ln);border-radius:12px}
+/* hoje */
+.hjc{border-radius:8px;background:var(--pn);border-color:var(--ln);font-size:13px}.hjc b{color:var(--ink)}
+.hjq{background:var(--zn);color:var(--mu);border-radius:6px}
+.hjb{padding:16px 18px}.hji{padding:9px 0}
+/* whatsapp e modal */
+.wacx{border-radius:12px}.wac.on{background:var(--zn);box-shadow:inset 2px 0 0 var(--pri)}
+@media(max-width:760px){main{padding:18px 14px 90px}.top{height:52px;padding:0 12px}}
+td a,.li a:not(.btn){color:var(--ink);text-decoration:none;font-weight:600}td a:hover,.li a:not(.btn):hover{color:var(--pri)}
+.pn h3>a{text-decoration:none;color:var(--mu)}.pn h3>a:hover{color:var(--pri)}
+.pn div[style*="font-size:24px"]{font-size:20px!important;font-weight:600!important;letter-spacing:-.02em}
+.pn .bar small.mu{font-size:12px}
 </style>
 <div class="ov-bg" id="ov"><div class="md" id="md" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="tbtn" hidden>Desfazer</button></div>
@@ -1928,7 +1929,7 @@ function vHoje(){const h=hoje(),am=addDias(1),fu=Math.max(1,+S.config.fuDias||3)
    ['praz','','Prazos',praz,t=>it(esc(t.titulo),`${esc(cliNome(t.clienteId))} · ${esc(lab(ST,t.status))}`,`<span class="tag${t.prazo<h?' bad':''}">${t.prazo<h?'atrasado':t.prazo===h?'hoje':'amanhã'}</span>`)],
    ['fu','',`Follow-ups <small class="mu">(${fu}+ dias sem resposta)</small>`,fus,c=>it(esc(nomeChat(c)),`há ${haDias(c.ultimaEm)} dias${c.clienteId?' · <span class="hjok">no CRM</span>':''}`,`<button class="btn g s" data-act="hj-fu" data-id="${esc(c.chatId)}" title="Sugerir follow-up">Follow-up</button>`)],
    ['posts','','Posts',posts,p=>it(`${esc(cliNome(p.clienteId))} · ${esc(p.titulo)}`,`${esc(lab(ST_POST,p.status||'ideia'))} · ${esc(fd(p.data))}${p.comentario?' · “'+esc(p.comentario.slice(0,50))+'”':''}`,`<button class="btn g s" data-act="post-edit" data-id="${esc(p.id)}">Abrir</button>`)],
-   ['leads','','Leads parados',leads,c=>it(esc(c.nome),`${esc(lab(ETAPAS,c.etapa||'lead'))} · parado há ${haDias(c.atualizado||c.criado)} dias`,`<a class="btn g s" href="#c-${esc(c.id)}">Abrir</a>`)],
+   ['leads','','Leads parados',leads,c=>it(esc(c.nome),`${esc(lab(ETAPAS,c.etapa||'lead'))} · ${(c.atualizado||c.criado)?'parado há '+haDias(c.atualizado||c.criado)+' dias':'sem atividade registrada'}`,`<a class="btn g s" href="#c-${esc(c.id)}">Abrir</a>`)],
    ['ctv','','Contratos vencendo',ctv,o=>it(esc(cliNome(o.clienteId)),`${esc(MOD[o.modelo]?.curto||'Contrato')} · ${fimContrato(o)<h?'venceu':'vence'} ${esc(fd(fimContrato(o)))}`,`<button class="btn s" data-act="ct-abrir" data-id="${esc(o.id)}">Renovar</button>`)]];
   const cheios=B.filter(b=>b[3].length),vazios=B.filter(b=>!b[3].length);
   const total=cheios.reduce((s,b)=>s+b[3].length,0);
