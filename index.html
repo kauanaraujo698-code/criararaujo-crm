@@ -126,6 +126,7 @@ main{padding:22px clamp(14px,2.4vw,32px) 60px;max-width:1400px;width:100%}
   <a href="#kanban" data-v="kanban" class="sub" data-g="funil">Kanban</a>
   <a href="#prospeccao" data-v="prospeccao" class="sub" data-g="funil">Prospecção</a>
   <a href="#whatsapp" data-v="whatsapp" class="sub" data-g="funil">WhatsApp</a>
+  <a href="#agente" data-v="agente" class="sub" data-g="funil">Agente IA</a>
   <a href="#modelos" data-v="modelos" class="sub" data-g="funil">Modelos por nicho</a>
   <a href="#agenda" data-v="agenda"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Agenda</a>
   <a href="#arquivos" data-v="arquivos"><svg viewBox="0 0 24 24"><path d="M4 4h6l2 2h8v14H4z"/></svg>Arquivos</a>
@@ -467,6 +468,7 @@ td.num,.li .num{font-weight:700;font-size:15px}
 .wadbtn,.wadfecha{display:none!important}@media(max-width:1280px){.wadbtn,.wadfecha{display:inline-flex!important}}
 .tmb{font:600 12px/1 Inter,sans-serif;border:1px solid var(--ln);background:#151517;color:var(--mu);border-radius:999px;padding:4px 9px;cursor:pointer}.tmb.on{border-color:var(--pri);color:var(--pri);background:#2a2410}
 .wan .hot{font-style:normal;font-size:12px}.lq{margin-bottom:14px;border-color:#4d4218}.lq h3{color:var(--pri)}
+.agr{border-top:1px solid var(--ln);padding:12px 0}.agr:first-of-type{border-top:0}
 </style>
 <div class="ov-bg" id="ov"><div class="md" id="md" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="tbtn" hidden>Desfazer</button></div>
@@ -1398,7 +1400,7 @@ function vProspeccao(){
     ${pers?`<label class="full">Palavra no nome<input id="prTermo" data-keep value="${esc(prosp.termo)}" placeholder="ex.: pizzaria, studio, tattoo"></label>`:''}
     <div class="full bar"><button class="btn" type="submit"${prosp.busy?' disabled':''}>${prosp.busy?'Buscando…':'Buscar empresas'}</button>${prosp.leads.length?`<button class="btn g" type="button" data-act="pr-ia"${prosp.iaBusy||!iaOk()?' disabled':''}>${prosp.iaBusy?'IA analisando…':'✦ Agente IA: analisar e escrever mensagens'}</button>`:''}</div>
   </form>${prosp.info?`<p class="sm mu" style="margin:10px 0 0">${esc(prosp.info)}</p>`:''}${prosp.erro?`<p class="sm" style="color:var(--bad);margin:10px 0 0">${esc(prosp.erro)}</p>`:''}</div>
-  ${prosp.leads.length?`<div class="bar prb"><label class="ck2 sm"><input type="checkbox" id="prSoTel"${prosp.soTel?' checked':''}> Só com telefone</label><span class="sm mu">${prosp.sel.size} selecionada(s)</span><button class="btn g s" data-act="pr-todos">${prosp.sel.size?'Limpar seleção':'Selecionar todas'}</button><button class="btn s" data-act="pr-add-sel"${prosp.sel.size?'':' disabled'}>Levar selecionadas ao CRM</button></div>
+  ${prosp.leads.length?`<div class="bar prb"><label class="ck2 sm"><input type="checkbox" id="prSoTel"${prosp.soTel?' checked':''}> Só com telefone</label><span class="sm mu">${prosp.sel.size} selecionada(s)</span><button class="btn g s" data-act="pr-todos">${prosp.sel.size?'Limpar seleção':'Selecionar todas'}</button><button class="btn s" data-act="pr-add-sel"${prosp.sel.size?'':' disabled'}>Levar selecionadas ao CRM</button><button class="btn s g" data-act="ag-prosp-sel"${prosp.sel.size?'':' disabled'}>🤖 Mandar ao agente</button></div>
   <div class="leads">${L.map(l=>{const no=jaNoCRM(l),wa=telWa(l.whatsapp||l.telefone),msg=l.msg||msgPadrao(l);const mapa='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l.nome+' '+(l.cidade||prosp.cidade));
     return `<div class="lead${prosp.sel.has(l.oid)?' on':''}"><div class="lt"><label class="ck2"><input type="checkbox" data-pr="${esc(l.oid)}"${prosp.sel.has(l.oid)?' checked':''}${no?' disabled':''}></label><div style="flex:1"><b>${esc(l.nome)}</b><div class="sm mu">${esc(l.endereco||l.cidade||'')}</div></div>${l.nota?`<span class="nota">${esc(l.nota)}/10</span>`:''}</div>
     <div class="meta">${l.telefone||l.whatsapp?`<span class="tag ok">${esc(l.whatsapp||l.telefone)}</span>`:'<span class="tag">sem telefone</span>'}${l.site?'<span class="tag">tem site</span>':'<span class="tag wa">sem site</span>'}${l.instagram?'<span class="tag">Instagram</span>':''}<span class="tag pri">${esc(l.servico||'')}</span></div>
@@ -1426,7 +1428,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='prForm'){e.preventDefau
 ACOES.prospectar=a=>{const n=NICHOS.find(x=>norm(x[0]).includes(norm(a.nicho||'').split(' ')[0]));if(n)prosp.nicho=n[0];else{prosp.nicho=NICHOS[NICHOS.length-1][0];prosp.termo=a.nicho||''}if(a.cidade)prosp.cidade=a.cidade;setTimeout(buscarLeads,50);return {txt:'Prospecção iniciada: '+(a.nicho||prosp.nicho)+' em '+prosp.cidade,go:'prospeccao'}};
 
 /* ================= MENU DO CELULAR ================= */
-const MAIS=[['hoje','Hoje'],['agenda','Agenda'],['posts','Calendário de posts'],['funil','Funil de vendas'],['kanban','Kanban'],['prospeccao','Prospecção'],['pagamentos','Pagamentos'],['lucro','Lucro e despesas'],['modelos','Modelos por nicho'],['contratos','Contratos'],['contas','Contas dos clientes'],['relatorios','Relatórios'],['arquivos','Arquivos'],['tendencias','Tendências IA'],['ia','Criar IA'],['ajustes','Ajustes e backup']];
+const MAIS=[['hoje','Hoje'],['agenda','Agenda'],['posts','Calendário de posts'],['funil','Funil de vendas'],['kanban','Kanban'],['prospeccao','Prospecção'],['pagamentos','Pagamentos'],['lucro','Lucro e despesas'],['agente','Agente IA'],['modelos','Modelos por nicho'],['contratos','Contratos'],['contas','Contas dos clientes'],['relatorios','Relatórios'],['arquivos','Arquivos'],['tendencias','Tendências IA'],['ia','Criar IA'],['ajustes','Ajustes e backup']];
 function abrirMais(){abrir(`<h2>Menu</h2><div class="maisg">${MAIS.map(([k,l])=>`<a href="#${k}" class="mais" data-act="fechar-nav">${document.querySelector('#nav a[data-v="'+k+'"] svg')?.outerHTML||''}<span>${esc(l)}</span></a>`).join('')}</div><div class="ft"><button class="btn g" data-act="fechar">Fechar</button></div>`)}
 function abrirNovo(){abrir(`<h2>Adicionar</h2><div class="maisg"><button class="mais" data-act="novo-cliente">＋<span>Cliente</span></button><button class="mais" data-act="novo-trab">＋<span>Trabalho</span></button><button class="mais" data-act="novo-pag">＋<span>Pagamento</span></button><a class="mais" href="#contratos" data-act="fechar-nav">＋<span>Contrato</span></a><a class="mais" href="#prospeccao" data-act="fechar-nav">＋<span>Prospectar leads</span></a><button class="mais" data-act="nova-conta">＋<span>Conta de cliente</span></button></div><div class="ft"><button class="btn g" data-act="fechar">Fechar</button></div>`)}
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
@@ -1446,7 +1448,7 @@ let rzT;window.addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(a
 
 /* ---------- render ---------- */
 function rota(){return (location.hash||'#painel').slice(1)}
-const GRUPOS={funil:[['funil','Funil'],['kanban','Kanban'],['prospeccao','Prospecção'],['whatsapp','WhatsApp'],['modelos','Modelos por nicho']],clientes:[['clientes','Clientes'],['contratos','Contratos'],['pagamentos','Pagamentos'],['lucro','Lucro e despesas'],['contas','Contas dos clientes'],['posts','Calendário de posts']]};
+const GRUPOS={funil:[['funil','Funil'],['kanban','Kanban'],['prospeccao','Prospecção'],['whatsapp','WhatsApp'],['agente','Agente IA'],['modelos','Modelos por nicho']],clientes:[['clientes','Clientes'],['contratos','Contratos'],['pagamentos','Pagamentos'],['lucro','Lucro e despesas'],['contas','Contas dos clientes'],['posts','Calendário de posts']]};
 function render(){
   {const cc=S.config&&Array.isArray(S.config.colunas)&&S.config.colunas.length?S.config.colunas:ST_PAD;ST.splice(0,ST.length,...cc.map(x=>x.slice()))}
   if(modo==='carregando')return;
@@ -1458,7 +1460,7 @@ function render(){
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.classList.contains('sub')?a.dataset.v===v0:a.dataset.v===v));document.querySelectorAll('#nav a.sub').forEach(a=>a.classList.toggle('vis',a.dataset.g===grp));
   const ae=document.activeElement,aid=ae&&ae.id,sel=ae&&ae.selectionStart,keep={};
   document.querySelectorAll('[data-keep]').forEach(e=>keep[e.id]=e.value);
-  const V={painel:vPainel,clientes:vClientes,funil:vFunil,kanban:vKanban,pagamentos:vPagamentos,arquivos:vArquivos,ajustes:vAjustes,contratos:vContratos,relatorios:vRelatorios,contas:vContas,recibos:()=>{pagAba='recibos';return vPagamentos()},tendencias:vTendencias,ia:vIA,prospeccao:vProspeccao,whatsapp:vWhatsApp,hoje:()=>depoisHd(vHoje(),blocoQuentes()),agenda:vAgenda,posts:vPosts,lucro:vLucro,modelos:vModelos};
+  const V={painel:vPainel,clientes:vClientes,funil:vFunil,kanban:vKanban,pagamentos:vPagamentos,arquivos:vArquivos,ajustes:vAjustes,contratos:vContratos,relatorios:vRelatorios,contas:vContas,recibos:()=>{pagAba='recibos';return vPagamentos()},tendencias:vTendencias,ia:vIA,prospeccao:vProspeccao,whatsapp:vWhatsApp,hoje:()=>depoisHd(vHoje(),blocoQuentes()),agenda:vAgenda,posts:vPosts,lucro:vLucro,modelos:vModelos,agente:vAgente};
   $('#main').innerHTML=(grp&&!r.startsWith('c-')?`<nav class="subt">${GRUPOS[grp].map(([k,l])=>`<a href="#${k}"${k===v0?' class="on"':''}>${l}</a>`).join('')}</nav>`:'')+(r.startsWith('c-')?vCliente(r.slice(2)):(V[r]||vPainel)());
   for(const k in keep){const e=document.getElementById(k);if(e)e.value=keep[k]}
   if(aid){const e=document.getElementById(aid);if(e&&e!==document.activeElement&&e.closest('#main')){e.focus();try{e.setSelectionRange(sel,sel)}catch(x){}}}
@@ -1736,7 +1738,7 @@ document.addEventListener('submit',async e=>{
 function waDet(at,tags){
   const c=at.clienteId&&cli(at.clienteId);const t=at.trabalhoId&&trab(at.trabalhoId);
   const linha=(r,v)=>`<div class="wadl"><span>${r}</span><div>${v}</div></div>`;
-  const etiq=`<h4>Etiquetas</h4><div class="watagbar">${(at.etiquetas||[]).map(x=>`<span class="tag pri">${esc(x)} <button class="tx" data-act="wa-rmtag" data-t="${esc(x)}" aria-label="Remover etiqueta">×</button></span>`).join('')}<form id="waTagForm" class="watagin"><input id="waTagNova" placeholder="+ etiqueta" list="waTagsDl"><datalist id="waTagsDl">${['Novo lead','Orçamento','Negociando','Cliente','Suporte','Urgente'].concat(tags).filter((v,i,a)=>a.indexOf(v)===i).map(x=>`<option value="${esc(x)}">`).join('')}</datalist></form></div>`;
+  const etiq=`<h4>Agente IA</h4><select data-chg="ag-wa" style="margin-bottom:12px">${opts([['','Desligado nesta conversa'],['ativo','Ativo (responde sozinho)'],['pausado','Pausado'],['humano','Você assumiu']],at.agente||'')}</select><h4>Etiquetas</h4><div class="watagbar">${(at.etiquetas||[]).map(x=>`<span class="tag pri">${esc(x)} <button class="tx" data-act="wa-rmtag" data-t="${esc(x)}" aria-label="Remover etiqueta">×</button></span>`).join('')}<form id="waTagForm" class="watagin"><input id="waTagNova" placeholder="+ etiqueta" list="waTagsDl"><datalist id="waTagsDl">${['Novo lead','Orçamento','Negociando','Cliente','Suporte','Urgente'].concat(tags).filter((v,i,a)=>a.indexOf(v)===i).map(x=>`<option value="${esc(x)}">`).join('')}</datalist></form></div>`;
   const notas=c?S.notas.filter(n=>n.clienteId===c.id).sort((a,b)=>String(b.criado).localeCompare(String(a.criado))).map(n=>({id:n.id,txt:n.texto,em:n.criado,cli:1})):(at.notas||[]).slice().reverse();
   const anot=`<h4>Anotações</h4><textarea id="waNota" data-keep rows="2" placeholder="Escreva uma anotação…"></textarea><div class="bar" style="justify-content:flex-end;margin:6px 0 8px"><button class="btn g s" data-act="wa-nota">Salvar anotação</button></div>${notas.length?notas.map(n=>`<div class="nt"><div class="mu"><span>${esc(new Date(n.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}))}</span><button class="ic" data-act="wa-rmnota" data-id="${esc(n.id)}" data-cli="${n.cli?1:''}" aria-label="Excluir anotação">✕</button></div>${esc(n.txt)}</div>`).join(''):'<p class="mu sm">Nenhuma anotação.</p>'}`;
   if(!c)return `<div class="wadh"><b>Fora do CRM</b><button class="ic wadfecha" data-act="wa-det" aria-label="Fechar detalhes">✕</button></div>
@@ -2236,6 +2238,74 @@ document.addEventListener('change',async e=>{const el=e.target;const k=el.datase
 const addMes=(m,n)=>{const d=new Date(m+'-01T12:00');d.setMonth(d.getMonth()+n);return d.toISOString().slice(0,7)};
 function depoisHd(h,ins){const i=h.indexOf('<div class="hd">');if(i<0)return ins+h;let d=0,re=/<div\b|<\/div>/g;re.lastIndex=i;let m;while((m=re.exec(h))){d+=m[0]==='</div>'?-1:1;if(!d)return h.slice(0,re.lastIndex)+ins+h.slice(re.lastIndex)}return h+ins}
 const ajR=ajustesRotina;ajustesRotina=()=>ajR()+ajustesNovos();
+
+/* ================= Agente de prospecção (SDR) ================= */
+const AG_PAD={ativo:false,modo:'aprovar',limite:10,hIni:'09:00',hFim:'18:00',dMin:3,dMax:8,slots:'10:00,14:00,16:00',dur:30,tipo:'reuniao',meet:'',sobre:''};
+const agCfg=()=>({...AG_PAD,...(S.config.agente||{})});
+const ag={fila:[],rasc:[],est:{},chats:[],ok:false,busy:false,log:''};
+async function agCarregar(){if(!iaServidor())return;const {data}=await sb.from('registros').select('col,id,data').in('col',['ag_fila','ag_rasc','ag_estado']);
+  const D=(data||[]).map(r=>({...r.data,id:r.id,_c:r.col}));ag.fila=D.filter(x=>x._c==='ag_fila').sort((a,b)=>String(b.criado).localeCompare(String(a.criado)));ag.rasc=D.filter(x=>x._c==='ag_rasc');ag.est=D.find(x=>x._c==='ag_estado')||{};
+  await waChats();ag.ok=true;render()}
+const AG_EST={ativo:['Conversando','pri'],agendado:['Agendado','ok'],humano:['Precisa de você','bad'],pausado:['Pausado',''],parado:['Encerrado','']};
+function agTexto(nome,nicho){const n=MODS_NICHO[nicho]?nicho:Object.keys(MODS_NICHO)[0];return modTxt(n,'pros').replace(/\{nome\}/g,pNome(nome)||nome)}
+function vAgente(){if(!iaServidor())return `<div class="hd"><div><h2>Agente de prospecção</h2><p>Entre na sua conta do CRM para usar o agente.</p></div></div>`;
+  if(!ag.ok&&!ag.busy){ag.busy=true;agCarregar().finally(()=>ag.busy=false)}
+  const c=agCfg(),hj=new Date().toISOString().slice(0,10),env=ag.est.dia===hj?(ag.est.enviados||0):0;
+  const aprovar=ag.fila.filter(f=>f.status==='aprovar'),pronto=ag.fila.filter(f=>f.status==='pronto'),outros=ag.fila.filter(f=>!['aprovar','pronto'].includes(f.status)).slice(0,30);
+  const CH=wa.chats.filter(x=>x.agente).sort((a,b)=>String(b.ultimaEm).localeCompare(String(a.ultimaEm)));
+  const prox=ag.est.proximo&&new Date(ag.est.proximo)>new Date()?new Date(ag.est.proximo).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'agora';
+  return `<div class="hd"><div><h2>Agente de prospecção</h2><p>Chama os leads da fila com intervalo aleatório, conversa e marca ${c.tipo==='ligacao'?'a ligação':'a reunião'} na sua agenda. Se perguntarem, ele diz que é o assistente virtual da sua equipe.</p></div>
+   <div class="bar"><button class="btn g" data-act="ag-rodar">Rodar agora</button><button class="btn ${c.ativo?'':'g'}" data-act="ag-onoff">${c.ativo?'● Ligado':'○ Desligado'}</button></div></div>
+  <div class="pn"><div class="rtot"><div><small>Primeiros contatos hoje</small><b>${env}/${c.limite}</b></div><div><small>Na fila</small><b>${pronto.length}</b><small class="mu">próximo envio: ${c.ativo?esc(prox):'—'}</small></div><div class="dest"><small>Para você aprovar</small><b>${aprovar.length+ag.rasc.length}</b></div><div><small>Agendados</small><b>${CH.filter(x=>x.agente==='agendado').length}</b></div></div>
+  <p class="sm mu" style="margin:10px 0 0">Modo: <b>${c.modo==='auto'?'automático':'aprovar antes de enviar'}</b> · ${esc(c.hIni)}–${esc(c.hFim)} em dias úteis · intervalo de ${c.dMin} a ${c.dMax} min${ag.log?' · última execução: '+esc(ag.log):''}</p></div>
+  ${ag.rasc.length?`<div class="pn" style="margin-top:14px"><h3>Respostas para aprovar</h3>${ag.rasc.map(r=>`<div class="agr"><div class="sm mu"><b style="color:var(--ink)">${esc(r.nome||r.chatId)}</b> escreveu: “${esc(r.lead||'')}”</div>
+     <textarea id="agr_${esc(r.id)}" style="min-height:90px">${esc((r.partes||[]).join('\n\n'))}</textarea>
+     ${r.acao!=='continuar'?`<div class="sm" style="margin-top:4px">Ação ao enviar: <b>${r.acao==='agendar'?'marcar '+esc(r.slotTxt):r.acao==='humano'?'passar para você':'encerrar conversa'}</b></div>`:''}
+     <div class="bar" style="justify-content:flex-end;margin-top:6px"><button class="btn g s" data-act="ag-assumir" data-id="${esc(r.id)}">Assumir conversa</button><button class="btn g s" data-act="ag-desc" data-id="${esc(r.id)}">Descartar</button><button class="btn s" data-act="ag-env" data-id="${esc(r.id)}">Enviar</button></div></div>`).join('')}</div>`:''}
+  ${aprovar.length?`<div class="pn" style="margin-top:14px"><h3>Primeiras mensagens para aprovar</h3><div class="bar" style="margin:-4px 0 8px"><button class="btn s" data-act="ag-aprov-todas">Aprovar todas</button></div>${aprovar.map(f=>`<div class="agr"><div class="sm"><b>${esc(f.nome)}</b> <span class="mu">· ${esc(f.telefone)}${f.nicho?' · '+esc(f.nicho):''}</span></div><textarea id="agf_${esc(f.id)}" style="min-height:110px">${esc(f.texto)}</textarea>
+     <div class="bar" style="justify-content:flex-end;margin-top:6px"><button class="btn g s" data-act="ag-fdel" data-id="${esc(f.id)}">Remover</button><button class="btn s" data-act="ag-faprov" data-id="${esc(f.id)}">Aprovar</button></div></div>`).join('')}</div>`:''}
+  <div class="g2" style="margin-top:14px"><div class="pn"><h3>Adicionar à fila</h3><form id="agAdd" class="fm"><label class="full">Nome da empresa / contato*<input name="nome" required></label><label>WhatsApp*<input name="telefone" required placeholder="(19) 99999-9999" inputmode="tel"></label><label>Nicho<select name="nicho">${opts(Object.keys(MODS_NICHO).map(n=>[n,n]),'')}</select></label></form>
+     <div class="ft"><button class="btn" data-act="ag-add">Adicionar</button></div><p class="sm mu">Também dá para mandar leads da <a href="#prospeccao">Prospecção</a>: selecione e use “Mandar ao agente”. A mensagem vem dos <a href="#modelos">Modelos por nicho</a>.</p></div>
+   <div class="pn"><h3>Fila</h3>${pronto.length||outros.length?[...pronto,...outros].map(f=>`<div class="li"><div><b>${esc(f.nome)}</b><div class="sm mu">${f.status==='pronto'?'aguardando envio':f.status==='enviado'?'enviado '+esc(fd(f.enviadoEm)):f.status==='erro'?'erro: '+esc(f.erro||''):esc(f.status)}</div></div>${f.status!=='enviado'?`<button class="btn g s" data-act="ag-fdel" data-id="${esc(f.id)}">Remover</button>`:''}</div>`).join(''):'<p class="mu sm">Fila vazia.</p>'}</div></div>
+  <div class="pn" style="margin-top:14px"><h3>Conversas do agente</h3>${CH.length?CH.map(x=>{const e=AG_EST[x.agente]||[x.agente,''];return `<div class="li"><div><b>${esc(waNome(x))}</b> <span class="tag ${e[1]}">${esc(e[0])}</span><div class="sm mu">${esc(x.agResumo||String(x.ultima||'').slice(0,80))}</div></div><div class="bar"><button class="btn g s" data-act="lq-abrir" data-id="${esc(x.chatId)}">Abrir</button>${x.agente==='ativo'?`<button class="btn g s" data-act="ag-chat" data-k="pausado" data-id="${esc(x.chatId)}">Pausar</button>`:`<button class="btn g s" data-act="ag-chat" data-k="ativo" data-id="${esc(x.chatId)}">Retomar</button>`}</div></div>`}).join(''):'<p class="mu sm">Nenhuma conversa ainda.</p>'}</div>
+  <div class="pn" style="margin-top:14px"><h3>Configurações</h3><form id="agCfg" class="fm">
+   <label>Modo<select name="modo">${opts([['aprovar','Aprovar antes de enviar'],['auto','Automático']],c.modo)}</select></label>
+   <label>Primeiros contatos por dia<input name="limite" type="number" min="1" max="50" value="${esc(c.limite)}"></label>
+   <label>Início<input name="hIni" type="time" value="${esc(c.hIni)}"></label><label>Fim<input name="hFim" type="time" value="${esc(c.hFim)}"></label>
+   <label>Intervalo mínimo (min)<input name="dMin" type="number" min="1" value="${esc(c.dMin)}"></label><label>Intervalo máximo (min)<input name="dMax" type="number" min="1" value="${esc(c.dMax)}"></label>
+   <label>Marcar<select name="tipo">${opts([['reuniao','Reunião online'],['ligacao','Ligação'],['ambos','Ligação ou reunião']],c.tipo)}</select></label><label>Duração (min)<input name="dur" type="number" min="10" value="${esc(c.dur)}"></label>
+   <label class="full">Horários que você aceita (separados por vírgula)<input name="slots" value="${esc(c.slots)}"></label>
+   <label class="full">Link da reunião (Google Meet, opcional)<input name="meet" value="${esc(c.meet)}" placeholder="https://meet.google.com/…"></label>
+   <label class="full">O que o agente deve saber (ofertas, diferenciais, o que evitar)<textarea name="sobre">${esc(c.sobre)}</textarea></label></form>
+   <div class="ft"><button class="btn" data-act="ag-salvar">Salvar configurações</button></div></div>`}
+async function agFila(itens){const modo=agCfg().modo;for(const f of itens){const id='f_'+uid();const o={nome:f.nome,telefone:f.telefone,nicho:f.nicho||'',clienteId:f.clienteId||'',texto:f.texto||agTexto(f.nome,f.nicho),status:modo==='auto'?'pronto':'aprovar',criado:new Date().toISOString()};await sbSet('ag_fila',id,o)}await agCarregar()}
+async function agApagar(col,id){await sb.from('registros').delete().eq('col',col).eq('id',id)}
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;if(!a.startsWith('ag-'))return;
+  try{
+  if(a==='ag-onoff'){const c=agCfg();await salvarConfig({agente:{...c,ativo:!c.ativo}});toast(c.ativo?'Agente desligado.':'Agente ligado. Ele roda a cada 3 minutos no horário definido.')}
+  if(a==='ag-salvar'){const o={...agCfg()};$('#agCfg').querySelectorAll('[name]').forEach(x=>{o[x.name]=x.type==='number'?+x.value:x.value.trim()});o.limite=Math.max(1,Math.min(50,o.limite||10));o.dMax=Math.max(o.dMin||1,o.dMax||1);if(o.meet&&!/^https:\/\//i.test(o.meet)){toast('O link precisa começar com https://');return}await salvarConfig({agente:o});toast('Configurações salvas.')}
+  if(a==='ag-add'){const f=$('#agAdd');const nome=f.nome.value.trim(),tel=f.telefone.value.trim();if(!nome||!telWa(tel)){toast('Preencha nome e um WhatsApp válido com DDD.');return}await agFila([{nome,telefone:tel,nicho:f.nicho.value}]);toast('Adicionado à fila.')}
+  if(a==='ag-faprov'){const f=ag.fila.find(x=>x.id===id);const {id:_,_c,...d}=f;await sbSet('ag_fila',id,{...d,texto:$('#agf_'+id).value,status:'pronto'});await agCarregar()}
+  if(a==='ag-aprov-todas'){for(const f of ag.fila.filter(x=>x.status==='aprovar')){const {id:i,_c,...d}=f;const t=$('#agf_'+i);await sbSet('ag_fila',i,{...d,texto:t?t.value:d.texto,status:'pronto'})}await agCarregar();toast('Mensagens aprovadas. O agente envia no ritmo configurado.')}
+  if(a==='ag-fdel'){await agApagar('ag_fila',id);await agCarregar()}
+  if(a==='ag-desc'){await agApagar('ag_rasc',id);await waSalvarChat(id,{agRasc:false});await agCarregar()}
+  if(a==='ag-assumir'){await agApagar('ag_rasc',id);await waSalvarChat(id,{agRasc:false,agente:'humano'});await agCarregar();location.hash='whatsapp';wa.atual=id;await waMsgs();render()}
+  if(a==='ag-chat'){await waSalvarChat(id,{agente:el.dataset.k,agRasc:false});await agCarregar()}
+  if(a==='ag-env'){const r=ag.rasc.find(x=>x.id===id);if(!r)return;const partes=$('#agr_'+id).value.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);el.disabled=true;
+    for(let i=0;i<partes.length;i++){if(i)await new Promise(z=>setTimeout(z,1500));const rr=await chamarFn('whatsapp',{acao:'enviar',chatId:r.chatId,texto:partes[i]});await waRegistrar(r.chatId,partes[i],rr&&rr.id)}
+    const ch=wa.chats.find(x=>x.chatId===r.chatId)||{};const mud={agRasc:false,agVisto:new Date().toISOString(),agResumo:r.resumo||ch.agResumo||''};const et=new Set(ch.etiquetas||[]);
+    if(r.acao==='agendar'&&r.slot){const c=agCfg();await salvar('agenda',{id:uid(),titulo:(c.tipo==='ligacao'?'Ligação':'Reunião')+' – '+(r.nome||r.chatId.split('@')[0]),tipo:'reuniao',data:r.slot.slice(0,10),hora:r.slot.slice(11),duracao:+c.dur||30,clienteId:ch.clienteId||'',local:c.meet||'WhatsApp',obs:'Marcado pelo agente. '+(r.resumo||''),criado:new Date().toISOString()});mud.agente='agendado';et.add('Agendado pelo agente');const cl=ch.clienteId&&cli(ch.clienteId);if(cl)await salvar('clientes',{...cl,etapa:'proposta'})}
+    if(r.acao==='humano'){mud.agente='humano';et.add('Precisa de você')}
+    if(r.acao==='encerrar'){mud.agente='parado';et.add('Sem interesse')}
+    mud.etiquetas=[...et];await waSalvarChat(r.chatId,mud);await agApagar('ag_rasc',id);await agCarregar();toast(r.acao==='agendar'?'Enviado e marcado na agenda.':'Resposta enviada.')}
+  if(a==='ag-rodar'){el.disabled=true;el.textContent='Rodando…';const r=await chamarFn('agente',{});ag.log=(r.log||[]).join(' · ')||'nada a fazer';await agCarregar()}
+  if(a==='ag-prosp-sel'){const L=prosp.leads.filter(l=>prosp.sel.has(l.oid)&&telWa(l.whatsapp||l.telefone));if(!L.length){toast('Selecione leads com telefone.');return}
+    await agFila(L.map(l=>({nome:l.nome,telefone:l.whatsapp||l.telefone,nicho:Object.keys(MODS_NICHO).find(n=>semAc(prosp.nicho||'').toLowerCase().includes(semAc(n).toLowerCase().slice(0,6)))||'' })));prosp.sel.clear();toast(L.length+' lead(s) enviados ao agente.');location.hash='agente'}
+  }catch(err){toast('Erro: '+(err.message||err));el.disabled=false}
+});
+
+document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.chg==='ag-wa'&&wa.atual)waSalvarChat(wa.atual,{agente:e.target.value,agRasc:false})});
+window.addEventListener('hashchange',()=>{if(rota()==='agente')agCarregar()});
 }
 </script>
 </body>
