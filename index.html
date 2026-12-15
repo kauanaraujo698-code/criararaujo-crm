@@ -1489,7 +1489,7 @@ async function statusAssinatura(id,silencioso){
 let wa={status:'',me:null,qr:'',configurado:null,chats:[],atual:'',msgs:[],tag:'',busca:'',carregando:false,erro:'',enviando:false};
 let waTimer=null;
 const waAtivo=()=>rota()==='whatsapp'&&iaServidor();
-async function waStatus(){try{const r=await chamarFn('whatsapp',{acao:'status'});wa.configurado=r.configurado!==false;wa.status=r.status||'';wa.me=r.me||null;wa.erro=r.configurado===false?r.error:(r.error||'');if(wa.status==='SCAN_QR_CODE'){const q=await chamarFn('whatsapp',{acao:'qr'}).catch(()=>null);wa.qr=q&&q.imagem||wa.qr}else wa.qr=''}catch(e){wa.erro=e.message||String(e)}}
+async function waStatus(){try{const r=await chamarFn('whatsapp',{acao:'status'});const antes=wa.status;wa.configurado=r.configurado!==false;wa.status=r.status||'';wa.me=r.me||null;wa.erro=r.configurado===false?r.error:(r.error||'');if(wa.status==='WORKING'&&antes!=='WORKING')waAuto();if(wa.status==='SCAN_QR_CODE'){const q=await chamarFn('whatsapp',{acao:'qr'}).catch(()=>null);wa.qr=q&&q.imagem||wa.qr}else wa.qr=''}catch(e){wa.erro=e.message||String(e)}}
 async function waChats(){const {data}=await sb.from('registros').select('id,data').eq('col','wa_chats');const novos=(data||[]).map(r=>({...r.data,chatId:r.id}));const antes=new Set(wa.chats.map(c=>c.chatId));const temNovo=wa.chats.length&&novos.some(c=>!antes.has(c.chatId));wa.chats=novos.sort((a,b)=>String(b.ultimaEm||'').localeCompare(String(a.ultimaEm||'')));if(temNovo)carregarSupa()}
 async function waMsgs(){if(!wa.atual){wa.msgs=[];return}const {data}=await sb.from('registros').select('id,data').eq('col','wa_msgs').filter('data->>chatId','eq',wa.atual).limit(500);wa.msgs=(data||[]).map(r=>({...r.data,id:r.id})).sort((a,b)=>String(a.em).localeCompare(String(b.em)))}
 async function waTick(primeira){
@@ -1502,6 +1502,7 @@ async function waTick(primeira){
   render();const t2=$('#waTxt');if(t2){t2.value=v;if(foco)t2.focus()}
   const c2=$('#waMsgs');if(c2&&(noFim||primeira))c2.scrollTop=c2.scrollHeight;
 }
+function waAuto(){if(wa.status==='WORKING'&&S.config&&!S.config.waImportado)setTimeout(()=>waImportar(false),3000)}
 function waIniciar(){if(waTimer||!iaServidor())return;waTick(true);waTimer=setInterval(()=>waTick(false),4000)}
 window.addEventListener('hashchange',()=>{if(rota()==='whatsapp')waIniciar()});
 async function waSalvarChat(chatId,mudar){const {data}=await sb.from('registros').select('data').eq('col','wa_chats').eq('id',chatId).limit(1);const cur=(data&&data[0]&&data[0].data)||wa.chats.find(c=>c.chatId===chatId)||{};const n={...cur,...mudar};delete n.chatId;await sbSet('wa_chats',chatId,n);const i=wa.chats.findIndex(c=>c.chatId===chatId);if(i>=0)wa.chats[i]={...wa.chats[i],...mudar};render()}
@@ -1517,7 +1518,7 @@ function vWhatsApp(){
   const q=norm(wa.busca);
   const L=wa.chats.filter(c=>(!wa.tag||(c.etiquetas||[]).includes(wa.tag))&&(!q||norm(c.nome+' '+(c.numero||'')+' '+(c.ultima||'')).includes(q)));
   const at=wa.chats.find(c=>c.chatId===wa.atual);
-  const topo=`<div class="hd"><div><h2>WhatsApp</h2><p>${conectado?`Conectado${wa.me?' como '+esc(wa.me.pushName||String(wa.me.id||'').split('@')[0]):''}. Só entram no CRM as conversas que você escolher.`:'Conecte o seu WhatsApp lendo o QR code.'}</p></div><div class="bar">${conectado?'<button class="btn g" data-act="wa-sair">Desconectar</button>':'<button class="btn" data-act="wa-conectar">Conectar</button>'}</div></div>`;
+  const topo=`<div class="hd"><div><h2>WhatsApp</h2><p>${conectado?`Conectado${wa.me?' como '+esc(wa.me.pushName||String(wa.me.id||'').split('@')[0]):''}. Só entram no CRM as conversas que você escolher.`:'Conecte o seu WhatsApp lendo o QR code.'}</p></div><div class="bar">${conectado?`<span class="sm mu" id="waImp"></span><button class="btn g" data-act="wa-importar">Puxar conversas antigas</button><button class="btn g" data-act="wa-sair">Desconectar</button>`:'<button class="btn" data-act="wa-conectar">Conectar</button>'}</div></div>`;
   if(!conectado)return topo+`<div class="pn waqr"><div>${wa.qr?`<img src="${esc(wa.qr)}" alt="QR code do WhatsApp">`:`<div class="empty" style="width:260px;height:260px;display:grid;place-items:center">${wa.status==='SCAN_QR_CODE'?'Carregando QR code…':wa.status==='STARTING'?'Iniciando…':'Clique em Conectar'}</div>`}</div><div><h3>Como conectar</h3><ol><li>Clique em <b>Conectar</b>.</li><li>No celular, abra o WhatsApp → <b>Aparelhos conectados</b> → <b>Conectar um aparelho</b>.</li><li>Aponte a câmera para o QR code.</li></ol><p class="sm mu">Status: ${esc(wa.status||'—')}. ${esc(wa.erro||'')}</p><p class="sm" style="color:var(--wa)">Conexão por QR code não é oficial do WhatsApp e pode levar ao bloqueio do número. Evite disparos em massa.</p></div></div>`;
   return topo+`<div class="wacx ${wa.atual?'aberto':''} ${wa.det?'det':''}"><aside class="wal">
     <input id="waBusca" data-keep placeholder="Buscar conversa" value="${esc(wa.busca)}">
@@ -1631,6 +1632,17 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
     await salvarConfig({colunas:kbEd});kbEd=null;fechar();render();toast('Colunas salvas.')}
 });
 document.addEventListener('keydown',e=>{if(e.target.id==='kbNova'&&e.key==='Enter'){e.preventDefault();document.querySelector('[data-act=kb-add]')?.click()}});
+
+let waImportando=false;
+async function waImportar(manual){if(waImportando)return;waImportando=true;let off=0,tot=0,msgs=0;const st=t=>{const e=$('#waImp');if(e)e.textContent=t};
+  try{for(let i=0;i<20;i++){st(`Puxando conversas… ${tot}`);const r=await chamarFn('whatsapp',{acao:'importar',offset:off});
+      if(r.semHistorico){st('');if(manual)abrir(`<h2>Puxar conversas antigas</h2><p>Esta conexão ainda não guarda o histórico. Para trazer as conversas antigas, o CRM reconecta o WhatsApp: você lê o QR code de novo e o celular envia o histórico (pode levar alguns minutos).</p><div class="ft"><button class="btn g" data-act="fechar">Agora não</button><button class="btn" data-act="wa-histon">Reconectar e puxar</button></div>`);return}
+      tot+=r.importadas||0;msgs+=r.mensagens||0;if(r.fim)break;off=r.proximo}
+    await salvarConfig({waImportado:true});st('');toast(`${tot} conversas e ${msgs} mensagens importadas.`);waTick(true)}
+  catch(e){st('');if(manual)toast('Histórico: '+(e.message||e))}finally{waImportando=false}}
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el)return;
+  if(el.dataset.act==='wa-importar')waImportar(true);
+  if(el.dataset.act==='wa-histon'){fechar();try{await chamarFn('whatsapp',{acao:'ativarHistorico'});await salvarConfig({waImportado:false});toast('Leia o QR code de novo para puxar o histórico.')}catch(err){toast(err.message||String(err))}waTick(true)}});
 }
 </script>
 </body>

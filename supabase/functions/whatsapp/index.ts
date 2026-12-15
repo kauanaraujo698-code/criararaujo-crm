@@ -23,7 +23,7 @@ Deno.serve(async (req) => {
       let j: unknown = null; try { j = JSON.parse(t); } catch { j = t; }
       return { ok: r.ok, status: r.status, j: j as Record<string, unknown> };
     };
-    const { acao, chatId, texto } = await req.json();
+    const { acao, chatId, texto, offset } = await req.json();
     if (acao === "status") {
       const r = await waha(`/api/sessions/${SESSAO}`);
       if (r.status === 404) return json({ configurado: true, status: "NAO_CRIADA" });
@@ -32,7 +32,7 @@ Deno.serve(async (req) => {
     }
     if (acao === "conectar") {
       const hook = `${Deno.env.get("SUPABASE_URL")}/functions/v1/whatsapp-webhook?u=${user.id}`;
-      const config = { webhooks: [{ url: hook, events: ["message.any", "session.status"], customHeaders: [{ name: "X-CRM-Token", value: await hmac(key, "crm-webhook:" + user.id) }] }] };
+      const config = { noweb: { store: { enabled: true, fullSync: true } }, webhooks: [{ url: hook, events: ["message.any", "session.status"], customHeaders: [{ name: "X-CRM-Token", value: await hmac(key, "crm-webhook:" + user.id) }] }] };
       const ex = await waha(`/api/sessions/${SESSAO}`);
       if (ex.status === 404) {
         const c = await waha(`/api/sessions`, { method: "POST", body: JSON.stringify({ name: SESSAO, start: true, config }) });
@@ -54,6 +54,54 @@ Deno.serve(async (req) => {
       const r = await waha(`/api/sendText`, { method: "POST", body: JSON.stringify({ session: SESSAO, chatId, text: String(texto).slice(0, 4000) }) });
       if (!r.ok) return json({ error: "Não foi possível enviar: " + JSON.stringify(r.j).slice(0, 200) }, 502);
       return json({ ok: true, id: (r.j as { id?: unknown }).id || null });
+    }
+    if (acao === "ativarHistorico") {
+      // Liga o armazenamento de conversas e reconecta: ao ler o QR de novo, o WhatsApp envia o histórico.
+      const ex = await waha(`/api/sessions/${SESSAO}`);
+      const cfg = { ...((ex.j as { config?: Record<string, unknown> })?.config || {}), noweb: { store: { enabled: true, fullSync: true } } };
+      await waha(`/api/sessions/${SESSAO}`, { method: "PUT", body: JSON.stringify({ name: SESSAO, config: cfg }) });
+      await waha(`/api/sessions/${SESSAO}/logout`, { method: "POST" });
+      await waha(`/api/sessions/${SESSAO}/start`, { method: "POST" });
+      return json({ ok: true });
+    }
+    if (acao === "importar") {
+      const off = Math.max(0, Number(offset) || 0), lim = 15;
+      let r = await waha(`/api/${SESSAO}/chats/overview?limit=${lim}&offset=${off}`);
+      if (!r.ok || !Array.isArray(r.j)) r = await waha(`/api/${SESSAO}/chats?limit=${lim}&offset=${off}&sortBy=conversationTimestamp&sortOrder=desc`);
+      if (!r.ok || !Array.isArray(r.j)) return json({ semHistorico: true, error: "O histórico ainda não está disponível nesta conexão." });
+      const sid = (v: unknown): string => typeof v === "string" ? v : (v && typeof v === "object" ? String((v as Record<string, unknown>)._serialized || (v as Record<string, unknown>).id || "") : "");
+      const iso = (t: unknown) => new Date((Number(t) || Date.now() / 1000) * (Number(t) > 1e12 ? 1 : 1000)).toISOString();
+      const SB = Deno.env.get("SUPABASE_URL");
+      const H = { apikey: Deno.env.get("SUPABASE_ANON_KEY") || "", Authorization: req.headers.get("Authorization") || "", "Content-Type": "application/json", Prefer: "resolution=ignore-duplicates,return=minimal" };
+      const cr = await fetch(`${SB}/rest/v1/registros?select=id,data&col=eq.clientes`, { headers: H });
+      const clientes = cr.ok ? (await cr.json()) as { id: string; data: Record<string, unknown> }[] : [];
+      const msgsRows: unknown[] = [], chatRows: unknown[] = [];
+      const lista = r.j as Record<string, unknown>[];
+      let n = 0;
+      for (const c of lista) {
+        const id = sid(c.id);
+        if (!id || /@g\.us$|@newsletter$|broadcast|^status@/.test(id)) continue;
+        const m = await waha(`/api/${SESSAO}/chats/${encodeURIComponent(id)}/messages?limit=30&downloadMedia=false`);
+        const msgs = (m.ok && Array.isArray(m.j) ? m.j : []) as Record<string, unknown>[];
+        msgs.sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
+        for (const x of msgs) {
+          const mid = sid(x.id);
+          if (!mid) continue;
+          msgsRows.push({ user_id: user.id, col: "wa_msgs", id: mid, data: { chatId: id, de: x.fromMe ? "eu" : "contato", texto: String(x.body || (x.hasMedia ? "[mídia]" : "")), em: iso(x.timestamp), midia: !!x.hasMedia, importada: true } });
+        }
+        const ult = msgs[msgs.length - 1] || (c.lastMessage as Record<string, unknown>) || {};
+        const numero = id.endsWith("@c.us") ? id.split("@")[0] : "";
+        const fim = numero.slice(-8);
+        const cli = fim ? clientes.find((k) => String(k.data.telefone || "").replace(/\D/g, "").endsWith(fim)) : undefined;
+        chatRows.push({ user_id: user.id, col: "wa_chats", id, data: { chatId: id, nome: String(c.name || (c as Record<string, unknown>).pushName || numero || id), numero, etiquetas: [], naoLidas: 0, ultima: String(ult.body || ""), ultimaEm: iso(ult.timestamp || c.conversationTimestamp), ultimaDe: ult.fromMe ? "eu" : "contato", criado: new Date().toISOString(), ...(cli ? { clienteId: cli.id } : {}) } });
+        n++;
+      }
+      for (const rows of [msgsRows, chatRows]) {
+        if (!rows.length) continue;
+        const w = await fetch(`${SB}/rest/v1/registros?on_conflict=user_id,col,id`, { method: "POST", headers: H, body: JSON.stringify(rows) });
+        if (!w.ok) return json({ error: "Falha ao salvar: " + (await w.text()).slice(0, 200) }, 500);
+      }
+      return json({ importadas: n, mensagens: msgsRows.length, fim: lista.length < lim, proximo: off + lim });
     }
     if (acao === "sair") {
       await waha(`/api/sessions/${SESSAO}/logout`, { method: "POST" });
