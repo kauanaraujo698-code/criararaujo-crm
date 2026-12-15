@@ -327,6 +327,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 <script>
 {
 const $=s=>document.querySelector(s);
+const urlOk=v=>{const s=String(v||'').trim();if(!s)return '#';if(/^(https?:|mailto:|tel:|blob:|#)/i.test(s))return s;if(/^[a-z][a-z0-9+.-]*:/i.test(s))return '#';return 'https://'+s.replace(/^\/+/,'')};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const pad=n=>String(n).padStart(2,'0');
@@ -400,7 +401,7 @@ function ouvir(){
 }
 function vLogin(){
   return `<div class="pn" style="max-width:420px;margin:6vh auto"><img src="${$('#logoImg').dataset.pad||$('#logoImg').src}" alt="Criar Araújo" style="height:70px;display:block;margin:0 auto 14px"><h2 style="font-size:24px;text-align:center;margin-bottom:6px">Entrar no CRM</h2><p class="mu sm" style="text-align:center;margin:0 0 16px">Seus dados ficam salvos na nuvem e aparecem em qualquer dispositivo.</p>
-  <form id="login" class="fm" style="grid-template-columns:1fr"><label>E-mail<input type="email" name="email" autocomplete="email" required></label><label>Senha<input type="password" name="senha" autocomplete="current-password" minlength="6" required></label><button class="btn" type="submit" data-m="entrar">Entrar</button><div class="bar" style="justify-content:space-between"><button class="btn g s" type="button" data-act="criar-conta">Criar conta</button><button class="btn g s" type="button" data-act="esqueci">Esqueci a senha</button></div></form><p id="lmsg" class="sm" style="margin:12px 0 0"></p></div>`;
+  <form id="login" class="fm" style="grid-template-columns:1fr"><label>E-mail<input type="email" name="email" autocomplete="email" required></label><label>Senha<input type="password" name="senha" autocomplete="current-password" minlength="6" required></label><button class="btn" type="submit" data-m="entrar">Entrar</button><div class="bar" style="justify-content:space-between"><button class="btn g s" type="button" data-act="esqueci">Esqueci a senha</button></div></form><p id="lmsg" class="sm" style="margin:12px 0 0"></p></div>`;
 }
 function lval(){const f=$('#login');return {email:f.email.value.trim(),senha:f.senha.value}}
 function lmsg(t,bad){const m=$('#lmsg');if(m){m.textContent=t;m.style.color=bad?'var(--bad)':'var(--ok)'}}
@@ -817,7 +818,7 @@ TIT.conta='conta';
 const verSenha=new Set();
 function listaContas(L,mostrarCli){
   if(!L.length)return vazio('Nenhuma conta cadastrada.');
-  return `<div class="pn" style="padding:4px 8px"><table class="stack"><thead><tr>${mostrarCli?'<th>Cliente</th>':''}<th>Plataforma</th><th>Usuário</th><th>Acesso</th><th>Observações</th><th></th></tr></thead><tbody>${L.map(a=>`<tr>${mostrarCli?`<td><a href="#c-${esc(a.clienteId)}">${esc(cliNome(a.clienteId))}</a></td>`:''}<td><span class="tag pri">${esc(a.plataforma)}</span></td><td>${a.link&&/^https:\/\//i.test(a.link)?`<a href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.usuario||a.link)}</a>`:esc(a.usuario||'—')}</td><td class="sm">${esc(a.email||'')}${a.senha?`<div><code>${verSenha.has(a.id)?esc(a.senha):'••••••••'}</code> <button class="ic" data-act="ver-senha" data-id="${esc(a.id)}" aria-label="Mostrar senha">${verSenha.has(a.id)?'ocultar':'ver'}</button>${verSenha.has(a.id)?` <button class="ic" data-act="copiar-senha" data-id="${esc(a.id)}">copiar</button>`:''}</div>`:''}</td><td class="sm mu" style="white-space:pre-wrap">${esc(a.obs||'')}</td><td class="num"><button class="btn g s" data-act="edit-conta" data-id="${esc(a.id)}">Editar</button></td></tr>`).join('')}</tbody></table></div>`;
+  return `<div class="pn" style="padding:4px 8px"><table class="stack"><thead><tr>${mostrarCli?'<th>Cliente</th>':''}<th>Plataforma</th><th>Usuário</th><th>Acesso</th><th>Observações</th><th></th></tr></thead><tbody>${L.map(a=>`<tr>${mostrarCli?`<td><a href="#c-${esc(a.clienteId)}">${esc(cliNome(a.clienteId))}</a></td>`:''}<td><span class="tag pri">${esc(a.plataforma)}</span></td><td>${a.link&&/^https:\/\//i.test(a.link)?`<a href="${esc(urlOk(a.link))}" target="_blank" rel="noopener">${esc(a.usuario||a.link)}</a>`:esc(a.usuario||'—')}</td><td class="sm">${esc(a.email||'')}${a.senha?`<div><code>${verSenha.has(a.id)?esc(a.senha):'••••••••'}</code> <button class="ic" data-act="ver-senha" data-id="${esc(a.id)}" aria-label="Mostrar senha">${verSenha.has(a.id)?'ocultar':'ver'}</button>${verSenha.has(a.id)?` <button class="ic" data-act="copiar-senha" data-id="${esc(a.id)}">copiar</button>`:''}</div>`:''}</td><td class="sm mu" style="white-space:pre-wrap">${esc(a.obs||'')}</td><td class="num"><button class="btn g s" data-act="edit-conta" data-id="${esc(a.id)}">Editar</button></td></tr>`).join('')}</tbody></table></div>`;
 }
 let fPlat='';
 function vContas(){
@@ -926,7 +927,7 @@ function vResTend(p){
   ${A(r.hashtags).length?`<h4>Hashtags</h4><p>${A(r.hashtags).map(h=>`<span class="tag">${esc(String(h).startsWith('#')?h:'#'+h)}</span>`).join(' ')}</p>`:''}
   ${A(r.datas).length?`<h4>Datas e oportunidades</h4><ul>${A(r.datas).map(x=>`<li><b>${esc(x.data)}:</b> ${esc(x.tema)}</li>`).join('')}</ul>`:''}
   ${A(r.anuncios).length?`<h4>Ângulos de anúncio</h4>${A(r.anuncios).map(x=>`<div class="tdc"><b>${esc(x.angulo)}</b>${x.publico?` <span class="sm mu">· ${esc(x.publico)}</span>`:''}<p class="sm">${esc(x.copy||'')}</p></div>`).join('')}`:''}
-  ${A(r.fontes).length?`<h4>Fontes</h4><ul class="sm">${A(r.fontes).filter(f=>/^https:\/\//i.test(f.url||'')).map(f=>`<li><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.titulo||f.url)}</a></li>`).join('')}</ul>`:''}
+  ${A(r.fontes).length?`<h4>Fontes</h4><ul class="sm">${A(r.fontes).filter(f=>/^https:\/\//i.test(f.url||'')).map(f=>`<li><a href="${esc(urlOk(f.url))}" target="_blank" rel="noopener">${esc(f.titulo||f.url)}</a></li>`).join('')}</ul>`:''}
   <div class="bar" style="margin-top:12px"><button class="btn g s" data-act="td-copiar">Copiar tudo</button></div></div>`;
 }
 async function buscarTendencias(d){
@@ -1228,7 +1229,7 @@ function vProspeccao(){
     <div class="meta">${l.telefone||l.whatsapp?`<span class="tag ok">${esc(l.whatsapp||l.telefone)}</span>`:'<span class="tag">sem telefone</span>'}${l.site?'<span class="tag">tem site</span>':'<span class="tag wa">sem site</span>'}${l.instagram?'<span class="tag">Instagram</span>':''}<span class="tag pri">${esc(l.servico||'')}</span></div>
     ${l.oportIA?`<p class="sm" style="margin:8px 0 0">${esc(l.oportIA)}</p>`:''}
     <details class="sm"><summary>Mensagem sugerida${l.msg?' (IA)':''}</summary><p style="white-space:pre-wrap;margin:6px 0">${esc(msg)}</p></details>
-    <div class="bar" style="margin-top:8px">${no?'<span class="tag ok">✓ já está no CRM</span>':`<button class="btn s" data-act="pr-add" data-id="${esc(l.oid)}">+ CRM</button>`}${wa?`<a class="btn g s" href="https://wa.me/${wa}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a>`:''}${/^https:\/\//i.test(l.site)?`<a class="btn g s" href="${esc(l.site)}" target="_blank" rel="noopener">Site</a>`:''}<a class="btn g s" href="${esc(mapa)}" target="_blank" rel="noopener">Mapa</a></div></div>`}).join('')}</div>
+    <div class="bar" style="margin-top:8px">${no?'<span class="tag ok">✓ já está no CRM</span>':`<button class="btn s" data-act="pr-add" data-id="${esc(l.oid)}">+ CRM</button>`}${wa?`<a class="btn g s" href="https://wa.me/${wa}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a>`:''}${/^https:\/\//i.test(l.site)?`<a class="btn g s" href="${esc(urlOk(l.site))}" target="_blank" rel="noopener">Site</a>`:''}<a class="btn g s" href="${esc(urlOk(mapa))}" target="_blank" rel="noopener">Mapa</a></div></div>`}).join('')}</div>
   <p class="sm mu">Dados do OpenStreetMap: nem toda empresa tem telefone ou Instagram cadastrado. Confira no mapa antes de entrar em contato.</p>`
   :(!prosp.busy&&!prosp.erro?'<div class="empty">Escolha um nicho e uma cidade e clique em “Buscar empresas”.</div>':'')}`;
 }
@@ -1316,7 +1317,7 @@ function verArq(id){
   const a=S.arquivos.find(x=>x.id===id);if(!a)return;const u=urlArq(a);if(a.tipo==='html')setTimeout(async()=>{const f=$('#pvf');if(!f)return;try{f.srcdoc=await (await fetch(u)).text()}catch(e){f.srcdoc='<p style="font:14px sans-serif;padding:20px">Não foi possível carregar o arquivo.</p>'}},0);
   let body=a.tipo==='foto'?`<img src="${esc(u)}" alt="${esc(a.nome)}">`:a.tipo==='vídeo'?`<video src="${esc(u)}" controls playsinline></video>`:a.tipo==='pdf'?`<iframe src="${esc(u)}" title="${esc(a.nome)}"></iframe>`:(a.tipo==='html'||(a.tipo==='link'&&/^https:\/\//i.test(u)))?`<div class="pvw"><button class="btn g s" data-act="pv-tam" data-t="pc">Computador</button><button class="btn g s" data-act="pv-tam" data-t="cel">Celular</button>${a.tipo==='link'?`<span class="sm mu" style="align-self:center">Se o site não aparecer, ele bloqueia pré-visualização: use “Abrir”.</span>`:''}</div><iframe class="pvf" id="pvf" title="Pré-visualização de ${esc(a.nome)}" sandbox="allow-scripts allow-forms allow-popups"${a.tipo==='link'?` src="${esc(u)}"`:''}></iframe>`:`<div class="empty">${a.tipo==='link'?'Link externo':'Arquivo '+esc((a.tipo||'').toUpperCase())}<br><span class="sm">${esc(a.nome)}</span></div>`;
   const link=a.tipo==='link'?(/^https:\/\//i.test(u)?u:''):u;
-  abrir(`<h2>${esc(a.nome)}</h2><p class="mu sm" style="margin-top:-8px">${esc(cliNome(a.clienteId))}${a.trabalhoId&&trab(a.trabalhoId)?' · '+esc(trab(a.trabalhoId).titulo):''}${a.tamanho?' · '+(a.tamanho/1048576).toFixed(1)+' MB':''} · ${esc(fd(a.criado))}</p><div class="viewer">${body}</div><div class="ft"><button class="btn d" data-act="del-arq" data-id="${esc(a.id)}" style="margin-right:auto">Excluir</button>${link?`<a class="btn g" href="${esc(link)}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Abrir em nova aba</a>`:''}<button class="btn" data-act="fechar">Fechar</button></div>`,true);
+  abrir(`<h2>${esc(a.nome)}</h2><p class="mu sm" style="margin-top:-8px">${esc(cliNome(a.clienteId))}${a.trabalhoId&&trab(a.trabalhoId)?' · '+esc(trab(a.trabalhoId).titulo):''}${a.tamanho?' · '+(a.tamanho/1048576).toFixed(1)+' MB':''} · ${esc(fd(a.criado))}</p><div class="viewer">${body}</div><div class="ft"><button class="btn d" data-act="del-arq" data-id="${esc(a.id)}" style="margin-right:auto">Excluir</button>${link?`<a class="btn g" href="${esc(urlOk(link))}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Abrir em nova aba</a>`:''}<button class="btn" data-act="fechar">Fechar</button></div>`,true);
 }
 function exemplo(){
   const h=new Date(),d=n=>{const x=new Date(h);x.setDate(x.getDate()+n);return dstr(x)};const iso=new Date().toISOString();
@@ -1444,7 +1445,7 @@ function abrirAssinatura(id){
   if(A&&A.id){
     abrir(`<h2>Assinatura – ${esc(cliNome(o.clienteId))}</h2><p class="sm mu" style="margin-top:-6px">Enviado em ${esc(fd(A.enviadoEm))} pelo Autentique. ${o.status==='assinado'?'<span class="tag ok">Assinado por todos</span>':''}</p>
     <div id="asLista">${(A.signatarios||[]).map(s=>linhaSig(s,o)).join('')}</div>
-    ${A.pdfAssinado&&/^https:\/\//.test(A.pdfAssinado)?`<p><a class="btn" href="${esc(A.pdfAssinado)}" target="_blank" rel="noopener">Baixar PDF assinado</a></p>`:''}
+    ${A.pdfAssinado&&/^https:\/\//.test(A.pdfAssinado)?`<p><a class="btn" href="${esc(urlOk(A.pdfAssinado))}" target="_blank" rel="noopener">Baixar PDF assinado</a></p>`:''}
     <div class="ft"><button class="btn g" data-act="fechar">Fechar</button><button class="btn" data-act="as-status" data-id="${esc(o.id)}">Atualizar status</button></div>`);
     return;
   }

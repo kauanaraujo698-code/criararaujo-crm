@@ -26,6 +26,7 @@ function textoDe(p: Record<string, any>): string {
   if (m.contactMessage) return "[contato]";
   return p.hasMedia ? "[mídia]" : "";
 }
+const DONOS = (Deno.env.get("CRM_DONOS") || "3ae26244-1f4c-4b94-998f-bd39fabe914e").split(",").map((x) => x.trim());
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
@@ -33,6 +34,7 @@ Deno.serve(async (req) => {
     const u = await fetch(`${Deno.env.get("SUPABASE_URL")}/auth/v1/user`, { headers: { Authorization: req.headers.get("Authorization") || "", apikey: Deno.env.get("SUPABASE_ANON_KEY") || "" } });
     if (!u.ok) return json({ error: "Entre na sua conta do CRM." }, 401);
     const user = await u.json();
+    if (!DONOS.includes(user.id)) return json({ error: "Acesso não autorizado." }, 403);
     const base = (Deno.env.get("WAHA_URL") || "").replace(/\/+$/, "");
     const key = Deno.env.get("WAHA_API_KEY") || "";
     if (!base || !key) return json({ configurado: false, error: "Configure os segredos WAHA_URL e WAHA_API_KEY no Supabase." });

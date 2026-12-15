@@ -3,12 +3,15 @@
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const API = "https://api.autentique.com.br/v2/graphql";
 const SIG = "public_id name email action { name } link { short_link } signed { created_at } rejected { created_at } viewed { created_at }";
+const DONOS = (Deno.env.get("CRM_DONOS") || "3ae26244-1f4c-4b94-998f-bd39fabe914e").split(",").map((x) => x.trim());
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
   try {
     const u = await fetch(`${Deno.env.get("SUPABASE_URL")}/auth/v1/user`, { headers: { Authorization: req.headers.get("Authorization") || "", apikey: Deno.env.get("SUPABASE_ANON_KEY") || "" } });
     if (!u.ok) return json({ error: "Entre na sua conta do CRM." }, 401);
+    const quem = await u.json();
+    if (!DONOS.includes(quem.id)) return json({ error: "Acesso não autorizado." }, 403);
     const token = Deno.env.get("AUTENTIQUE_TOKEN");
     if (!token) return json({ error: "Configure o segredo AUTENTIQUE_TOKEN no Supabase (chave da API do Autentique).", semChave: true }, 400);
     const corpo = await req.json();

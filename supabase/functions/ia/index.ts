@@ -8,6 +8,7 @@ const cors = {
 const MODELOS = (Deno.env.get("GEMINI_MODEL") || "gemini-flash-lite-latest,gemini-3.5-flash-lite,gemini-3.1-flash-lite")
   .split(",").map((s) => s.trim()).filter(Boolean);
 
+const DONOS = (Deno.env.get("CRM_DONOS") || "3ae26244-1f4c-4b94-998f-bd39fabe914e").split(",").map((x) => x.trim());
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const json = (o: unknown, s = 200) =>
@@ -17,6 +18,8 @@ Deno.serve(async (req) => {
       headers: { Authorization: req.headers.get("Authorization") || "", apikey: Deno.env.get("SUPABASE_ANON_KEY") || "" },
     });
     if (!u.ok) return json({ error: "Entre na sua conta do CRM para usar a IA." }, 401);
+    const quem = await u.json();
+    if (!DONOS.includes(quem.id)) return json({ error: "Acesso não autorizado." }, 403);
     const key = Deno.env.get("GEMINI_API_KEY");
     if (!key) return json({ error: "A chave GEMINI_API_KEY ainda não foi configurada nos segredos do Supabase." }, 500);
     const corpo = await req.json();
