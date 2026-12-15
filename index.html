@@ -430,6 +430,12 @@ td.num b,.li b,.hjt b,td b{font-weight:700}
 .hd h2{font:600 clamp(26px,3vw,34px)/1.15 Oswald,Inter,sans-serif;letter-spacing:0}
 .hjc b{font-family:Oswald,Inter,sans-serif;font-size:16px;font-weight:600}
 td.num,.li .num{font-weight:700;font-size:15px}
+.rtot{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--ln);border-radius:12px;overflow:hidden;margin:2px 0 14px;background:#0e0e0f}
+.rtot>div{padding:14px 18px;border-left:1px solid var(--ln)}.rtot>div:first-child{border-left:0}
+.rtot small{display:block;font-size:12.5px;color:var(--mu);font-weight:600}
+.rtot b{display:block;font:600 clamp(26px,2.6vw,34px)/1.1 Oswald,Inter,sans-serif;margin-top:6px;white-space:nowrap}
+.rtot .dest b{color:var(--pri)}.rtot .atr b{color:var(--bad)}
+@media(max-width:900px){.rtot{grid-template-columns:1fr 1fr}.rtot>div:nth-child(3){border-left:0}.rtot>div:nth-child(n+3){border-top:1px solid var(--ln)}}
 </style>
 <div class="ov-bg" id="ov"><div class="md" id="md" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="tbtn" hidden>Desfazer</button></div>
@@ -586,7 +592,7 @@ function painelReceber(){
   const tot=L.reduce((s,x)=>s+x.aReceber,0),tv=L.reduce((s,x)=>s+x.vencido,0),tc=L.reduce((s,x)=>s+x.contratado,0),tr=L.reduce((s,x)=>s+x.recebido,0);
   if(!L.length)return `<div class="pn" style="margin-bottom:16px"><h3>Valor em trabalhos</h3><p class="mu sm" style="margin:0">Nenhum trabalho com valor cadastrado. Preencha o “Valor do trabalho” nos trabalhos.</p></div>`;
   return `<div class="pn" style="margin-bottom:16px"><h3>Valor em trabalhos por cliente <a href="#pagamentos" class="sm">ver pagamentos</a></h3>
-  <div class="bar" style="gap:18px;margin:-2px 0 10px"><div><small class="mu">Valor em trabalhos</small><div style="font-size:24px;font-weight:800">${esc(money(tc))}</div></div><div><small class="mu">Já recebido</small><div style="font-size:24px;font-weight:800">${esc(money(tr))}</div></div><div><small class="mu">Total a receber</small><div style="font-size:24px;font-weight:800">${esc(money(tot))}</div></div><div><small class="mu">Em atraso</small><div style="font-size:24px;font-weight:800;color:${tv?'var(--bad)':'inherit'}">${esc(money(tv))}</div></div></div>
+  <div class="rtot"><div><small>Valor em trabalhos</small><b>${esc(money(tc))}</b></div><div><small>Já recebido</small><b>${esc(money(tr))}</b></div><div class="dest"><small>Total a receber</small><b>${esc(money(tot))}</b></div><div${tv?' class="atr"':''}><small>Em atraso</small><b>${esc(money(tv))}</b></div></div></div>
   <table class="stack"><thead><tr><th>Cliente</th><th>Valor dos trabalhos</th><th>Já recebido</th><th>A receber</th><th>Em atraso</th><th>Próx. vencimento</th></tr></thead><tbody>
   ${L.map(x=>`<tr><td data-l="Cliente"><a href="#c-${esc(x.c.id)}"><b>${esc(x.c.nome)}</b></a>${x.nT?`<div class="sm mu">${x.nT} trabalho(s) com saldo</div>`:''}</td><td data-l="Valor dos trabalhos" class="num">${esc(money(x.contratado))}</td><td data-l="Já recebido" class="num">${esc(money(x.recebido))}</td><td data-l="A receber" class="num"><b>${esc(money(x.aReceber))}</b></td><td data-l="Em atraso" class="num" style="color:${x.vencido?'var(--bad)':'inherit'}">${esc(money(x.vencido))}</td><td data-l="Próx. vencimento">${x.prox?esc(fd(x.prox)):'—'}</td></tr>`).join('')}
   </tbody></table></div>`;
