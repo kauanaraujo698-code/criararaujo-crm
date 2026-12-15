@@ -55,6 +55,7 @@ nav.side a.sub{display:none;min-height:34px;padding:7px 12px 7px 40px;font-size:
 @media(max-width:760px){.minbtn{display:none}}
 .chatin{flex-wrap:wrap}.waemo{position:relative}.emop{position:absolute;bottom:42px;left:0;z-index:6;background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:8px;display:grid;grid-template-columns:repeat(8,34px);gap:2px;box-shadow:0 8px 24px #0008}.emop button{background:none;border:0;font-size:20px;cursor:pointer;border-radius:6px;padding:4px}.emop button:hover{background:var(--zn)}
 .wafu{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start;padding:8px 14px;border-top:1px solid var(--ln)}.wafuc{text-align:left;background:var(--zn);border:1px solid var(--ln);color:inherit;border-radius:10px;padding:8px 10px;cursor:pointer;font:inherit;font-size:13px;max-width:100%;flex:1 1 220px}.wafuc:hover{border-color:var(--pri)}
+.wafub{display:block;background:var(--pn);border-radius:8px;padding:5px 8px;margin-top:5px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -1528,7 +1529,7 @@ function vWhatsApp(){
     <div class="walist">${L.length?L.map(c=>`<button class="wac${c.chatId===wa.atual?' on':''}" data-act="wa-abrir" data-id="${esc(c.chatId)}"><div class="wan"><b>${esc(c.nome||c.numero||'Contato')}</b><span>${esc(hora(c.ultimaEm))}</span></div><div class="wau"><span>${c.ultimaDe==='eu'?'Você: ':''}${esc(String(c.ultima||'').slice(0,60))}</span>${c.naoLidas?`<i>${c.naoLidas}</i>`:''}</div>${(c.etiquetas||[]).length?`<div class="wat">${c.etiquetas.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}</button>`).join(''):'<p class="mu sm" style="padding:10px">Nenhuma conversa ainda. Quando alguém mandar mensagem, ela aparece aqui.</p>'}</div>
   </aside><section class="wam">${at?`<header class="wah"><button class="ic wavolta" data-act="wa-voltar" aria-label="Voltar">←</button><div style="flex:1;min-width:0"><b>${esc(at.nome||at.numero)}</b><div class="sm mu">${esc(at.numero?'+'+at.numero:'')} · ${at.clienteId&&cli(at.clienteId)?'<span style="color:var(--ok)">no CRM</span>':'fora do CRM'}</div></div><button class="btn g s wadbtn" data-act="wa-det">Detalhes</button></header>
     <div class="wamsgs" id="waMsgs">${wa.msgs.length?wa.msgs.map(m=>`<div class="msg ${m.de==='eu'?'user':'assistant'}"><div class="bub">${md(m.texto||'')}<div class="wahr">${esc(hora(m.em))}</div></div></div>`).join(''):'<p class="mu sm">Sem mensagens carregadas.</p>'}</div>
-    <div id="waFu">${waFuHTML()}</div><form id="waForm" class="chatin"><div class="waemo"><button type="button" class="ic" data-act="wa-emo" aria-label="Emojis" title="Emojis">😊</button>${wa.emo?`<div class="emop">${EMOJIS.map(x=>`<button type="button" data-act="wa-emoi" data-e="${x}">${x}</button>`).join('')}</div>`:''}</div><button type="button" class="btn g s" data-act="wa-fu" title="Sugerir follow-up com IA">✨ Follow-up</button><textarea id="waTxt" data-keep rows="2" placeholder="Escreva uma resposta…"></textarea><button class="btn" type="submit"${wa.enviando?' disabled':''}>Enviar</button></form>`:'<div class="empty" style="margin:auto">Escolha uma conversa.</div>'}</section>${at?`<aside class="wad">${waDet(at,tags)}</aside>`:''}</div>`;
+    <div id="waFu">${waFuHTML()}</div><form id="waForm" class="chatin"><div class="waemo"><button type="button" class="ic" data-act="wa-emo" aria-label="Emojis" title="Emojis">😊</button>${wa.emo?`<div class="emop">${EMOJIS.map(x=>`<button type="button" data-act="wa-emoi" data-e="${x}">${x}</button>`).join('')}</div>`:''}</div><button type="button" class="btn g s" data-act="wa-fu" title="Sugerir follow-up com IA">✨ Follow-up</button><textarea id="waTxt" data-keep rows="3" placeholder="Escreva uma resposta… (linha em branco = mensagem separada)"></textarea><button class="btn" type="submit"${wa.enviando?' disabled':''}>Enviar</button></form>`:'<div class="empty" style="margin:auto">Escolha uma conversa.</div>'}</section>${at?`<aside class="wad">${waDet(at,tags)}</aside>`:''}</div>`;
 }
 document.addEventListener('click',async e=>{
   const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
@@ -1545,8 +1546,8 @@ document.addEventListener('click',async e=>{
 document.addEventListener('submit',async e=>{
   if(e.target.id==='waTagForm'){e.preventDefault();const v=$('#waTagNova').value.trim();const at=wa.chats.find(x=>x.chatId===wa.atual);if(v&&at&&!(at.etiquetas||[]).includes(v))waSalvarChat(wa.atual,{etiquetas:[...(at.etiquetas||[]),v]})}
   if(e.target.id==='waForm'){e.preventDefault();const t=$('#waTxt');const v=t.value.trim();if(!v||!wa.atual||wa.enviando)return;wa.enviando=true;
-    wa.msgs.push({de:'eu',texto:v,em:new Date().toISOString(),id:'tmp'+Date.now()});t.value='';render();const c=$('#waMsgs');if(c)c.scrollTop=c.scrollHeight;
-    try{await chamarFn('whatsapp',{acao:'enviar',chatId:wa.atual,texto:v});await waRegistrar(wa.atual,v)}catch(err){toast('Não enviado: '+(err.message||err));const tt=$('#waTxt');if(tt)tt.value=v}
+    v.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean).forEach((x,k)=>wa.msgs.push({de:'eu',texto:x,em:new Date().toISOString(),id:'tmp'+Date.now()+k}));t.value='';render();const c=$('#waMsgs');if(c)c.scrollTop=c.scrollHeight;
+    try{const partes=v.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);for(let k=0;k<partes.length;k++){if(k)await new Promise(r=>setTimeout(r,900));await chamarFn('whatsapp',{acao:'enviar',chatId:wa.atual,texto:partes[k]});await waRegistrar(wa.atual,partes[k])}}catch(err){toast('Não enviado: '+(err.message||err));const tt=$('#waTxt');if(tt)tt.value=v}
     wa.enviando=false;setTimeout(()=>waTick(false),1200)}
 });
 function waDet(at,tags){
@@ -1649,29 +1650,32 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
 const EMOJIS='😊 😂 🤣 😅 😉 😍 🥰 😎 🤩 🙏 👏 🙌 👍 👊 💪 🔥 ✨ 🚀 💡 📈 🎯 ✅ 📅 📞 💬 👀 🤝 🎉 ❤️ 💛 🍔 🍟 🍕 🍰 🦷 💈 🏠 📸 🎬 💻'.split(' ');
 let waFu={chat:'',lista:[],carregando:false,erro:''};
 function waFuHTML(){if(waFu.chat!==wa.atual||(!waFu.lista.length&&!waFu.carregando&&!waFu.erro))return '';
-  return `<div class="wafu">${waFu.carregando?'<span class="sm mu">Pensando em follow-ups…</span>':waFu.erro?`<span class="sm" style="color:var(--bad)">${esc(waFu.erro)}</span>`:waFu.lista.map((f,i)=>`<button type="button" class="wafuc" data-act="wa-fuuse" data-i="${i}"><span class="tag pri">${esc(f.tom||'')}</span> ${esc(f.texto)}</button>`).join('')}<button type="button" class="ic" data-act="wa-fux" aria-label="Fechar sugestões">✕</button></div>`}
+  return `<div class="wafu">${waFu.carregando?'<span class="sm mu">Pensando em follow-ups…</span>':waFu.erro?`<span class="sm" style="color:var(--bad)">${esc(waFu.erro)}</span>`:waFu.lista.map((f,i)=>`<button type="button" class="wafuc" data-act="wa-fuuse" data-i="${i}"><span class="tag pri">${esc(f.tom||'')}</span>${f.partes.map(t=>`<span class="wafub">${esc(t)}</span>`).join('')}</button>`).join('')}<button type="button" class="ic" data-act="wa-fux" aria-label="Fechar sugestões">✕</button></div>`}
 async function waSugerir(){const at=wa.chats.find(x=>x.chatId===wa.atual);if(!at)return;
   waFu={chat:wa.atual,lista:[],carregando:true,erro:''};render();
   const c=at.clienteId&&cli(at.clienteId);
   const hist=wa.msgs.slice(-25).map(m=>`[${new Date(m.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}] ${m.de==='eu'?'EU (Criar Araújo)':'CLIENTE'}: ${m.texto}`).join('\n');
   const ult=wa.msgs[wa.msgs.length-1];const dias=ult?Math.round((Date.now()-new Date(ult.em))/864e5):0;
-  const sys='Você é o vendedor da Criar Araújo (agência de marketing de Campinas: tráfego pago, social media, audiovisual, sites e sistemas). Escreve follow-ups de WhatsApp em português do Brasil, curtos (1 a 3 frases), naturais, como gente de verdade escreve no WhatsApp, com emojis quando combinar. Nunca invente preços, prazos ou promessas que não estejam na conversa.';
+  const sys=`Você é o Kauan, dono da Criar Araújo (marketing em Campinas: tráfego pago, social media, vídeo, sites). Você escreve no WhatsApp do jeito que uma pessoa real escreve no celular: frases curtas, informal, português do Brasil falado, pode usar "vc", "tá", "blz", "kkk" quando combinar, emoji só às vezes e no lugar certo.
+PROIBIDO soar como IA ou robô de vendas: nada de "Espero que esteja bem", "Gostaria de saber", "Fico à disposição", "Atenciosamente", "Não hesite", "solução", "alavancar", "potencializar", travessões, listas, ponto e vírgula ou frases perfeitinhas. Não comece todas com "Oi". Não invente preço, prazo ou promessa que não está na conversa.
+Cada follow-up é dividido em 1 a 3 mensagens curtas (como alguém manda em sequência no WhatsApp), cada uma com no máximo ~15 palavras.`;
   const p=`Contato: ${at.nome||''}${c?` (cliente no CRM, etapa: ${lab(ETAPAS,c.etapa||'lead')}${c.valor?', valor '+money(c.valor):''})`:''}.
 Última mensagem há ${dias} dia(s), enviada por ${ult?(ult.de==='eu'?'mim':'o cliente'):'—'}.
 Etiquetas: ${(at.etiquetas||[]).join(', ')||'nenhuma'}.
 Conversa (mais recente no fim):
 ${hist||'(sem mensagens)'}
 
-Crie 4 follow-ups diferentes que façam sentido para ESTE momento da conversa, variando o tom conforme a situação: um leve/descontraído, um engraçado (sem forçar), um objetivo e um direto (com próxima ação clara, ex.: marcar conversa, mandar proposta). Responda só JSON: {"sugestoes":[{"tom":"Leve","texto":"..."},...]}`;
+Escreva 4 follow-ups para ESTE momento da conversa, um de cada tom: Leve, Engraçado (sem forçar), Objetivo, Direto (com próxima ação clara, ex.: marcar uma call, mandar a proposta). Retome algo específico do que foi falado.
+Responda só JSON: {"sugestoes":[{"tom":"Leve","partes":["msg 1","msg 2"]},...]}`;
   try{const raw=await iaChamar([{role:'user',content:p}],{system:sys,max:1200,formato:'json'});
     const j=lerJSON(raw)||{};
-    waFu.lista=(j.sugestoes||[]).filter(x=>x&&x.texto).slice(0,5);if(!waFu.lista.length)throw new Error('sem sugestões')}
+    waFu.lista=(j.sugestoes||[]).map(x=>({tom:x.tom,partes:(Array.isArray(x.partes)?x.partes:String(x.texto||'').split(/\n\s*\n/)).map(t=>String(t).trim()).filter(Boolean).slice(0,3)})).filter(x=>x.partes.length).slice(0,5);if(!waFu.lista.length)throw new Error('sem sugestões')}
   catch(e){waFu.erro='Não deu para sugerir agora: '+(e.message||e)}
   waFu.carregando=false;render()}
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
   if(a==='wa-fu')waSugerir();
   if(a==='wa-fux'){waFu={chat:'',lista:[],carregando:false,erro:''};render()}
-  if(a==='wa-fuuse'){const f=waFu.lista[+el.dataset.i];const t=$('#waTxt');if(f&&t){t.value=f.texto;t.focus()}}
+  if(a==='wa-fuuse'){const f=waFu.lista[+el.dataset.i];const t=$('#waTxt');if(f&&t){t.value=f.partes.join('\n\n');t.focus()}}
   if(a==='wa-emo'){wa.emo=!wa.emo;render()}
   if(a==='wa-emoi'){const t=$('#waTxt');if(t){const i=t.selectionStart??t.value.length;t.value=t.value.slice(0,i)+el.dataset.e+t.value.slice(t.selectionEnd??i);t.focus();t.selectionStart=t.selectionEnd=i+el.dataset.e.length}}
 });
