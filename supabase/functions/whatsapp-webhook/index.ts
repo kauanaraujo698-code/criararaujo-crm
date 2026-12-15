@@ -96,7 +96,24 @@ Deno.serve(async (req) => {
       const cliente = (await ler(user, "clientes")).find((c) => String(c.data.telefone || "").replace(/\D/g, "").endsWith(fim));
       if (cliente) chat.clienteId = cliente.id;
     }
+    // Mensagem do WhatsApp pessoal do dono para o número do CRM → assistente responde com dados do CRM.
+    let assistente = false;
+    if (!fromMe && numero) {
+      const cfg = (await ler(user, "config"))[0]?.data as Record<string, any> | undefined;
+      const z = cfg?.zap;
+      if (z?.assistente && String(z.numero || "").replace(/\D/g, "").slice(-8) === String(numero).slice(-8)) {
+        assistente = true; chat.naoLidas = 0; chat.etiquetas = [...new Set([...((chat.etiquetas as string[]) || []), "Assistente"])];
+      }
+    }
     await gravar(user, "wa_chats", chatId, chat);
+    if (assistente) {
+      const tok = (await ler(user, "ag_cron", "token"))[0]?.data?.token;
+      if (tok) {
+        const tarefa = fetch(`${SB}/functions/v1/avisos`, { method: "POST", headers: { "Content-Type": "application/json", "x-agente": String(tok) }, body: JSON.stringify({ acao: "perguntar", texto }), signal: AbortSignal.timeout(90000) }).catch((e) => console.error("assistente", e));
+        const ER = (globalThis as any).EdgeRuntime;
+        if (ER?.waitUntil) ER.waitUntil(tarefa); else await tarefa;
+      }
+    }
     return ok();
   } catch (e) {
     console.error("webhook", e);

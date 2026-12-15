@@ -70,6 +70,85 @@ async function enviarTodos(msgs: Record<string, unknown>[], log: string[]) {
   log.push(`${msgs.length} aviso(s) para ${subs.length} aparelho(s)`);
 }
 
+// ---------- WhatsApp pessoal (avisos + assistente) ----------
+async function waha(path: string, init: RequestInit = {}) {
+  const base = (Deno.env.get("WAHA_URL") || "").replace(/\/+$/, ""), key = Deno.env.get("WAHA_API_KEY") || "";
+  const r = await fetch(base + path, { ...init, headers: { "X-Api-Key": key, "Content-Type": "application/json", Accept: "application/json" }, signal: AbortSignal.timeout(25000) });
+  return { ok: r.ok, j: await r.json().catch(() => ({})) as Record<string, any> };
+}
+const soDig = (x: unknown) => String(x || "").replace(/\D/g, "");
+async function zapChat(cfg: Record<string, any>) {
+  let num = soDig(cfg.zap?.numero).replace(/^0+/, ""); if (!num) return "";
+  if (!num.startsWith("55")) num = "55" + num;
+  const st = (await ler("push_estado", "&id=eq.zap"))[0]?.data || {};
+  if (st.numero === num && st.chatId) return st.chatId as string;
+  for (const t of [num, num.length === 13 ? num.slice(0, 4) + num.slice(5) : num.slice(0, 4) + "9" + num.slice(4)]) {
+    const ex = await waha(`/api/contacts/check-exists?phone=${t}&session=default`);
+    if (ex.ok && ex.j.numberExists !== false) { const c = String(ex.j.chatId || t + "@c.us").replace(/@s\.whatsapp\.net$/, "@c.us"); await gravar("push_estado", "zap", { numero: num, chatId: c }); return c; }
+  }
+  return "";
+}
+async function zapEnviar(cfg: Record<string, any>, texto: string) {
+  const chatId = await zapChat(cfg); if (!chatId) throw new Error("WhatsApp pessoal não encontrado");
+  const r = await waha(`/api/sendText`, { method: "POST", body: JSON.stringify({ session: "default", chatId, text: texto.slice(0, 4000) }) });
+  if (!r.ok) throw new Error("WhatsApp: " + JSON.stringify(r.j).slice(0, 120));
+  const x = r.j, id = typeof x.id === "string" ? x.id : (x.id?._serialized || (x.key?.id && `true_${x.key.remoteJid}_${x.key.id}`) || "crm_" + Date.now().toString(36));
+  await gravar("wa_msgs", String(id).replace(/@s\.whatsapp\.net/, "@c.us"), { chatId, de: "eu", texto, em: new Date().toISOString(), crm: true });
+}
+const MODELOS = (Deno.env.get("GEMINI_MODEL") || "gemini-flash-lite-latest,gemini-3.5-flash-lite,gemini-3.1-flash-lite").split(",").map((s) => s.trim()).filter(Boolean);
+async function gemini(system: string, user: string) {
+  const key = Deno.env.get("GEMINI_API_KEY"); if (!key) throw new Error("sem IA");
+  for (const m of MODELOS) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, signal: AbortSignal.timeout(40000),
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: user }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 2048 } }) }).catch(() => null);
+    if (!r || !r.ok) continue;
+    const j = await r.json().catch(() => ({}));
+    const t = (j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("").trim();
+    if (t) return t;
+  }
+  throw new Error("IA indisponível");
+}
+async function retrato() {
+  const { dia } = br(), mes = dia.slice(0, 7);
+  const [cfgR, cli, trabs, pags, agenda, desp, posts, avs, fila, chats, contratos, briefs] = await Promise.all(["config", "clientes", "trabalhos", "pagamentos", "agenda", "despesas", "posts", "avaliacoes", "ag_fila", "wa_chats", "contratos", "briefings"].map((c) => ler(c)));
+  const cfg = cfgR[0]?.data || {};
+  const cols: string[][] = Array.isArray(cfg.colunas) && cfg.colunas.length ? cfg.colunas : [["afazer", "Pré-produção"], ["andamento", "Gravação / produção"], ["revisao", "Edição / revisão"], ["concluido", "Entregue"]];
+  const nome = (id: string) => cli.find((c) => c.id === id)?.data?.nome || "—";
+  const v = (x: unknown) => Number(x) || 0;
+  const recMes = pags.filter((p) => p.data.status === "pago" && String(p.data.pagoEm || p.data.vencimento || "").startsWith(mes)).reduce((s, p) => s + v(p.data.valor), 0);
+  const despMes = desp.filter((d) => d.data.recorrente === "mensal" ? String(d.data.data || "").slice(0, 7) <= mes : String(d.data.data || "").startsWith(mes)).reduce((s, d) => s + v(d.data.valor), 0);
+  const L: string[] = [`HOJE: ${dia} (${br().wd})`, `FINANCEIRO DO MÊS: recebido ${money(recMes)}; despesas ${money(despMes)}; lucro ${money(recMes - despMes)}`];
+  L.push("PAGAMENTOS EM ABERTO (cliente | descrição | valor | vencimento):", ...pags.filter((p) => p.data.status !== "pago").sort((a, b) => String(a.data.vencimento).localeCompare(String(b.data.vencimento))).slice(0, 60).map((p) => `- ${nome(p.data.clienteId)} | ${p.data.descricao || ""} | ${money(p.data.valor)} | ${fd(p.data.vencimento)}${p.data.vencimento && p.data.vencimento < dia ? " (ATRASADO)" : ""}`));
+  L.push("AGENDA (próximos 14 dias e últimos 3):", ...agenda.filter((e) => e.data.data && e.data.data >= addD(dia, -3) && e.data.data <= addD(dia, 14)).sort((a, b) => (a.data.data + (a.data.hora || "")).localeCompare(b.data.data + (b.data.hora || ""))).map((e) => `- ${fd(e.data.data)} ${e.data.hora || ""} | ${e.data.titulo}${e.data.clienteId ? " | " + nome(e.data.clienteId) : ""}${e.data.local ? " | " + e.data.local : ""}`));
+  L.push("TRABALHOS (título | cliente | etapa | prazo | valor):", ...trabs.slice(0, 80).map((t) => `- ${t.data.titulo} | ${nome(t.data.clienteId)} | ${(cols.find((c) => c[0] === t.data.status) || cols[0])[1]} | ${t.data.prazo ? fd(t.data.prazo) : "sem prazo"} | ${money(t.data.valor)}`));
+  const ET: Record<string, string> = { lead: "Lead", contato: "Contato feito", proposta: "Proposta enviada", negociacao: "Negociação", fechado: "Cliente ativo", perdido: "Perdido" };
+  L.push("CLIENTES (nome | etapa do funil | telefone | origem):", ...cli.slice(0, 120).map((c) => `- ${c.data.nome} | ${ET[c.data.etapa] || c.data.etapa || "Lead"} | ${c.data.telefone || ""} | ${c.data.origem || ""}`));
+  L.push(`POSTS AGUARDANDO APROVAÇÃO: ${posts.filter((p) => p.data.status === "aprovacao").map((p) => p.data.titulo + " (" + nome(p.data.clienteId) + ")").join("; ") || "nenhum"}`);
+  L.push(`POSTS COM AJUSTE PEDIDO: ${posts.filter((p) => p.data.status === "ajustar").map((p) => p.data.titulo + " (" + nome(p.data.clienteId) + "): " + (p.data.comentario || "")).join("; ") || "nenhum"}`);
+  L.push(`AVALIAÇÕES: ${avs.map((a) => nome(a.data.clienteId) + " " + a.data.nota + "/10" + (a.data.comentario ? " “" + a.data.comentario + "”" : "")).join("; ") || "nenhuma"}`);
+  L.push(`BRIEFINGS RESPONDIDOS: ${briefs.filter((b) => b.data.respondidoEm).map((b) => nome(b.data.clienteId) + " em " + fd(b.data.respondidoEm)).join("; ") || "nenhum"}`);
+  L.push(`CONTRATOS: ${contratos.map((c) => (c.data.titulo || c.data.modelo || "Contrato") + " | " + nome(c.data.clienteId) + " | " + (c.data.status || "")).join("; ") || "nenhum"}`);
+  const ag = chats.filter((c) => c.data.agente);
+  L.push(`AGENTE DE PROSPECÇÃO: ${cfg.agente?.ativo ? "ligado" : "desligado"}; fila aguardando envio ${fila.filter((f) => f.data.status === "pronto").length}; para aprovar ${fila.filter((f) => f.data.status === "aprovar").length}; enviados no total ${fila.filter((f) => f.data.status === "enviado").length}; conversas: ${ag.map((c) => (c.data.nome || c.id.split("@")[0]) + " (" + c.data.agente + ")").join("; ") || "nenhuma"}`);
+  L.push(`WHATSAPP COM MENSAGENS NÃO LIDAS: ${chats.filter((c) => c.data.naoLidas > 0 && c.data.ultimaDe === "contato").slice(0, 20).map((c) => (c.data.clienteId ? nome(c.data.clienteId) : c.data.nome || c.id.split("@")[0]) + ": “" + String(c.data.ultima || "").slice(0, 80) + "”").join("; ") || "nenhuma"}`);
+  return { txt: L.join("\n").slice(0, 60000), cfg };
+}
+const addD = (d: string, n: number) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+async function perguntar(texto: string, log: string[]) {
+  const { txt, cfg } = await retrato();
+  if (!cfg.zap?.assistente) return;
+  let resp = "";
+  if (/^\s*(ajuda|menu|oi|ol[áa]|comandos)\s*[!?.]*$/i.test(texto)) resp = "Oi! Sou o assistente do seu CRM 🤖\n\nPergunte do seu jeito, por exemplo:\n• *agenda de hoje*\n• *quanto tenho a receber?*\n• *quem está atrasado?*\n• *prazos da semana*\n• *lucro do mês*\n• *como está o agente?*\n• *dados do cliente Lauro*\n• *resumo*";
+  else {
+    try {
+      resp = await gemini(`Você é o assistente do CRM da ${cfg.empresa?.razao || "Criar Araújo"} e conversa com o dono (${cfg.empresa?.rep || "Kauan"}) pelo WhatsApp dele. Responda SOMENTE com base nos DADOS abaixo; se a informação não estiver lá, diga que não encontrou no CRM. Nunca invente valores, datas ou nomes. Seja direto e prático: comece pela resposta, use *negrito* do WhatsApp para números e nomes importantes e listas com • quando houver vários itens. Sem markdown de títulos (#). Datas no formato dd/mm. Máximo de ~15 linhas, a não ser que peçam lista completa.\n\nDADOS DO CRM:\n${txt}`, texto);
+    } catch { resp = "Não consegui consultar a IA agora 😕 Tente de novo em alguns minutos. Enquanto isso, mande *resumo* que eu te passo o básico."; }
+    if (/^\s*resumo\s*$/i.test(texto) && /IA agora/.test(resp)) resp = txt.split("\n").slice(0, 25).join("\n");
+  }
+  await zapEnviar(cfg, resp);
+  log.push("assistente respondeu");
+}
+
 // ---------- tempo ----------
 function br() {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short", hour12: false }).formatToParts(new Date()).map((x) => [x.type, x.value]));
@@ -89,11 +168,11 @@ async function verificar(log: string[]) {
   const novo = (iso: unknown) => String(iso || "") > desde && String(iso || "") <= agora;
   for (const c of chats) {
     const d = c.data;
-    if (d.agente === "humano" && novo(d.agHumanoEm || d.ultimaEm) && !(est.hum || []).includes(c.id + d.ultimaEm)) { M.push({ t: "🙋 Agente precisa de você", b: `${d.nome || c.id.split("@")[0]}: ${String(d.ultima || "").slice(0, 90)}`, u: "#whatsapp", tag: "wah-" + c.id }); est.hum = [...(est.hum || []), c.id + d.ultimaEm].slice(-100); }
-    else if (d.clienteId && d.ultimaDe === "contato" && novo(d.ultimaEm) && d.agente !== "ativo") M.push({ t: "💬 " + (nome(d.clienteId) || d.nome), b: String(d.ultima || "").slice(0, 120), u: "#whatsapp", tag: "wa-" + c.id });
+    if (d.agente === "humano" && novo(d.agHumanoEm || d.ultimaEm) && !(est.hum || []).includes(c.id + d.ultimaEm)) { M.push({ t: "🙋 Agente precisa de você", b: `${d.nome || c.id.split("@")[0]}: ${String(d.ultima || "").slice(0, 90)}`, z: `O agente parou de responder *${d.nome || c.id.split("@")[0]}* e passou a conversa para você.\nÚltima mensagem do lead: “${String(d.ultima || "").slice(0, 200)}”\n👉 Responda pelo WhatsApp do CRM.`, u: "#whatsapp", tag: "wah-" + c.id }); est.hum = [...(est.hum || []), c.id + d.ultimaEm].slice(-100); }
+    else if (d.clienteId && d.ultimaDe === "contato" && novo(d.ultimaEm) && d.agente !== "ativo") M.push({ t: "💬 Mensagem de " + (nome(d.clienteId) || d.nome), b: String(d.ultima || "").slice(0, 120), z: `“${String(d.ultima || "").slice(0, 300)}”\n👉 Cliente do CRM aguardando resposta.`, u: "#whatsapp", tag: "wa-" + c.id });
   }
-  for (const e of agenda) if (String(e.id).startsWith("ag_") && novo(e.data.criado)) M.push({ t: "🤖 Agente marcou " + (/liga/i.test(e.data.titulo) ? "uma ligação" : "uma reunião"), b: `${e.data.titulo} · ${fd(e.data.data)}${e.data.hora ? " às " + e.data.hora : ""}`, u: "#agenda", tag: "agm-" + e.id });
-  for (const r of rasc) if (novo(r.data.criado)) M.push({ t: "🤖 Resposta para aprovar", b: `${r.data.nome || r.id}: “${String(r.data.lead || "").slice(0, 80)}”`, u: "#agente", tag: "rasc-" + r.id });
+  for (const e of agenda) if (String(e.id).startsWith("ag_") && novo(e.data.criado)) M.push({ t: "🤖 Agente marcou " + (/liga/i.test(e.data.titulo) ? "uma ligação" : "uma reunião"), b: `${e.data.titulo} · ${fd(e.data.data)}${e.data.hora ? " às " + e.data.hora : ""}`, z: `*${e.data.titulo}*\n📅 ${fd(e.data.data)}${e.data.hora ? " às " + e.data.hora : ""} (${e.data.duracao || 30} min)\n${e.data.obs ? "Resumo: " + String(e.data.obs).replace(/^Marcado pelo agente\.\s*/, "").slice(0, 300) + "\n" : ""}Já está na sua agenda e no Google Agenda.`, u: "#agenda", tag: "agm-" + e.id });
+  for (const r of rasc) if (novo(r.data.criado)) M.push({ t: "🤖 Resposta para aprovar", b: `${r.data.nome || r.id}: “${String(r.data.lead || "").slice(0, 80)}”`, z: `*${r.data.nome || r.id}* escreveu: “${String(r.data.lead || "").slice(0, 200)}”\nO agente sugeriu: “${(r.data.partes || []).join(" / ").slice(0, 300)}”\n👉 Aprove ou edite em CRM → Agente IA.`, u: "#agente", tag: "rasc-" + r.id });
   for (const p of posts) if (novo(p.data.respondidoEm)) M.push({ t: p.data.status === "aprovado" ? "✅ Post aprovado" : "✏️ Cliente pediu ajuste", b: `${p.data.titulo} · ${nome(p.data.clienteId)}${p.data.status === "ajustar" && p.data.comentario ? " — " + String(p.data.comentario).slice(0, 80) : ""}`, u: "#posts", tag: "post-" + p.id });
   for (const b of briefs) if (novo(b.data.respondidoEm)) M.push({ t: "📝 Briefing respondido", b: nome(b.data.clienteId), u: "#c-" + b.data.clienteId, tag: "br-" + b.id });
   for (const a of avs) if (novo(a.data.em)) M.push({ t: `⭐ Nova avaliação: ${a.data.nota}/10`, b: `${nome(a.data.clienteId)}${a.data.comentario ? " — " + String(a.data.comentario).slice(0, 80) : ""}`, u: "#c-" + a.data.clienteId, tag: "av-" + a.id });
@@ -102,7 +181,7 @@ async function verificar(log: string[]) {
   for (const e of agenda) {
     const d = e.data; if (d.data !== dia || !/^\d{2}:\d{2}$/.test(d.hora || "")) continue;
     const [eh, em] = d.hora.split(":").map(Number), falta = eh * 60 + em - min;
-    if (falta > 0 && falta <= 30 && !(est.lembr || []).includes(e.id + dia)) { M.push({ t: `📅 Em ${falta} min: ${d.titulo}`, b: `${d.hora}${d.local ? " · " + d.local : ""}${d.clienteId ? " · " + nome(d.clienteId) : ""}`, u: "#agenda", tag: "ag-" + e.id }); est.lembr = [...(est.lembr || []), e.id + dia].slice(-100); }
+    if (falta > 0 && falta <= 30 && !(est.lembr || []).includes(e.id + dia)) { M.push({ t: `📅 Em ${falta} min: ${d.titulo}`, b: `${d.hora}${d.local ? " · " + d.local : ""}${d.clienteId ? " · " + nome(d.clienteId) : ""}`, z: `Começa às *${d.hora}*${d.clienteId ? " com *" + nome(d.clienteId) + "*" : ""}.${d.local ? "\nLocal/link: " + d.local : ""}${d.obs ? "\nObs.: " + String(d.obs).slice(0, 200) : ""}`, u: "#agenda", tag: "ag-" + e.id }); est.lembr = [...(est.lembr || []), e.id + dia].slice(-100); }
   }
   // resumo do dia às 8h
   if (hm >= "08:00" && est.resumo !== dia) {
@@ -110,11 +189,20 @@ async function verificar(log: string[]) {
     const atr = pags.filter((p) => p.data.status !== "pago" && p.data.vencimento && p.data.vencimento < dia), hoje = pags.filter((p) => p.data.status !== "pago" && p.data.vencimento === dia);
     const prazos = trabs.filter((t) => t.data.status !== "concluido" && t.data.prazo && t.data.prazo <= dia), comp = agenda.filter((e) => e.data.data === dia);
     const partes = [comp.length && `${comp.length} compromisso(s)`, hoje.length && `${hoje.length} pagamento(s) vencendo (${money(hoje.reduce((s, p) => s + (Number(p.data.valor) || 0), 0))})`, atr.length && `${atr.length} em atraso (${money(atr.reduce((s, p) => s + (Number(p.data.valor) || 0), 0))})`, prazos.length && `${prazos.length} prazo(s) para hoje ou atrasados`].filter(Boolean);
-    if (partes.length) M.push({ t: "☀️ Seu dia no CRM", b: partes.join(" · "), u: "#hoje", tag: "resumo-" + dia });
+    if (partes.length) M.push({ t: "☀️ Seu dia no CRM", b: partes.join(" · "), u: "#hoje", tag: "resumo-" + dia,
+      z: [comp.length && "*Compromissos:*\n" + comp.sort((a, b) => String(a.data.hora).localeCompare(String(b.data.hora))).map((e) => `• ${e.data.hora || "dia todo"} – ${e.data.titulo}${e.data.clienteId ? " (" + nome(e.data.clienteId) + ")" : ""}`).join("\n"),
+        hoje.length && "*Vencem hoje:*\n" + hoje.map((p) => `• ${nome(p.data.clienteId)} – ${money(p.data.valor)}`).join("\n"),
+        atr.length && "*Em atraso:*\n" + atr.slice(0, 10).map((p) => `• ${nome(p.data.clienteId)} – ${money(p.data.valor)} (venceu ${fd(p.data.vencimento)})`).join("\n"),
+        prazos.length && "*Prazos:*\n" + prazos.slice(0, 10).map((t) => `• ${t.data.titulo} (${nome(t.data.clienteId)}) – ${t.data.prazo < dia ? "atrasado desde " + fd(t.data.prazo) : "hoje"}`).join("\n")].filter(Boolean).join("\n\n") + "\n\nBom trabalho! 💪" });
   }
   est.desde = agora;
   await gravar("push_estado", "estado", est);
   await enviarTodos(M, log);
+  const cfg = (await ler("config"))[0]?.data || {};
+  if (cfg.zap?.avisos && M.length) {
+    const Z = M.map((x) => `*${x.t}*\n${x.z || x.b}`);
+    try { await zapEnviar(cfg, `🔔 *Avisos do CRM*\n\n${Z.join("\n\n")}`); log.push("avisos no WhatsApp pessoal"); } catch (e) { log.push("whatsapp pessoal: " + (e as Error).message); }
+  }
 }
 
 // ---------- backup semanal ----------
@@ -151,6 +239,8 @@ Deno.serve(async (req) => {
     const corpo = await req.json().catch(() => ({}));
     const log: string[] = [];
     if (dono && corpo.acao === "chave") return json({ pub: (await ler("push_cfg", "&id=eq.vapid"))[0]?.data?.pub || "" });
+    if ((cron || dono) && corpo.acao === "perguntar") { await perguntar(String(corpo.texto || "").slice(0, 1000), log); return json({ ok: true, log }); }
+    if (dono && corpo.acao === "zapteste") { const cfg = (await ler("config"))[0]?.data || {}; await zapEnviar(cfg, "✅ *Teste do CRM*\n\nPronto! Os avisos importantes do CRM vão chegar aqui, explicados.\n\n" + (cfg.zap?.assistente ? "Você também pode me perguntar qualquer coisa do CRM por esta conversa. Mande *ajuda* para ver exemplos." : "")); return json({ ok: true }); }
     if (dono && corpo.acao === "teste") { await enviarTodos([{ t: "🔔 Teste de notificação", b: "Tudo certo! Os avisos do CRM vão chegar aqui, mesmo com ele fechado.", u: "#hoje", tag: "teste" }], log); return json({ ok: true, log }); }
     if (dono && corpo.acao === "backup") { const lista = await backup(log, true); return json({ ok: true, lista, log }); }
     if (dono && corpo.acao === "backups") {
