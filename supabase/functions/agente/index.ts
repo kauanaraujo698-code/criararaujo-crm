@@ -135,28 +135,39 @@ async function primeiroContato(cfg: Record<string, any>, log: string[]) {
   if (est.enviados >= lim) return log.push("limite diário atingido");
   if (est.proximo && new Date(est.proximo) > new Date()) return log.push("aguardando intervalo");
   const fila = (await ler("ag_fila", "&data->>status=eq.pronto")).sort((a, b) => String(a.data.criado).localeCompare(String(b.data.criado)));
-  const it = fila[0]; if (!it) return log.push("fila vazia");
-  const f = it.data;
-  try {
-    let num = String(f.telefone || "").replace(/\D/g, ""); if (!num.startsWith("55") && (num.length === 10 || num.length === 11)) num = "55" + num;
-    const ex = await waha(`/api/contacts/check-exists?phone=${num}&session=${SESSAO}`);
-    if (!ex.ok || ex.j.numberExists === false) throw new Error("número sem WhatsApp");
-    const chatId = String(ex.j.chatId || num + "@c.us").replace(/@s\.whatsapp\.net$/, "@c.us");
-    const ja = (await ler("wa_chats", `&id=eq.${encodeURIComponent(chatId)}`))[0];
-    if (ja && ja.data.ultimaEm) throw new Error("já existe conversa com este número");
-    let cid = f.clienteId || "";
-    if (!cid) { cid = "ag_" + uid(); await gravar("clientes", cid, { nome: f.nome, empresa: f.nome, telefone: f.telefone, etapa: "contato", origem: "Agente de prospecção", tags: "agente" + (f.nicho ? ", " + f.nicho : ""), criado: new Date().toISOString() }); }
-    const partes = String(f.texto || "").split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean).slice(0, 4);
-    let em = "";
-    for (let i = 0; i < partes.length; i++) { if (i) await dorme(3000 + Math.random() * 4000); em = await enviar(chatId, partes[i]); }
-    await gravar("wa_chats", chatId, { ...(ja?.data || {}), nome: f.nome, numero: num, clienteId: cid, etiquetas: ["Agente"], naoLidas: 0, ultima: partes[partes.length - 1], ultimaEm: em, ultimaDe: "eu", agente: "ativo", agVisto: em, criado: ja?.data?.criado || em });
-    await gravar("ag_fila", it.id, { ...f, status: "enviado", enviadoEm: em, chatId, clienteId: cid });
-    est.enviados = (est.enviados || 0) + 1;
-    log.push("primeiro contato: " + f.nome);
-  } catch (e) {
-    await gravar("ag_fila", it.id, { ...f, status: "erro", erro: String((e as Error).message || e).slice(0, 200) });
-    log.push("erro: " + f.nome);
+  if (!fila[0]) return log.push("fila vazia");
+  let enviou = false;
+  for (const it of fila.slice(0, 5)) {
+    const f = it.data;
+    try {
+      let num = String(f.telefone || "").replace(/\D/g, "").replace(/^0+/, ""); if (!num.startsWith("55") && (num.length === 10 || num.length === 11)) num = "55" + num;
+      if (num.length < 12) throw new Error("telefone incompleto");
+      let chatId = "";
+      for (const tent of [num, num.length === 12 ? num.slice(0, 4) + "9" + num.slice(4) : num.length === 13 && num[4] === "9" ? num.slice(0, 4) + num.slice(5) : ""].filter(Boolean)) {
+        const ex = await waha(`/api/contacts/check-exists?phone=${tent}&session=${SESSAO}`);
+        if (ex.ok && ex.j.numberExists !== false) { chatId = String(ex.j.chatId || tent + "@c.us").replace(/@s\.whatsapp\.net$/, "@c.us"); num = tent; break; }
+        if (!ex.ok) throw new Error("WhatsApp desconectado ou servidor fora do ar");
+      }
+      if (!chatId) throw new Error("número sem WhatsApp (provavelmente fixo)");
+      const ja = (await ler("wa_chats", `&id=eq.${encodeURIComponent(chatId)}`))[0];
+      if (ja && ja.data.ultimaEm) throw new Error("já existe conversa com este número");
+      let cid = f.clienteId || "";
+      if (!cid) { cid = "ag_" + uid(); await gravar("clientes", cid, { nome: f.nome, empresa: f.nome, telefone: f.telefone, etapa: "contato", origem: "Agente de prospecção", tags: "agente" + (f.nicho ? ", " + f.nicho : ""), criado: new Date().toISOString() }); }
+      const partes = String(f.texto || "").split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean).slice(0, 4);
+      let em = "";
+      for (let i = 0; i < partes.length; i++) { if (i) await dorme(3000 + Math.random() * 4000); em = await enviar(chatId, partes[i]); }
+      await gravar("wa_chats", chatId, { ...(ja?.data || {}), nome: f.nome, numero: num, clienteId: cid, etiquetas: ["Agente"], naoLidas: 0, ultima: partes[partes.length - 1], ultimaEm: em, ultimaDe: "eu", agente: "ativo", agVisto: em, criado: ja?.data?.criado || em });
+      await gravar("ag_fila", it.id, { ...f, status: "enviado", enviadoEm: em, chatId, clienteId: cid });
+      est.enviados = (est.enviados || 0) + 1;
+      log.push("primeiro contato: " + f.nome); enviou = true; break;
+    } catch (e) {
+      const msg = String((e as Error).message || e).slice(0, 200);
+      if (/desconectado|fora do ar/.test(msg)) { log.push("WhatsApp indisponível"); break; }
+      await gravar("ag_fila", it.id, { ...f, status: "erro", erro: msg });
+      log.push("pulou " + f.nome + ": " + msg);
+    }
   }
+  if (!enviou) { est.proximo = new Date(Date.now() + 60000).toISOString(); await gravar("ag_estado", "estado", est); return; }
   const dMin = Math.max(1, Number(cfg.dMin) || 3), dMax = Math.max(dMin, Number(cfg.dMax) || 8);
   est.proximo = new Date(Date.now() + (dMin + Math.random() * (dMax - dMin)) * 60000).toISOString();
   await gravar("ag_estado", "estado", est);
