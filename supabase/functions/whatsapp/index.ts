@@ -72,7 +72,9 @@ Deno.serve(async (req) => {
       if (!chatId || !texto) return json({ error: "Faltou o contato ou a mensagem." }, 400);
       const r = await waha(`/api/sendText`, { method: "POST", body: JSON.stringify({ session: SESSAO, chatId, text: String(texto).slice(0, 4000) }) });
       if (!r.ok) return json({ error: "Não foi possível enviar: " + JSON.stringify(r.j).slice(0, 200) }, 502);
-      return json({ ok: true, id: (r.j as { id?: unknown }).id || null });
+      const rid = (r.j as Record<string, any>) || {};
+      const mid = typeof rid.id === "string" ? rid.id : (rid.id?._serialized || rid.key?.id && `${rid.key.fromMe ? "true" : "false"}_${rid.key.remoteJid}_${rid.key.id}` || null);
+      return json({ ok: true, id: mid });
     }
     if (acao === "ativarHistorico") {
       // Liga o armazenamento de conversas e reconecta: ao ler o QR de novo, o WhatsApp envia o histórico.

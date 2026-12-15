@@ -56,7 +56,7 @@ nav.side a.sub{display:none;min-height:34px;padding:7px 12px 7px 40px;font-size:
 .chatin{flex-wrap:wrap}.waemo{position:relative}.emop{position:absolute;bottom:42px;left:0;z-index:6;background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:8px;display:grid;grid-template-columns:repeat(8,34px);gap:2px;box-shadow:0 8px 24px #0008}.emop button{background:none;border:0;font-size:20px;cursor:pointer;border-radius:6px;padding:4px}.emop button:hover{background:var(--zn)}
 .wafu{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start;padding:8px 14px;border-top:1px solid var(--ln)}.wafuc{text-align:left;background:var(--zn);border:1px solid var(--ln);color:inherit;border-radius:10px;padding:8px 10px;cursor:pointer;font:inherit;font-size:13px;max-width:100%;flex:1 1 220px}.wafuc:hover{border-color:var(--pri)}
 .wafub{display:block;background:var(--pn);border-radius:8px;padding:5px 8px;margin-top:5px}
-.wacx{height:calc(100vh - 150px);min-height:560px;grid-template-columns:260px 1fr 270px}
+.wacx{height:calc(100vh - 140px);min-height:380px;grid-template-columns:260px 1fr 270px}
 .wacomp{display:flex!important;flex-wrap:nowrap!important;align-items:flex-end;gap:6px;padding:8px 10px;border-top:1px solid var(--ln)}.wacomp textarea{flex:1;width:auto!important;min-width:0;min-height:42px;max-height:140px;resize:vertical}.wacomp .btn,.wacomp .ic{flex:none}
 .wafu{max-height:38%;overflow:auto}
 .wad{padding:12px}.wad h4{margin:14px 0 6px}.wadf{gap:6px}.wadf label{font-size:12px}.wadf input,.wadf select{padding:7px 9px}
@@ -1501,7 +1501,7 @@ let waTimer=null;
 const waAtivo=()=>rota()==='whatsapp'&&iaServidor();
 async function waStatus(){try{const r=await chamarFn('whatsapp',{acao:'status'});const antes=wa.status;wa.configurado=r.configurado!==false;wa.status=r.status||'';wa.me=r.me||null;wa.erro=r.configurado===false?r.error:(r.error||'');if(wa.status==='WORKING'&&antes!=='WORKING')waAuto();if(wa.status==='SCAN_QR_CODE'){const q=await chamarFn('whatsapp',{acao:'qr'}).catch(()=>null);wa.qr=q&&q.imagem||wa.qr}else wa.qr=''}catch(e){wa.erro=e.message||String(e)}}
 async function waChats(){const {data}=await sb.from('registros').select('id,data').eq('col','wa_chats');const novos=(data||[]).map(r=>({...r.data,chatId:r.id}));const antes=new Set(wa.chats.map(c=>c.chatId));const temNovo=wa.chats.length&&novos.some(c=>!antes.has(c.chatId));wa.chats=novos.sort((a,b)=>String(b.ultimaEm||'').localeCompare(String(a.ultimaEm||'')));if(temNovo)carregarSupa()}
-async function waMsgs(){if(!wa.atual){wa.msgs=[];return}const {data}=await sb.from('registros').select('id,data').eq('col','wa_msgs').filter('data->>chatId','eq',wa.atual).limit(500);wa.msgs=(data||[]).map(r=>({...r.data,id:r.id})).filter(m=>String(m.texto||'').trim()).sort((a,b)=>String(a.em).localeCompare(String(b.em)))}
+async function waMsgs(){if(!wa.atual){wa.msgs=[];return}const {data}=await sb.from('registros').select('id,data').eq('col','wa_msgs').filter('data->>chatId','eq',wa.atual).limit(500);wa.msgs=(data||[]).map(r=>({...r.data,id:r.id})).filter(m=>String(m.texto||'').trim()).sort((a,b)=>String(a.em).localeCompare(String(b.em))).filter((m,i,A)=>!(m.de==='eu'&&A.slice(Math.max(0,i-3),i).some(x=>x.de==='eu'&&x.texto===m.texto&&Math.abs(new Date(m.em)-new Date(x.em))<180000))).sort((a,b)=>String(a.em).localeCompare(String(b.em)))}
 async function waTick(primeira){
   if(!waAtivo()){clearInterval(waTimer);waTimer=null;return}
   const caixa=$('#waMsgs');const noFim=caixa?caixa.scrollHeight-caixa.scrollTop-caixa.clientHeight<60:true;
@@ -1554,7 +1554,7 @@ document.addEventListener('submit',async e=>{
   if(e.target.id==='waTagForm'){e.preventDefault();const v=$('#waTagNova').value.trim();const at=wa.chats.find(x=>x.chatId===wa.atual);if(v&&at&&!(at.etiquetas||[]).includes(v))waSalvarChat(wa.atual,{etiquetas:[...(at.etiquetas||[]),v]})}
   if(e.target.id==='waForm'){e.preventDefault();const t=$('#waTxt');const v=t.value.trim();if(!v||!wa.atual||wa.enviando)return;wa.enviando=true;
     v.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean).forEach((x,k)=>wa.msgs.push({de:'eu',texto:x,em:new Date().toISOString(),id:'tmp'+Date.now()+k}));t.value='';render();const c=$('#waMsgs');if(c)c.scrollTop=c.scrollHeight;
-    try{const partes=v.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);for(let k=0;k<partes.length;k++){if(k)await new Promise(r=>setTimeout(r,900));await chamarFn('whatsapp',{acao:'enviar',chatId:wa.atual,texto:partes[k]});await waRegistrar(wa.atual,partes[k])}}catch(err){toast('Não enviado: '+(err.message||err));const tt=$('#waTxt');if(tt)tt.value=v}
+    try{const partes=v.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);for(let k=0;k<partes.length;k++){if(k)await new Promise(r=>setTimeout(r,900));const rr=await chamarFn('whatsapp',{acao:'enviar',chatId:wa.atual,texto:partes[k]});await waRegistrar(wa.atual,partes[k],rr&&rr.id)}}catch(err){toast('Não enviado: '+(err.message||err));const tt=$('#waTxt');if(tt)tt.value=v}
     wa.enviando=false;setTimeout(()=>waTick(false),1200)}
 });
 function waDet(at,tags){
@@ -1601,9 +1601,9 @@ document.addEventListener('click',async e=>{
     if(c)salvar('notas',{id:uid(),clienteId:c.id,texto:v,criado:new Date().toISOString()});else waSalvarChat(at.chatId,{notas:[...(at.notas||[]),{id:uid(),txt:v,em:new Date().toISOString()}]})}
   if(a==='wa-rmnota'){if(el.dataset.cli)remover('notas',el.dataset.id);else waSalvarChat(at.chatId,{notas:(at.notas||[]).filter(n=>n.id!==el.dataset.id)})}
 });
-async function waRegistrar(chatId,texto){const em=new Date().toISOString();
+async function waRegistrar(chatId,texto,idw){const em=new Date().toISOString();
   try{const {data:ja}=await sb.from('registros').select('id').eq('col','wa_msgs').eq('data->>chatId',chatId).eq('data->>de','eu').eq('data->>texto',texto).gte('data->>em',new Date(Date.now()-120000).toISOString()).limit(1);
-    if(!(ja&&ja.length))await sbSet('wa_msgs','crm_'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),{chatId,de:'eu',texto,em,crm:true});
+    if(!(ja&&ja.length))await sbSet('wa_msgs',idw||'crm_'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),{chatId,de:'eu',texto,em,crm:true});
     const cur=wa.chats.find(c=>c.chatId===chatId);if(cur)await waSalvarChat(chatId,{ultima:texto,ultimaEm:em,ultimaDe:'eu',naoLidas:0})}catch(e){console.warn(e)}}
 function waChatDo(cid){const c=wa.chats.find(x=>x.clienteId===cid);if(c)return c.chatId;const t=telWa((cli(cid)||{}).telefone);return t?t+'@c.us':''}
 async function waMandar(cid,texto){const chatId=waChatDo(cid);if(!chatId)throw new Error('cliente sem WhatsApp cadastrado');
