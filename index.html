@@ -2131,7 +2131,10 @@ function painelLucro(){const m=hoje().slice(0,7),rec=recMes(m),des=somaD(despMes
   return `<div class="pn" style="margin-bottom:14px"><h3>Resultado do mês <a href="#lucro" class="sm">ver detalhes</a></h3><div class="rtot"><div><small>Recebido</small><b>${esc(money(rec))}</b></div><div class="atr"><small>Despesas</small><b>${esc(money(des))}</b></div><div class="dest"><small>Lucro</small><b>${esc(money(rec-des))}</b></div><div><small>Satisfação (${A.length})</small><b>${md}${A.length?'<span style="font-size:.5em">/10</span>':''}</b></div></div></div>`}
 
 /* ================= Portal do cliente e avaliação ================= */
-async function cpTxt(l,ok){try{await navigator.clipboard.writeText(l);toast(ok)}catch(x){abrir(`<h2>Copie o texto</h2><textarea style="min-height:140px" readonly>${esc(l)}</textarea><div class="ft"><button class="btn" data-act="fechar">Fechar</button></div>`)}}
+async function cpTxt(l,ok){let feito=false;
+  try{const ta=document.createElement('textarea');ta.value=l;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:-1000px;opacity:0';document.body.appendChild(ta);ta.select();feito=document.execCommand('copy');ta.remove()}catch(x){}
+  if(!feito&&navigator.clipboard)feito=await Promise.race([navigator.clipboard.writeText(l).then(()=>true,()=>false),new Promise(r=>setTimeout(()=>r(false),1500))]);
+  if(feito)toast(ok);else abrir(`<h2>Copie o link</h2><textarea id="cpBox" style="min-height:120px" readonly>${esc(l)}</textarea><div class="ft"><button class="btn g" data-act="fechar">Fechar</button><a class="btn" href="${esc(/^https:/.test(l)?l:'#')}" target="_blank" rel="noopener">Abrir</a></div>`)}
 const urlPub=p=>'https://kauanaraujo698-code.github.io/criararaujo-crm/'+p;
 async function tokenCli(c,k){if(c[k])return c[k];const t=tok36();await salvar('clientes',{...cli(c.id),[k]:t});return t}
 const linkPortal=async c=>urlPub('portal.html?t='+await tokenCli(c,'portalToken'));
