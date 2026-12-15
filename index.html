@@ -1073,7 +1073,7 @@ function vIA(){
 /* ---------- ajustes extras ---------- */
 function vAjustesExtra(){
   const E=emp();
-  return `<div class="pn" style="margin-top:14px"><h3>Briefing de clientes</h3><p class="sm mu" style="margin-top:-4px">Escreva uma pergunta por linha. Elas aparecem na aba “Briefing” de cada cliente. O link para o cliente preencher sozinho vem numa próxima etapa.</p><textarea id="brPerg" style="min-height:120px" placeholder="Ex.: Qual o objetivo principal da marca?">${esc(S.config.briefingPerguntas||'')}</textarea><div class="bar" style="justify-content:flex-end;margin-top:8px"><button class="btn" data-act="br-perg">Salvar perguntas</button></div></div>
+  return `${ajustesRotina()}
   <div class="g2" style="margin-top:14px"><div class="pn"><h3>Dados da empresa (contratos e recibos)</h3><form id="empF" class="fm">
     <label>Razão social<input name="razao" value="${esc(E.razao)}"></label><label>CNPJ (número)<input name="cnpjNum" value="${esc(E.cnpjNum)}"></label>
     <label>Responsável<input name="rep" value="${esc(E.rep)}"></label><label>CPF do responsável<input name="cpfRep" value="${esc(E.cpfRep)}" placeholder="000.000.000-00"></label>
@@ -1811,8 +1811,8 @@ async function linkAprovacao(){const c=cli(pcCli);if(!c)return '';let t=c.aprovT
   return location.origin+location.pathname.replace(/[^/]*$/,'')+'aprovar.html?t='+t}
 
 /* ---------- Briefing (base: perguntas definidas em Ajustes) ---------- */
-const pergBriefing=()=>String(S.config.briefingPerguntas||'').split('\n').map(x=>x.trim()).filter(Boolean);
-function abaBriefing(id){const Q=pergBriefing();const b=S.briefings.find(x=>x.clienteId===id)||{};const R=b.respostas||{};
+let pergBriefing=()=>String(S.config.briefingPerguntas||'').split('\n').map(x=>x.trim()).filter(Boolean);
+let abaBriefing=function(id){const Q=pergBriefing();const b=S.briefings.find(x=>x.clienteId===id)||{};const R=b.respostas||{};
   if(!Q.length)return `<div class="empty">O briefing ainda não foi definido.<br><span class="sm">Quando você definir as perguntas em <a href="#ajustes">Ajustes → Briefing</a>, elas aparecem aqui. O link para o cliente preencher sozinho entra numa próxima etapa.</span></div>`;
   return `<div class="pn"><h3>Briefing ${b.atualizado?`<span class="sm mu">atualizado ${esc(fd(b.atualizado.slice(0,10)))}</span>`:''}</h3><form id="brF" class="fm" style="grid-template-columns:1fr">${Q.map((q,i)=>`<label>${esc(q)}<textarea name="q${i}">${esc(R[q]||'')}</textarea></label>`).join('')}</form>
   <div class="bar" style="justify-content:flex-end;margin-top:8px"><button class="btn g" disabled title="Em breve">Link para o cliente preencher (em breve)</button><button class="btn" data-act="br-salvar" data-cli="${esc(id)}">Salvar briefing</button></div></div>`}
@@ -1867,8 +1867,70 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
   if(a==='hj-chat'||a==='hj-fu'){wa.atual=id;wa.addOpen=false;location.hash='whatsapp';if(a==='hj-fu')setTimeout(async()=>{await waMsgs();waSugerir()},600)}
   if(a==='br-salvar'){const cid=el.dataset.cli;const Q=pergBriefing();const R={};Q.forEach((q,i)=>{R[q]=$('#brF [name=q'+i+']')?.value.trim()||''});
     const b=S.briefings.find(x=>x.clienteId===cid);await salvar('briefings',{id:b?.id||'br_'+cid,clienteId:cid,respostas:R,atualizado:new Date().toISOString()});toast('Briefing salvo.')}
-  if(a==='br-perg'){await salvarConfig({briefingPerguntas:$('#brPerg').value});toast('Perguntas do briefing salvas.')}
+  if(a==='br-perg'){const P=briefParse($('#brPerg').value);if(!P.length){toast('Escreva pelo menos uma pergunta.');return}await salvarConfig({briefingForm:{...formBrief(),perguntas:P}});toast('Perguntas do briefing salvas.')}
 });
+/* ---------- Briefing por link ---------- */
+const BRIEF_PAD={titulo:'BRIEFING INICIAL – CRIAR ARAÚJO',intro:'Queremos conhecer melhor sua empresa para desenvolver soluções alinhadas aos seus objetivos.',perguntas:[
+ {q:'Qual é o nome da sua empresa?'},{q:'Qual é o segmento de atuação da empresa?'},{q:'Quais são os principais produtos ou serviços oferecidos?'},{q:'Há quanto tempo sua empresa está no mercado?'},{q:'Qual é o Instagram e o site da empresa (se possuir)?'},{q:'Qual é o principal diferencial da sua empresa em relação aos concorrentes?'},{q:'Quem é o público que você deseja alcançar?'},{q:'Qual é a região de atendimento da empresa?'},
+ {q:'Qual é o seu principal objetivo neste momento?',ops:['Aumentar as vendas.','Atrair novos clientes.','Fortalecer a marca.','Melhorar a presença digital.','Organizar processos.','Outro.']},
+ {q:'Qual é a sua maior dificuldade atualmente?'},{q:'Como os clientes chegam até sua empresa hoje?'},{q:'Já investiu em marketing digital? Como foram os resultados?'},{q:'Quais empresas ou marcas você utiliza como referência?'},{q:'O que você espera alcançar com nosso trabalho?'},{q:'Existe alguma informação importante que deveríamos saber sobre sua empresa?'}],
+ rodape:'CRIAR ARAÚJO | Marketing e Tecnologia\nObrigado por dedicar alguns minutos para responder! Essas informações serão fundamentais para começarmos nosso trabalho.'};
+const formBrief=()=>S.config.briefingForm||BRIEF_PAD;
+pergBriefing=()=>formBrief().perguntas.map(p=>p.q);
+const briefTxt=f=>f.perguntas.map(p=>p.q+(p.ops?'\n'+p.ops.map(o=>'* '+o).join('\n'):'')).join('\n');
+const briefParse=t=>{const P=[];String(t).split('\n').map(x=>x.trim()).filter(Boolean).forEach(l=>{if(/^[*•-]\s*/.test(l)&&P.length){(P[P.length-1].ops=P[P.length-1].ops||[]).push(l.replace(/^[*•-]\s*/,''))}else P.push({q:l.replace(/^\d+[.)]\s*/,'')})});return P};
+const tok36=()=>{const a=new Uint8Array(18);crypto.getRandomValues(a);return [...a].map(b=>b.toString(16).padStart(2,'0')).join('')};
+const baseSite=()=>location.origin+location.pathname.replace(/[^/]*$/,'');
+async function linkBriefCli(cid){const c=cli(cid);if(!c)return '';let t=c.briefToken;if(!t){t=tok36();await salvar('clientes',{...c,briefToken:t})}return baseSite()+'briefing.html?t='+t}
+async function linkBriefGeral(){let t=S.config.briefToken;if(!t){t=tok36();await salvarConfig({briefToken:t})}return baseSite()+'briefing.html?t='+t}
+abaBriefing=function(id){const Q=pergBriefing();const b=S.briefings.find(x=>x.clienteId===id)||{};const R=b.respostas||{};
+  return `<div class="pn"><h3>Briefing ${b.respondidoEm?`<span class="tag ok">respondido pelo cliente em ${esc(fd(b.respondidoEm.slice(0,10)))}</span>`:b.atualizado?`<span class="sm mu">atualizado ${esc(fd(b.atualizado.slice(0,10)))}</span>`:'<span class="tag">ainda não respondido</span>'}</h3>
+  <div class="bar" style="margin:-4px 0 12px"><button class="btn" data-act="br-wa" data-cli="${esc(id)}">Mandar link no WhatsApp</button><button class="btn g" data-act="br-link" data-cli="${esc(id)}">Copiar link do briefing</button></div>
+  <form id="brF" class="fm" style="grid-template-columns:1fr">${Q.map((q,i)=>`<label>${i+1}. ${esc(q)}<textarea name="q${i}">${esc(R[q]||'')}</textarea></label>`).join('')}</form>
+  <div class="bar" style="justify-content:flex-end;margin-top:8px"><button class="btn g" data-act="br-salvar" data-cli="${esc(id)}">Salvar alterações</button></div></div>`};
+
+/* ---------- Google Agenda (assinatura .ics) ---------- */
+async function linkIcs(){let t=S.config.icsToken;if(!t){t=tok36();await salvarConfig({icsToken:t})}return SUPA_URL+'/functions/v1/publico?r=ics&t='+t}
+
+/* ---------- Mensagem automática ao agendar ---------- */
+const MSG_AG='Oi {nome}! 😊\n\nDeixei agendada nossa {tipo} pra {dia}, {data}{hora}{local}\n\nQualquer coisa é só me chamar por aqui!';
+function msgAgenda(e){const c=cli(e.clienteId)||{};const d=new Date(e.data+'T12:00');
+  const v={nome:pNome(c.responsavel||c.nome),tipo:({gravacao:'gravação',reuniao:'reunião',entrega:'entrega'})[e.tipo]||'conversa',dia:d.toLocaleDateString('pt-BR',{weekday:'long'}),data:d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}),hora:e.hora?' às '+e.hora:'',local:e.local?' em '+e.local:'',titulo:e.titulo||''};
+  return String(S.config.msgAgenda||MSG_AG).replace(/\{(\w+)\}/g,(m,k)=>k in v?v[k]:m).split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean)}
+F.evento.campos=(old=>()=>[...old(),['avisar','Avisar o cliente no WhatsApp','sel',0,0,[['sim','Sim, mandar mensagem automática'],['nao','Não']]]])(F.evento.campos);
+const enviarRotina=enviar;
+enviar=function(){const {tipo,novo,obj}=fCtx;
+  if(tipo!=='evento')return enviarRotina();
+  const antes={...obj};const f={};document.querySelectorAll('#fm [name]').forEach(x=>f[x.name]=x.value.trim());
+  const aberto=()=>!!document.querySelector('#fm');enviarRotina();if(aberto())return;
+  if(!f.clienteId||f.avisar==='nao'||!f.data)return;
+  if(!novo&&antes.data===f.data&&(antes.hora||'')===(f.hora||''))return;
+  const ev={...antes,...f};
+  mandarPartes(f.clienteId,msgAgenda(ev)).then(r=>toast(r==='crm'?'Cliente avisado no WhatsApp.':'Abrimos o WhatsApp com a mensagem.')).catch(err=>toast('WhatsApp: '+(err.message||err)))};
+
+/* ---------- Painel nas configurações ---------- */
+function ajustesRotina(){return `<div class="pn" style="margin-top:14px"><h3>Briefing de clientes</h3>
+  <p class="sm mu" style="margin-top:-4px">Uma pergunta por linha. Para opções de múltipla escolha, comece a linha com “* ” logo abaixo da pergunta.</p>
+  <div class="bar" style="margin-bottom:8px"><button class="btn" data-act="br-geral">Copiar link geral (novos clientes)</button><span class="sm mu">Quem responder pelo link geral entra no CRM como lead, com o briefing preenchido.</span></div>
+  <textarea id="brPerg" style="min-height:220px">${esc(briefTxt(formBrief()))}</textarea>
+  <div class="bar" style="justify-content:flex-end;margin-top:8px"><button class="btn g" data-act="br-pad">Restaurar briefing padrão</button><button class="btn" data-act="br-perg">Salvar perguntas</button></div></div>
+  <div class="pn" style="margin-top:14px"><h3>Agenda e Google Agenda</h3>
+  <p class="sm mu" style="margin-top:-4px">Conecte uma vez: os compromissos do CRM aparecem no seu Google Agenda e se atualizam sozinhos.</p>
+  <div class="bar"><button class="btn" data-act="gcal-con">Conectar ao Google Agenda</button><button class="btn g" data-act="gcal-copy">Copiar endereço da agenda</button></div>
+  <label class="sm mu" style="display:block;margin-top:12px">Mensagem automática ao agendar (use {nome}, {tipo}, {dia}, {data}, {hora}, {local}; linha em branco = mensagem separada)<textarea id="msgAg" style="min-height:110px">${esc(S.config.msgAgenda||MSG_AG)}</textarea></label>
+  <div class="bar" style="justify-content:flex-end;margin-top:8px"><button class="btn" data-act="msgag-salvar">Salvar mensagem</button></div></div>`}
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
+  const copiar=async(l,ok)=>{try{await navigator.clipboard.writeText(l);toast(ok)}catch(x){abrir(`<h2>Link</h2><p style="word-break:break-all">${esc(l)}</p>`)}};
+  if(a==='br-link'){copiar(await linkBriefCli(el.dataset.cli),'Link do briefing copiado.')}
+  if(a==='br-wa'){const c=cli(el.dataset.cli);const l=await linkBriefCli(el.dataset.cli);if(!c||!l)return;el.disabled=true;
+    try{await mandarPartes(c.id,[`Oi ${pNome(c.responsavel||c.nome)}! Tudo bem? 😊`,`Pra gente começar com tudo, preenche esse briefing rapidinho? Leva uns 5 min`,l]);toast('Link enviado.')}catch(err){toast('WhatsApp: '+(err.message||err))}el.disabled=false}
+  if(a==='br-geral'){copiar(await linkBriefGeral(),'Link geral do briefing copiado.')}
+  if(a==='br-pad'){$('#brPerg').value=briefTxt(BRIEF_PAD)}
+  if(a==='gcal-copy'){copiar(await linkIcs(),'Endereço da agenda copiado.')}
+  if(a==='gcal-con'){const l=await linkIcs();window.open('https://calendar.google.com/calendar/render?cid='+encodeURIComponent(l.replace(/^https:/,'webcal:')),'_blank','noopener');
+    abrir(`<h2>Conectar ao Google Agenda</h2><p>Abrimos o Google Agenda numa nova aba. Confirme em <b>Adicionar</b> e pronto: a agenda “CRM Criar Araújo” aparece lá.</p><p class="sm mu">Se não abrir: no Google Agenda vá em <b>Outras agendas → + → Do URL</b> e cole o endereço abaixo. O Google atualiza a agenda sozinho (pode levar algumas horas para refletir mudanças).</p><p class="sm" style="word-break:break-all;background:var(--zn);padding:8px;border-radius:8px">${esc(l)}</p><div class="ft"><button class="btn" data-act="fechar">Ok</button></div>`)}
+  if(a==='msgag-salvar'){await salvarConfig({msgAgenda:$('#msgAg').value});toast('Mensagem salva.')}
+},true);
 }
 </script>
 </body>

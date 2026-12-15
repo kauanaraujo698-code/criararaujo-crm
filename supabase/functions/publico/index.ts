@@ -1,0 +1,98 @@
+// Edge Function "publico" – formulário de briefing (link do cliente ou link geral) e agenda .ics para o Google Agenda.
+// Sem login: acesso só por token. Publicada com "Verify JWT" desligado.
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, apikey, authorization, x-client-info", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
+const SB = Deno.env.get("SUPABASE_URL")!;
+function chave(): string {
+  try { const v = Object.values(JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}")).find((x) => typeof x === "string" && x); if (v) return v as string; } catch { /* antiga */ }
+  return Deno.env.get("SUPABASE_" + "SERVICE_ROLE_KEY") || "";
+}
+const K = chave();
+const H: Record<string, string> = K.startsWith("sb_") ? { apikey: K, "Content-Type": "application/json" } : { apikey: K, Authorization: "Bearer " + K, "Content-Type": "application/json" };
+const FORM_PAD = {
+  titulo: "BRIEFING INICIAL – CRIAR ARAÚJO",
+  intro: "Queremos conhecer melhor sua empresa para desenvolver soluções alinhadas aos seus objetivos.",
+  perguntas: [
+    { q: "Qual é o nome da sua empresa?" }, { q: "Qual é o segmento de atuação da empresa?" }, { q: "Quais são os principais produtos ou serviços oferecidos?" },
+    { q: "Há quanto tempo sua empresa está no mercado?" }, { q: "Qual é o Instagram e o site da empresa (se possuir)?" },
+    { q: "Qual é o principal diferencial da sua empresa em relação aos concorrentes?" }, { q: "Quem é o público que você deseja alcançar?" },
+    { q: "Qual é a região de atendimento da empresa?" },
+    { q: "Qual é o seu principal objetivo neste momento?", ops: ["Aumentar as vendas.", "Atrair novos clientes.", "Fortalecer a marca.", "Melhorar a presença digital.", "Organizar processos.", "Outro."] },
+    { q: "Qual é a sua maior dificuldade atualmente?" }, { q: "Como os clientes chegam até sua empresa hoje?" },
+    { q: "Já investiu em marketing digital? Como foram os resultados?" }, { q: "Quais empresas ou marcas você utiliza como referência?" },
+    { q: "O que você espera alcançar com nosso trabalho?" }, { q: "Existe alguma informação importante que deveríamos saber sobre sua empresa?" },
+  ],
+  rodape: "CRIAR ARAÚJO | Marketing e Tecnologia\nObrigado por dedicar alguns minutos para responder! Essas informações serão fundamentais para começarmos nosso trabalho.",
+};
+const q1 = async (path: string) => { const r = await fetch(`${SB}/rest/v1/registros?${path}&limit=1`, { headers: H }); return r.ok ? (await r.json())[0] : null; };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+async function gravar(user: string, col: string, id: string, data: unknown) {
+  const r = await fetch(`${SB}/rest/v1/registros?on_conflict=user_id,col,id`, { method: "POST", headers: { ...H, Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ user_id: user, col, id, data, atualizado: new Date().toISOString() }) });
+  if (!r.ok) throw new Error("Falha ao salvar");
+}
+const icsTxt = (s: unknown) => String(s ?? "").replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
+  try {
+    const url = new URL(req.url);
+    // ---------- Agenda .ics (assinada no Google Agenda) ----------
+    if (req.method === "GET" && url.searchParams.get("r") === "ics") {
+      const t = url.searchParams.get("t") || "";
+      if (!/^[a-f0-9]{36}$/.test(t)) return new Response("Link inválido", { status: 400 });
+      const cfg = await q1(`select=user_id&col=eq.config&data->>icsToken=eq.${t}`);
+      if (!cfg) return new Response("Link inválido", { status: 404 });
+      const r = await fetch(`${SB}/rest/v1/registros?select=id,data&user_id=eq.${cfg.user_id}&col=in.(agenda,clientes)`, { headers: H });
+      const rows = (r.ok ? await r.json() : []) as { id: string; data: Record<string, any> }[];
+      const nomes: Record<string, string> = {}; rows.forEach((x) => { if (x.data && x.data.nome && !x.data.data) nomes[x.id] = x.data.nome; });
+      const TIPO: Record<string, string> = { gravacao: "Gravação", reuniao: "Reunião", entrega: "Entrega", outro: "" };
+      const ev = rows.filter((x) => x.data && /^\d{4}-\d{2}-\d{2}$/.test(String(x.data.data || "")) && x.data.titulo).map((x) => {
+        const e = x.data, d = String(e.data).replace(/-/g, "");
+        let tempo: string;
+        if (/^\d{2}:\d{2}$/.test(String(e.hora || ""))) {
+          const ini = new Date(`${e.data}T${e.hora}:00`); const fim = new Date(ini.getTime() + (Number(e.duracao) || 60) * 60000);
+          const f = (z: Date) => `${z.getFullYear()}${String(z.getMonth() + 1).padStart(2, "0")}${String(z.getDate()).padStart(2, "0")}T${String(z.getHours()).padStart(2, "0")}${String(z.getMinutes()).padStart(2, "0")}00`;
+          tempo = `DTSTART;TZID=America/Sao_Paulo:${f(ini)}\r\nDTEND;TZID=America/Sao_Paulo:${f(fim)}`;
+        } else {
+          const n = new Date(`${e.data}T12:00:00`); n.setDate(n.getDate() + 1);
+          tempo = `DTSTART;VALUE=DATE:${d}\r\nDTEND;VALUE=DATE:${n.toISOString().slice(0, 10).replace(/-/g, "")}`;
+        }
+        const cli = e.clienteId && nomes[e.clienteId] ? " – " + nomes[e.clienteId] : "";
+        return `BEGIN:VEVENT\r\nUID:${x.id}@crm.criararaujo\r\nDTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z\r\n${tempo}\r\nSUMMARY:${icsTxt((TIPO[e.tipo] ? TIPO[e.tipo] + ": " : "") + e.titulo + cli)}\r\nLOCATION:${icsTxt(e.local)}\r\nDESCRIPTION:${icsTxt(e.obs)}\r\nEND:VEVENT`;
+      });
+      const ics = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Criar Araujo//CRM//PT\r\nCALSCALE:GREGORIAN\r\nX-WR-CALNAME:CRM Criar Araújo\r\nX-WR-TIMEZONE:America/Sao_Paulo\r\nREFRESH-INTERVAL;VALUE=DURATION:PT1H\r\nX-PUBLISHED-TTL:PT1H\r\n${ev.join("\r\n")}\r\nEND:VCALENDAR\r\n`;
+      return new Response(ics, { headers: { ...cors, "Content-Type": "text/calendar; charset=utf-8" } });
+    }
+    // ---------- Briefing ----------
+    const corpo = await req.json();
+    const t = String(corpo.t || "");
+    if (!/^[a-f0-9]{36}$/.test(t)) return json({ error: "Link inválido." }, 400);
+    let user = "", cliente: { id: string; data: Record<string, any> } | null = null;
+    const c = await q1(`select=user_id,id,data&col=eq.clientes&data->>briefToken=eq.${t}`);
+    if (c) { user = c.user_id; cliente = c; } else {
+      const g = await q1(`select=user_id&col=eq.config&data->>briefToken=eq.${t}`);
+      if (g) user = g.user_id;
+    }
+    if (!user) return json({ error: "Link inválido ou expirado." }, 404);
+    const cfg = await q1(`select=data&user_id=eq.${user}&col=eq.config`);
+    const form = (cfg && cfg.data && cfg.data.briefingForm) || FORM_PAD;
+    if (corpo.acao === "form") return json({ form, cliente: cliente ? cliente.data.nome : "" });
+    if (corpo.acao === "enviar") {
+      const R = corpo.respostas && typeof corpo.respostas === "object" ? corpo.respostas : {};
+      const resp: Record<string, string> = {};
+      for (const p of form.perguntas) { const v = R[p.q]; resp[p.q] = String(Array.isArray(v) ? v.join("; ") : v ?? "").slice(0, 4000); }
+      if (!Object.values(resp).some((v) => v.trim())) return json({ error: "Responda pelo menos uma pergunta." }, 400);
+      const agora = new Date().toISOString();
+      let cid = cliente?.id || "";
+      if (!cid) {
+        cid = "brief_" + uid();
+        const nome = (resp[form.perguntas[0].q] || "").trim().slice(0, 120) || "Novo lead (briefing)";
+        await gravar(user, "clientes", cid, { nome, empresa: nome, etapa: "lead", origem: "Briefing", tags: "briefing", criado: agora, obs: "Cliente criado pelo formulário de briefing." });
+      }
+      await gravar(user, "briefings", "br_" + cid, { clienteId: cid, respostas: resp, atualizado: agora, origem: "link", respondidoEm: agora });
+      return json({ ok: true });
+    }
+    return json({ error: "Ação desconhecida." }, 400);
+  } catch (e) {
+    return json({ error: String((e as Error)?.message || e) }, 500);
+  }
+});
