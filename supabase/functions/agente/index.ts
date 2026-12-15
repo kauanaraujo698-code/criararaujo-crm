@@ -194,8 +194,9 @@ async function buscaMapa(nicho: string, cidade: string, qtd: number) {
   if (!g.length) return [];
   const bb = (g[0].boundingbox || []).map(Number); if (bb.length !== 4) return [];
   const box = `(${bb[0]},${bb[2]},${bb[1]},${bb[3]})`;
-  const q = `[out:json][timeout:25];(${OSM_TAGS[k].map((t) => `nwr${t}["name"]${box};`).join("")});out tags 300;`;
-  const r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: AbortSignal.timeout(40000) }).then((x) => x.json()).catch(() => ({ elements: [] }));
+  const q = `[out:json][timeout:60];(${OSM_TAGS[k].map((t) => `nwr${t}["name"]${box};`).join("")});out tags 300;`;
+  const pede = (u: string) => fetch(u, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "CRM-CriarAraujo/1.0" }, signal: AbortSignal.timeout(75000) }).then((x) => x.ok ? x.json() : Promise.reject(x.status));
+  const r = await Promise.any([pede("https://overpass-api.de/api/interpreter"), pede("https://overpass.kumi.systems/api/interpreter")]).catch(() => ({ elements: [] })) as { elements?: any[] };
   const L = (r.elements || []).map((e: any) => e.tags || {}).filter((t: any) => t.name && (t.phone || t["contact:phone"] || t["contact:whatsapp"] || t["contact:mobile"] || t.mobile))
     .map((t: any) => ({ nome: t.name, telefone: t["contact:whatsapp"] || t["contact:mobile"] || t.mobile || t.phone || t["contact:phone"], instagram: t["contact:instagram"] || "", site: t.website || t["contact:website"] || "", bairro: t["addr:suburb"] || "", observacao: (t.website || t["contact:website"]) ? "" : "sem site no mapa" }));
   for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
