@@ -190,13 +190,10 @@ const OSM_TAGS: Record<string, string[]> = {
 async function buscaMapa(nicho: string, cidade: string, qtd: number) {
   const k = Object.keys(OSM_TAGS).find((x) => normNome(nicho).includes(normNome(x).slice(0, 6)) || normNome(x).includes(normNome(nicho).slice(0, 6)));
   if (!k) return [];
-  const g = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" + encodeURIComponent(cidade + ", Brasil"), { headers: { "User-Agent": "CRM-CriarAraujo/1.0" } }).then((r) => r.json()).catch(() => []);
-  if (!g.length) return [];
-  const bb = (g[0].boundingbox || []).map(Number); if (bb.length !== 4) return [];
-  const box = `(${bb[0]},${bb[2]},${bb[1]},${bb[3]})`;
-  const q = `[out:json][timeout:60];(${OSM_TAGS[k].map((t) => `nwr${t}["name"]${box};`).join("")});out tags 300;`;
+  const cid = cidade.split(",").map((x) => x.trim()).filter(Boolean).pop() || cidade;
+  const q = `[out:json][timeout:60];area["name"="${cid.replace(/"/g, "")}"]["boundary"="administrative"]["admin_level"~"^(7|8)$"]->.a;(${OSM_TAGS[k].map((t) => `nwr${t}["name"](area.a);`).join("")});out tags 300;`;
   const pede = (u: string) => fetch(u, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "CRM-CriarAraujo/1.0" }, signal: AbortSignal.timeout(75000) }).then((x) => x.ok ? x.json() : Promise.reject(x.status));
-  const r = await Promise.any([pede("https://overpass-api.de/api/interpreter"), pede("https://overpass.kumi.systems/api/interpreter")]).catch(() => ({ elements: [] })) as { elements?: any[] };
+  const r = await Promise.any([pede("https://overpass-api.de/api/interpreter"), pede("https://overpass.kumi.systems/api/interpreter")]).catch((e) => { throw new Error("mapa indisponível (" + String(e?.errors?.join?.(",") || e) + ")"); }) as { elements?: any[] };
   const L = (r.elements || []).map((e: any) => e.tags || {}).filter((t: any) => t.name && (t.phone || t["contact:phone"] || t["contact:whatsapp"] || t["contact:mobile"] || t.mobile))
     .map((t: any) => ({ nome: t.name, telefone: t["contact:whatsapp"] || t["contact:mobile"] || t.mobile || t.phone || t["contact:phone"], instagram: t["contact:instagram"] || "", site: t.website || t["contact:website"] || "", bairro: t["addr:suburb"] || "", observacao: (t.website || t["contact:website"]) ? "" : "sem site no mapa" }));
   for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
@@ -213,7 +210,7 @@ Responda SÓ com um array JSON: [{"nome":"","telefone":"","instagram":"","site":
   let L: Record<string, any>[] = [];
   try { L = await geminiBusca(prompt); } catch (e) {
     L = await buscaMapa(nicho, cidade, qtd);
-    if (!L.length) throw e;
+    if (!L.length) throw new Error("Nada com telefone no mapa para esse nicho/cidade.");
     try {
       const msgs = await gemini(`Você escreve primeiras mensagens de WhatsApp de ${quem}, da ${marca} (tráfego pago, social media, audiovisual, sites). Tom humano, simpático, curto, sem cara de vendedor e sem preço; termine com uma pergunta leve; 2 ou 3 mensagens curtas separadas por linha em branco. Responda JSON {"msgs":["..."]} na mesma ordem.`, `Nicho: ${nicho}. Cidade: ${cidade}.${ref ? "\nModelo de estilo:\n" + ref : ""}\nEmpresas:\n` + L.map((l, i) => `${i + 1}. ${l.nome}${l.observacao ? " (" + l.observacao + ")" : ""}${l.instagram ? " Instagram " + l.instagram : ""}`).join("\n"), 8192);
       (msgs.msgs || []).forEach((m: string, i: number) => { if (L[i]) L[i].mensagem = m; });
