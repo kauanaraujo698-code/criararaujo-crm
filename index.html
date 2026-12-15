@@ -118,6 +118,7 @@ main{padding:22px clamp(14px,2.4vw,32px) 60px;max-width:1400px;width:100%}
   <a href="#clientes" data-v="clientes" class="sub" data-g="clientes">Lista de clientes</a>
   <a href="#contratos" data-v="contratos" class="sub" data-g="clientes">Contratos</a>
   <a href="#pagamentos" data-v="pagamentos" class="sub" data-g="clientes">Pagamentos</a>
+  <a href="#lucro" data-v="lucro" class="sub" data-g="clientes">Lucro e despesas</a>
   <a href="#contas" data-v="contas" class="sub" data-g="clientes">Contas dos clientes</a>
   <a href="#posts" data-v="posts" class="sub" data-g="clientes">Calendário de posts</a>
   <a href="#funil" data-v="funil"><svg viewBox="0 0 24 24"><path d="M3 4h18l-7 8v7l-4 2v-9z"/></svg>Funil de vendas</a>
@@ -125,6 +126,7 @@ main{padding:22px clamp(14px,2.4vw,32px) 60px;max-width:1400px;width:100%}
   <a href="#kanban" data-v="kanban" class="sub" data-g="funil">Kanban</a>
   <a href="#prospeccao" data-v="prospeccao" class="sub" data-g="funil">Prospecção</a>
   <a href="#whatsapp" data-v="whatsapp" class="sub" data-g="funil">WhatsApp</a>
+  <a href="#modelos" data-v="modelos" class="sub" data-g="funil">Modelos por nicho</a>
   <a href="#agenda" data-v="agenda"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Agenda</a>
   <a href="#arquivos" data-v="arquivos"><svg viewBox="0 0 24 24"><path d="M4 4h6l2 2h8v14H4z"/></svg>Arquivos</a>
   <a href="#relatorios" data-v="relatorios"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Relatórios</a>
@@ -463,6 +465,8 @@ td.num,.li .num{font-weight:700;font-size:15px}
 .wacomp [data-act=wa-fu]{border-radius:999px;height:40px}
 .wad{background:#0f0f10}
 .wadbtn,.wadfecha{display:none!important}@media(max-width:1280px){.wadbtn,.wadfecha{display:inline-flex!important}}
+.tmb{font:600 12px/1 Inter,sans-serif;border:1px solid var(--ln);background:#151517;color:var(--mu);border-radius:999px;padding:4px 9px;cursor:pointer}.tmb.on{border-color:var(--pri);color:var(--pri);background:#2a2410}
+.wan .hot{font-style:normal;font-size:12px}.lq{margin-bottom:14px;border-color:#4d4218}.lq h3{color:var(--pri)}
 </style>
 <div class="ov-bg" id="ov"><div class="md" id="md" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="tbtn" hidden>Desfazer</button></div>
@@ -478,8 +482,8 @@ const pad=n=>String(n).padStart(2,'0');
 const dstr=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const hoje=()=>dstr(new Date());
 const fd=s=>s?String(s).slice(0,10).split('-').reverse().join('/'):'—';
-const COLS=['clientes','trabalhos','pagamentos','notas','arquivos','contratos','relatorios','contas','pesquisas','agenda','posts','briefings'];
-const S={agenda:[],posts:[],briefings:[],clientes:[],trabalhos:[],pagamentos:[],notas:[],arquivos:[],contratos:[],relatorios:[],contas:[],pesquisas:[],config:{moeda:'BRL',nome:'Criar Araújo CRM',servicos:'Produção audiovisual, Tráfego pago, Social media, Logotipo e identidade visual, Fotografia, Edição de vídeo'}};
+const COLS=['clientes','trabalhos','pagamentos','notas','arquivos','contratos','relatorios','contas','pesquisas','agenda','posts','briefings','despesas','avaliacoes'];
+const S={despesas:[],avaliacoes:[],agenda:[],posts:[],briefings:[],clientes:[],trabalhos:[],pagamentos:[],notas:[],arquivos:[],contratos:[],relatorios:[],contas:[],pesquisas:[],config:{moeda:'BRL',nome:'Criar Araújo CRM',servicos:'Produção audiovisual, Tráfego pago, Social media, Logotipo e identidade visual, Fotografia, Edição de vídeo'}};
 const ETAPAS=[['lead','Lead'],['contato','Contato feito'],['proposta','Proposta enviada'],['negociacao','Negociação'],['fechado','Cliente ativo'],['perdido','Perdido']];
 const ST_PAD=[['afazer','Pré-produção'],['andamento','Gravação / produção'],['revisao','Edição / revisão'],['concluido','Entregue']];
 const ST=ST_PAD.map(x=>x.slice());
@@ -645,7 +649,7 @@ function vPainel(){
    <div class="pn"><small>Trabalhos ativos</small><b>${ativos.length}</b><small>${S.trabalhos.filter(t=>t.status==='concluido').length} concluídos</small></div>
    <div class="pn"><small>Funil em aberto</small><b>${esc(money(vFun))}</b><small>${S.clientes.filter(c=>c.etapa==='fechado').length} clientes ativos</small></div>
   </div>
-  ${painelReceber()}
+  ${painelLucro()}${painelReceber()}
   <div class="g2">
    <div class="pn"><h3>Receita recebida — últimos 6 meses</h3><div class="rows">${meses.map(m=>`<div class="r"><span class="mu">${esc(m[1])}</span><span class="t"><i style="width:${(m[2]/mx*100).toFixed(1)}%"></i></span><span class="num">${esc(money(m[2]))}</span></div>`).join('')}</div></div>
    <div class="pn"><h3>Próximos recebimentos <a href="#pagamentos" class="sm">ver todos</a></h3>${venc.length?venc.map(p=>`<div class="li"><div><b>${esc(cliNome(p.clienteId))}</b><div class="sm mu">${esc(p.descricao||'—')} · vence ${esc(fd(p.vencimento))}</div></div><div class="num">${esc(money(p.valor))}<br>${tagPag(p)}</div></div>`).join(''):'<p class="mu">Nada pendente. </p>'}</div>
@@ -667,7 +671,7 @@ function cardTrab(t,mostrarCli){
   const nArq=S.arquivos.filter(a=>a.trabalhoId===t.id).length;
   return `<div class="cd pr-${esc(t.prioridade||'baixa')}" draggable="true" data-drag="trab" data-id="${esc(t.id)}" data-act="edit-trab">
    <b>${esc(t.titulo)}</b>${mostrarCli?`<div class="sm mu">${esc(cliNome(t.clienteId))}</div>`:''}
-   <div class="meta">${t.servico?`<span class="tag">${esc(t.servico)}</span>`:''}${t.prazo?`<span class="${t.prazo<hoje()&&t.status!=='concluido'?'tag bad':''}">Prazo ${esc(fd(t.prazo))}</span>`:''}${t.valor?`<span>${esc(money(t.valor))}</span>`:''}${nArq?`<span>${nArq} arquivo(s)</span>`:''}</div>
+   <div class="meta">${t.servico?`<span class="tag">${esc(t.servico)}</span>`:''}${t.prazo?`<span class="${t.prazo<hoje()&&t.status!=='concluido'?'tag bad':''}">Prazo ${esc(fd(t.prazo))}</span>`:''}${t.valor?`<span>${esc(money(t.valor))}</span>`:''}${nArq?`<span>${nArq} arquivo(s)</span>`:''}${tmTag(t)}</div>
    <div class="mv"><button class="ic" data-act="mov-trab" data-d="-1" data-id="${esc(t.id)}" aria-label="Mover para a esquerda" ${i<=0?'disabled':''}>←</button><button class="ic" data-act="mov-trab" data-d="1" data-id="${esc(t.id)}" aria-label="Mover para a direita" ${i>=ST.length-1?'disabled':''}>→</button></div></div>`;
 }
 const quadroTrab=(L,mostrarCli,def)=>`<div class="board">${ST.map(([k,l])=>{const C=L.filter(t=>stDe(t)===k);return `<section class="col" data-drop="trab" data-k="${k}"><header><h3>${esc(l)}</h3><span>${C.length} · ${esc(money(C.reduce((s,t)=>s+(+t.valor||0),0)))}</span></header>${C.map(t=>cardTrab(t,mostrarCli)).join('')}<button class="btn g s" data-act="novo-trab" data-st="${k}"${def?` data-cli="${esc(def)}"`:''}>+ Adicionar</button></section>`}).join('')}</div>`;
@@ -718,10 +722,11 @@ function vCliente(id){
   const c=cli(id);if(!c)return vazio('Cliente não encontrado.')+'<p><a href="#clientes">← Voltar para clientes</a></p>';
   const T=S.trabalhos.filter(t=>t.clienteId===id),P=S.pagamentos.filter(p=>p.clienteId===id),N=S.notas.filter(n=>n.clienteId===id).sort((a,b)=>(b.criado||'').localeCompare(a.criado||'')),A=S.arquivos.filter(a=>a.clienteId===id);
   const pago=P.filter(p=>p.status==='pago').reduce((s,p)=>s+(+p.valor||0),0),pend=P.filter(p=>p.status!=='pago').reduce((s,p)=>s+(+p.valor||0),0);
-  const tabs=[['trabalhos',`Trabalhos (${T.length})`],['servicos',`Serviços feitos (${T.filter(t=>t.status==='concluido').length})`],['pagamentos',`Pagamentos (${P.length})`],['arquivos',`Arquivos (${A.length})`],['notas',`Anotações (${N.length})`],['contas',`Contas (${S.contas.filter(a=>a.clienteId===id).length})`],['contratos',`Contratos (${S.contratos.filter(o=>o.clienteId===id).length})`],['briefing','Briefing'],['dados','Dados']];
+  const tabs=[['trabalhos',`Trabalhos (${T.length})`],['servicos',`Serviços feitos (${T.filter(t=>t.status==='concluido').length})`],['pagamentos',`Pagamentos (${P.length})`],['arquivos',`Arquivos (${A.length})`],['notas',`Anotações (${N.length})`],['contas',`Contas (${S.contas.filter(a=>a.clienteId===id).length})`],['contratos',`Contratos (${S.contratos.filter(o=>o.clienteId===id).length})`],['briefing','Briefing'],['portal','Portal e avaliação'],['dados','Dados']];
   if(aba==='contas')corpo=`<div class="bar" style="justify-content:flex-end;margin-bottom:10px"><button class="btn" data-act="nova-conta" data-cli="${esc(id)}">+ Conta</button></div>`+listaContas(S.contas.filter(a=>a.clienteId===id),false);
   if(aba==='contratos'){const CT=S.contratos.filter(o=>o.clienteId===id);corpo=`<div class="mods" style="margin-bottom:14px">${MODK.map(k=>`<button class="mod" data-act="ct-novo" data-k="${k}" data-cli="${esc(id)}"><b>${esc(MOD[k].curto||MOD[k].nome)}</b><small>gerar para este cliente →</small></button>`).join('')}</div>`+(CT.length?CT.map(o=>`<div class="li"><div><b>${esc(MOD[o.modelo]?.nome||o.modelo)}</b><div class="sm mu">${esc(fd(o.atualizado))}</div></div><div class="bar">${tagCt(o.status)}<button class="btn g s" data-act="ct-abrir" data-id="${esc(o.id)}">Abrir</button><button class="btn s" data-act="ct-pdf-id" data-id="${esc(o.id)}">PDF</button><button class="btn g s" data-act="as-abrir" data-id="${esc(o.id)}">${o.assinatura?'Assinaturas':'Assinar'}</button></div></div>`).join(''):vazio('Nenhum contrato deste cliente ainda.'))}
   let corpo='';
+  if(aba==='portal')corpo=abaPortal(id);
   if(aba==='trabalhos')corpo=quadroTrab(T,false,id);
   if(aba==='briefing')corpo=abaBriefing(id);
   if(aba==='servicos'){const D=T.filter(t=>t.status==='concluido').sort((a,b)=>(b.concluidoEm||'').localeCompare(a.concluidoEm||''));corpo=D.length?`<div class="pn" style="padding:4px 8px"><table class="stack"><thead><tr><th>Serviço</th><th>Concluído em</th><th>Arquivos</th><th class="num">Valor</th><th></th></tr></thead><tbody>${D.map(t=>{const temPag=P.some(p=>p.trabalhoId===t.id);return `<tr><td><b>${esc(t.titulo)}</b>${t.servico?` <span class="tag">${esc(t.servico)}</span>`:''}${t.descricao?`<div class="sm mu" style="white-space:pre-wrap">${esc(t.descricao)}</div>`:''}</td><td>${esc(fd(t.concluidoEm))}</td><td>${S.arquivos.filter(a=>a.trabalhoId===t.id).length}</td><td class="num">${esc(money(t.valor))}</td><td class="num">${temPag?'<span class="tag ok">Cobrado</span>':`<button class="btn s" data-act="cobrar" data-id="${esc(t.id)}">Gerar cobrança</button>`} <button class="btn g s" data-act="edit-trab" data-id="${esc(t.id)}">Editar</button></td></tr>`}).join('')}</tbody></table></div>`:vazio('Nenhum serviço concluído ainda. Mova um trabalho para “Concluído” no kanban para registrá-lo aqui.')}
@@ -1421,7 +1426,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='prForm'){e.preventDefau
 ACOES.prospectar=a=>{const n=NICHOS.find(x=>norm(x[0]).includes(norm(a.nicho||'').split(' ')[0]));if(n)prosp.nicho=n[0];else{prosp.nicho=NICHOS[NICHOS.length-1][0];prosp.termo=a.nicho||''}if(a.cidade)prosp.cidade=a.cidade;setTimeout(buscarLeads,50);return {txt:'Prospecção iniciada: '+(a.nicho||prosp.nicho)+' em '+prosp.cidade,go:'prospeccao'}};
 
 /* ================= MENU DO CELULAR ================= */
-const MAIS=[['hoje','Hoje'],['agenda','Agenda'],['posts','Calendário de posts'],['funil','Funil de vendas'],['kanban','Kanban'],['prospeccao','Prospecção'],['pagamentos','Pagamentos'],['contratos','Contratos'],['contas','Contas dos clientes'],['relatorios','Relatórios'],['arquivos','Arquivos'],['tendencias','Tendências IA'],['ia','Criar IA'],['ajustes','Ajustes e backup']];
+const MAIS=[['hoje','Hoje'],['agenda','Agenda'],['posts','Calendário de posts'],['funil','Funil de vendas'],['kanban','Kanban'],['prospeccao','Prospecção'],['pagamentos','Pagamentos'],['lucro','Lucro e despesas'],['modelos','Modelos por nicho'],['contratos','Contratos'],['contas','Contas dos clientes'],['relatorios','Relatórios'],['arquivos','Arquivos'],['tendencias','Tendências IA'],['ia','Criar IA'],['ajustes','Ajustes e backup']];
 function abrirMais(){abrir(`<h2>Menu</h2><div class="maisg">${MAIS.map(([k,l])=>`<a href="#${k}" class="mais" data-act="fechar-nav">${document.querySelector('#nav a[data-v="'+k+'"] svg')?.outerHTML||''}<span>${esc(l)}</span></a>`).join('')}</div><div class="ft"><button class="btn g" data-act="fechar">Fechar</button></div>`)}
 function abrirNovo(){abrir(`<h2>Adicionar</h2><div class="maisg"><button class="mais" data-act="novo-cliente">＋<span>Cliente</span></button><button class="mais" data-act="novo-trab">＋<span>Trabalho</span></button><button class="mais" data-act="novo-pag">＋<span>Pagamento</span></button><a class="mais" href="#contratos" data-act="fechar-nav">＋<span>Contrato</span></a><a class="mais" href="#prospeccao" data-act="fechar-nav">＋<span>Prospectar leads</span></a><button class="mais" data-act="nova-conta">＋<span>Conta de cliente</span></button></div><div class="ft"><button class="btn g" data-act="fechar">Fechar</button></div>`)}
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
@@ -1441,7 +1446,7 @@ let rzT;window.addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(a
 
 /* ---------- render ---------- */
 function rota(){return (location.hash||'#painel').slice(1)}
-const GRUPOS={funil:[['funil','Funil'],['kanban','Kanban'],['prospeccao','Prospecção'],['whatsapp','WhatsApp']],clientes:[['clientes','Clientes'],['contratos','Contratos'],['pagamentos','Pagamentos'],['contas','Contas dos clientes'],['posts','Calendário de posts']]};
+const GRUPOS={funil:[['funil','Funil'],['kanban','Kanban'],['prospeccao','Prospecção'],['whatsapp','WhatsApp'],['modelos','Modelos por nicho']],clientes:[['clientes','Clientes'],['contratos','Contratos'],['pagamentos','Pagamentos'],['lucro','Lucro e despesas'],['contas','Contas dos clientes'],['posts','Calendário de posts']]};
 function render(){
   {const cc=S.config&&Array.isArray(S.config.colunas)&&S.config.colunas.length?S.config.colunas:ST_PAD;ST.splice(0,ST.length,...cc.map(x=>x.slice()))}
   if(modo==='carregando')return;
@@ -1453,7 +1458,7 @@ function render(){
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.classList.contains('sub')?a.dataset.v===v0:a.dataset.v===v));document.querySelectorAll('#nav a.sub').forEach(a=>a.classList.toggle('vis',a.dataset.g===grp));
   const ae=document.activeElement,aid=ae&&ae.id,sel=ae&&ae.selectionStart,keep={};
   document.querySelectorAll('[data-keep]').forEach(e=>keep[e.id]=e.value);
-  const V={painel:vPainel,clientes:vClientes,funil:vFunil,kanban:vKanban,pagamentos:vPagamentos,arquivos:vArquivos,ajustes:vAjustes,contratos:vContratos,relatorios:vRelatorios,contas:vContas,recibos:()=>{pagAba='recibos';return vPagamentos()},tendencias:vTendencias,ia:vIA,prospeccao:vProspeccao,whatsapp:vWhatsApp,hoje:vHoje,agenda:vAgenda,posts:vPosts};
+  const V={painel:vPainel,clientes:vClientes,funil:vFunil,kanban:vKanban,pagamentos:vPagamentos,arquivos:vArquivos,ajustes:vAjustes,contratos:vContratos,relatorios:vRelatorios,contas:vContas,recibos:()=>{pagAba='recibos';return vPagamentos()},tendencias:vTendencias,ia:vIA,prospeccao:vProspeccao,whatsapp:vWhatsApp,hoje:()=>depoisHd(vHoje(),blocoQuentes()),agenda:vAgenda,posts:vPosts,lucro:vLucro,modelos:vModelos};
   $('#main').innerHTML=(grp&&!r.startsWith('c-')?`<nav class="subt">${GRUPOS[grp].map(([k,l])=>`<a href="#${k}"${k===v0?' class="on"':''}>${l}</a>`).join('')}</nav>`:'')+(r.startsWith('c-')?vCliente(r.slice(2)):(V[r]||vPainel)());
   for(const k in keep){const e=document.getElementById(k);if(e)e.value=keep[k]}
   if(aid){const e=document.getElementById(aid);if(e&&e!==document.activeElement&&e.closest('#main')){e.focus();try{e.setSelectionRange(sel,sel)}catch(x){}}}
@@ -1704,7 +1709,7 @@ function vWhatsApp(){
   return topo+`<div class="wacx ${wa.atual?'aberto':''} ${wa.det?'det':''}"><aside class="wal">
     <input id="waBusca" data-keep placeholder="Buscar conversa" value="${esc(wa.busca)}">
     ${tags.length?`<div class="watags"><button class="tag${!wa.tag?' pri':''}" data-act="wa-tag" data-t="">Todas</button>${tags.map(t=>`<button class="tag${wa.tag===t?' pri':''}" data-act="wa-tag" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>`:''}
-    <div class="walist">${L.length?L.map(c=>`<button class="wac${c.chatId===wa.atual?' on':''}${c.naoLidas?' nl':''}" data-act="wa-abrir" data-id="${esc(c.chatId)}">${waAv(c)}<div class="wacb"><div class="wan"><b>${esc(waNome(c))}</b><span>${esc(hora(c.ultimaEm))}</span></div><div class="wau"><span>${c.ultimaDe==='eu'?'Você: ':''}${esc(String(c.ultima||'').slice(0,60))}</span>${c.naoLidas?`<i>${c.naoLidas}</i>`:''}</div>${(c.etiquetas||[]).length?`<div class="wat">${c.etiquetas.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}</div></button>`).join(''):'<p class="mu sm" style="padding:10px">Nenhuma conversa ainda. Quando alguém mandar mensagem, ela aparece aqui.</p>'}</div>
+    <div class="walist">${L.length?L.map(c=>`<button class="wac${c.chatId===wa.atual?' on':''}${c.naoLidas?' nl':''}" data-act="wa-abrir" data-id="${esc(c.chatId)}">${waAv(c)}<div class="wacb"><div class="wan"><b>${esc(waNome(c))}${waQuente(c)?' <em class="hot" title="Lead quente">🔥</em>':''}</b><span>${esc(hora(c.ultimaEm))}</span></div><div class="wau"><span>${c.ultimaDe==='eu'?'Você: ':''}${esc(String(c.ultima||'').slice(0,60))}</span>${c.naoLidas?`<i>${c.naoLidas}</i>`:''}</div>${(c.etiquetas||[]).length?`<div class="wat">${c.etiquetas.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}</div></button>`).join(''):'<p class="mu sm" style="padding:10px">Nenhuma conversa ainda. Quando alguém mandar mensagem, ela aparece aqui.</p>'}</div>
   </aside><section class="wam">${at?`<header class="wah"><button class="ic wavolta" data-act="wa-voltar" aria-label="Voltar">←</button>${waAv(at)}<div style="flex:1;min-width:0"><b>${esc(waNome(at))}</b><div class="sm mu">${esc(at.numero?'+'+at.numero:'')} · ${at.clienteId&&cli(at.clienteId)?'<span style="color:var(--ok)">no CRM</span>':'fora do CRM'}</div></div><button class="btn g s wadbtn" data-act="wa-det">Detalhes</button></header>
     <div class="wamsgs" id="waMsgs">${wa.msgs.length?waBolhas(wa.msgs):'<p class="mu sm">Sem mensagens carregadas.</p>'}</div>
     <div id="waFu">${waFuHTML()}</div><form id="waForm" class="chatin wacomp"><div class="waemo"><button type="button" class="ic" data-act="wa-emo" aria-label="Emojis" title="Emojis">😊</button>${wa.emo?`<div class="emop">${EMOJIS.map(x=>`<button type="button" data-act="wa-emoi" data-e="${x}">${x}</button>`).join('')}</div>`:''}</div><button type="button" class="btn g s" data-act="wa-fu" title="Sugerir follow-up com IA">✨ Follow-up</button><textarea id="waTxt" data-keep rows="2" placeholder="Mensagem…" title="Linha em branco = mensagem separada"></textarea><button class="btn" type="submit"${wa.enviando?' disabled':''}>Enviar</button></form>`:'<div class="empty" style="margin:auto">Escolha uma conversa.</div>'}</section>${at?`<aside class="wad">${waDet(at,tags)}</aside>`:''}</div>`;
@@ -2087,6 +2092,146 @@ function waAv(c){const n=waNome(c);const ini=String(n).replace(/[^\p{L}\p{N} ]/g
 function waDia(iso){const d=new Date(iso);const h=new Date();const ont=new Date();ont.setDate(h.getDate()-1);if(d.toDateString()===h.toDateString())return 'Hoje';if(d.toDateString()===ont.toDateString())return 'Ontem';return d.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'})}
 function waBolhas(L){let ult='';return L.map((m,i)=>{const dia=new Date(m.em).toDateString();const sep=dia!==ult?`<div class="wadia"><span>${esc(waDia(m.em))}</span></div>`:'';ult=dia;const prox=L[i+1];const cont=prox&&prox.de===m.de&&new Date(prox.em).toDateString()===dia;
   return sep+`<div class="wab ${m.de==='eu'?'eu':'ele'}${cont?' cont':''}"><div class="wabt">${md(m.texto||'')}<span class="wabh">${esc(new Date(m.em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))}</span></div></div>`}).join('')}
+
+/* ================= Lucro e despesas ================= */
+const CAT_DESP=['Ferramentas e assinaturas','Verba de anúncio','Freelancer / equipe','Equipamento','Transporte','Impostos e taxas','Outros'];
+F.despesa={t:'despesa',campos:()=>[['descricao','Descrição*','text',1,1],['valor','Valor*','number',1],['data','Data*','date',1],['categoria','Categoria','sel',0,0,CAT_DESP.map(x=>[x,x])],['recorrente','Repete todo mês?','sel',0,0,[['','Não'],['mensal','Sim, todo mês']]],['clienteId','Cliente (se for custo de um cliente)','sel',0,1,cliOpts(),'—'],['obs','Observações','area',0,1]]};
+const enviarB2=enviar;
+enviar=function(){const {tipo,novo}=fCtx;if(tipo!=='despesa')return enviarB2();
+  const o={...fCtx.obj};let erro='';
+  $('#fm').querySelectorAll('[name]').forEach(el=>{let v=el.value.trim();if(el.type==='number')v=v===''?'':+v;o[el.name]=v;if(el.required&&(v===''||v==null))erro='Preencha os campos com *.'});
+  if(erro){$('#ferr').textContent=erro;return}
+  if(novo){o.id=uid();o.criado=new Date().toISOString()}
+  salvar('despesas',o);fechar();toast('Despesa salva.')};
+const despMes=m=>S.despesas.filter(d=>d.recorrente==='mensal'?(d.data||'').slice(0,7)<=m&&(!d.fimMes||d.fimMes>=m):(d.data||'').startsWith(m));
+const recMes=m=>S.pagamentos.filter(p=>p.status==='pago'&&(p.pagoEm||p.vencimento||'').startsWith(m)).reduce((s,p)=>s+(+p.valor||0),0);
+const somaD=L=>L.reduce((s,d)=>s+(+d.valor||0),0);
+/* tempo por trabalho */
+const tmSeg=t=>(+t.tempo||0)+(t.timerIni?Math.max(0,(Date.now()-new Date(t.timerIni))/1000):0);
+const tmFmt=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?h+'h'+String(m).padStart(2,'0'):m+'min'};
+function tmTag(t){const s=tmSeg(t),on=!!t.timerIni;const vh=s>=600&&+t.valor?' · '+money(+t.valor/(s/3600))+'/h':'';
+  return `<button class="tmb${on?' on':''}" data-act="tm" data-id="${esc(t.id)}" title="${on?'Pausar':'Iniciar'} cronômetro">${on?'⏸':'▶'} <span class="tmv" data-id="${esc(t.id)}">${s?tmFmt(s):'0min'}</span>${esc(vh)}</button>`}
+setInterval(()=>document.querySelectorAll('.tmv').forEach(e=>{const t=trab(e.dataset.id);if(t&&t.timerIni)e.textContent=tmFmt(tmSeg(t))}),20000);
+let lcMes='';
+function vLucro(){if(!lcMes)lcMes=hoje().slice(0,7);
+  const D=despMes(lcMes),rec=recMes(lcMes),des=somaD(D),luc=rec-des,mg=rec?Math.round(luc/rec*100):0;
+  const meses=[];for(let i=5;i>=0;i--){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);const m=d.toISOString().slice(0,7);const r=recMes(m),x=somaD(despMes(m));meses.push([m,MESES[d.getMonth()].slice(0,3),r,x,r-x])}
+  const mx=Math.max(1,...meses.map(m=>Math.max(m[2],m[3])));
+  const cat=CAT_DESP.map(c=>[c,somaD(D.filter(d=>(d.categoria||'Outros')===c))]).filter(c=>c[1]>0).sort((a,b)=>b[1]-a[1]);
+  const T=S.trabalhos.filter(t=>tmSeg(t)>=600);const porCli={};T.forEach(t=>{const k=t.clienteId;porCli[k]=porCli[k]||{s:0,v:0};porCli[k].s+=tmSeg(t);porCli[k].v+=+t.valor||0});
+  const PH=Object.entries(porCli).map(([k,x])=>[k,x.s,x.v,x.v/(x.s/3600)]).sort((a,b)=>b[3]-a[3]);
+  const opM=[];for(let i=0;i<12;i++){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);const m=d.toISOString().slice(0,7);opM.push([m,MESES[d.getMonth()]+' de '+d.getFullYear()])}
+  return `<div class="hd"><div><h2>Lucro e despesas</h2><p>Quanto entrou, quanto saiu e quanto realmente sobrou.</p></div><div class="bar"><select id="lcMes" data-chg="lc-mes">${opts(opM,lcMes)}</select><button class="btn" data-act="nova-desp">+ Despesa</button></div></div>
+  <div class="pn"><div class="rtot"><div><small>Recebido no mês</small><b>${esc(money(rec))}</b></div><div class="atr"><small>Despesas do mês</small><b>${esc(money(des))}</b></div><div class="dest"><small>Lucro do mês</small><b>${esc(money(luc))}</b></div><div><small>Margem</small><b>${mg}%</b></div></div></div>
+  <div class="g2" style="margin-top:14px"><div class="pn"><h3>Últimos 6 meses</h3><div class="rows">${meses.map(m=>`<div class="r"><span class="mu">${esc(m[1])}</span><span class="t"><i style="width:${(m[2]/mx*100).toFixed(1)}%"></i><i style="width:${(m[3]/mx*100).toFixed(1)}%;background:var(--bad);opacity:.7"></i></span><span class="num"><b>${esc(money(m[4]))}</b></span></div>`).join('')}</div><p class="sm mu">Amarelo: recebido · vermelho: despesas · número: lucro</p></div>
+  <div class="pn"><h3>Despesas por categoria</h3>${cat.length?`<div class="rows">${cat.map(c=>`<div class="r"><span class="mu">${esc(c[0])}</span><span class="t"><i style="width:${(c[1]/des*100).toFixed(1)}%;background:var(--bad)"></i></span><span class="num">${esc(money(c[1]))}</span></div>`).join('')}</div>`:'<p class="mu">Nenhuma despesa neste mês.</p>'}</div></div>
+  <div class="pn" style="margin-top:14px"><h3>Despesas de ${esc(opM.find(o=>o[0]===lcMes)?.[1]||lcMes)}</h3>${D.length?`<table class="stack"><thead><tr><th>Descrição</th><th>Categoria</th><th>Data</th><th>Valor</th><th></th></tr></thead><tbody>${D.sort((a,b)=>(a.data||'').localeCompare(b.data||'')).map(d=>`<tr><td data-l="Descrição"><b>${esc(d.descricao)}</b>${d.recorrente==='mensal'?' <span class="tag">todo mês</span>':''}${d.clienteId?`<div class="sm mu">${esc(cliNome(d.clienteId))}</div>`:''}</td><td data-l="Categoria">${esc(d.categoria||'Outros')}</td><td data-l="Data">${esc(fd(d.data))}</td><td data-l="Valor" class="num"><b>${esc(money(d.valor))}</b></td><td><button class="btn g s" data-act="edit-desp" data-id="${esc(d.id)}">Editar</button> <button class="btn g s" data-act="del-desp" data-id="${esc(d.id)}">Excluir</button></td></tr>`).join('')}</tbody></table>`:'<p class="mu">Nenhuma despesa lançada neste mês.</p>'}</div>
+  <div class="pn" style="margin-top:14px"><h3>Quanto você ganha por hora</h3><p class="sm mu" style="margin-top:-4px">Use o ▶ nos cards de trabalho para cronometrar. Valor do trabalho ÷ horas gastas.</p>${PH.length?`<table class="stack"><thead><tr><th>Cliente</th><th>Horas</th><th>Valor</th><th>Por hora</th></tr></thead><tbody>${PH.map(x=>`<tr><td data-l="Cliente"><b>${esc(cliNome(x[0]))}</b></td><td data-l="Horas">${esc(tmFmt(x[1]))}</td><td data-l="Valor" class="num">${esc(money(x[2]))}</td><td data-l="Por hora" class="num"><b>${esc(money(x[3]))}</b></td></tr>`).join('')}</tbody></table>`:'<p class="mu">Nenhum trabalho cronometrado ainda.</p>'}</div>`}
+function painelLucro(){const m=hoje().slice(0,7),rec=recMes(m),des=somaD(despMes(m)),A=S.avaliacoes,md=A.length?(A.reduce((s,a)=>s+(+a.nota||0),0)/A.length).toFixed(1):'—';
+  return `<div class="pn" style="margin-bottom:14px"><h3>Resultado do mês <a href="#lucro" class="sm">ver detalhes</a></h3><div class="rtot"><div><small>Recebido</small><b>${esc(money(rec))}</b></div><div class="atr"><small>Despesas</small><b>${esc(money(des))}</b></div><div class="dest"><small>Lucro</small><b>${esc(money(rec-des))}</b></div><div><small>Satisfação (${A.length})</small><b>${md}${A.length?'<span style="font-size:.5em">/10</span>':''}</b></div></div></div>`}
+
+/* ================= Portal do cliente e avaliação ================= */
+const urlPub=p=>location.origin+location.pathname.replace(/[^/]*$/,'')+p;
+async function tokenCli(c,k){if(c[k])return c[k];const t=tok36();await salvar('clientes',{...cli(c.id),[k]:t});return t}
+const linkPortal=async c=>urlPub('portal.html?t='+await tokenCli(c,'portalToken'));
+const linkAval=async c=>urlPub('avaliar.html?t='+await tokenCli(c,'avalToken'));
+const MSG_NPS_PAD='Oi {nome}! Tudo certo? 😊\n\nAcabamos de entregar {trabalho}. Queria muito saber o que você achou, leva 10 segundos:\n{link}';
+async function pedirAval(cid,titulo){const c=cli(cid);if(!c)return;const l=await linkAval(c);
+  const txt=(S.config.msgNps||MSG_NPS_PAD).replace(/\{nome\}/g,pNome(c.responsavel||c.nome)).replace(/\{trabalho\}/g,titulo||'o seu trabalho').replace(/\{link\}/g,l);
+  try{await mandarPartes(cid,txt.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean));toast('Pedido de avaliação enviado no WhatsApp.')}catch(e){copiar(txt,'Sem WhatsApp do cliente: mensagem copiada.')}}
+const salvarB=salvar;
+salvar=async function(col,obj){const ant=col==='trabalhos'?trab(obj.id):null;await salvarB(col,obj);
+  if(col==='trabalhos'&&obj.status==='concluido'&&(!ant||ant.status!=='concluido')){
+    if(obj.timerIni){const s=tmSeg(obj);await salvarB('trabalhos',{...obj,tempo:Math.round(s),timerIni:''})}
+    if(S.config.npsAuto&&!obj.avalPedida&&iaServidor()){await salvarB('trabalhos',{...trab(obj.id),avalPedida:hoje()});pedirAval(obj.clienteId,obj.titulo)}}};
+function abaPortal(id){const c=cli(id);const A=S.avaliacoes.filter(a=>a.clienteId===id).sort((a,b)=>(b.em||'').localeCompare(a.em||''));
+  return `<div class="g2"><div class="pn"><h3>Portal do cliente</h3><p class="sm mu" style="margin-top:-4px">Página só dele: andamento dos trabalhos, posts para aprovar, arquivos e pagamentos com Pix.</p>
+  <div class="bar"><button class="btn" data-act="pt-env" data-id="${esc(id)}">Enviar no WhatsApp</button><button class="btn g" data-act="pt-copy" data-id="${esc(id)}">Copiar link</button><button class="btn g" data-act="pt-abrir" data-id="${esc(id)}">Ver como cliente</button></div>
+  <label class="sm mu" style="display:block;margin-top:12px"><input type="checkbox" style="width:auto;min-height:0;margin-right:6px;vertical-align:middle" data-chg="pt-arq" data-id="${esc(id)}"${c.portalArq===false?'':' checked'}> Mostrar arquivos no portal</label></div>
+  <div class="pn"><h3>Avaliação</h3><p class="sm mu" style="margin-top:-4px">Nota de 0 a 10 e comentário. Quem dá 9 ou 10 é convidado a avaliar no Google.</p>
+  <div class="bar"><button class="btn" data-act="av-env" data-id="${esc(id)}">Pedir avaliação no WhatsApp</button><button class="btn g" data-act="av-copy" data-id="${esc(id)}">Copiar link</button></div>
+  ${A.length?A.map(a=>`<div class="li"><div><b style="font-family:Oswald,sans-serif;font-size:22px;color:${a.nota>=9?'var(--ok)':a.nota>=7?'var(--pri)':'var(--bad)'}">${esc(a.nota)}</b><span class="sm mu"> · ${esc(fd(a.em))}</span>${a.comentario?`<div class="sm">“${esc(a.comentario)}”</div>`:''}</div></div>`).join(''):'<p class="mu sm">Nenhuma avaliação ainda.</p>'}</div></div>`}
+function ajustesNovos(){return `<div class="pn" style="margin-top:14px"><h3>Avaliação de satisfação</h3>
+  <label class="sm mu" style="display:block"><input type="checkbox" style="width:auto;min-height:0;margin-right:6px;vertical-align:middle" id="npsAuto"${S.config.npsAuto?' checked':''}> Pedir avaliação no WhatsApp automaticamente quando um trabalho for marcado como entregue</label>
+  <label class="sm mu" style="display:block;margin-top:10px">Link de avaliação no Google (aparece para quem der 9 ou 10)<input id="gReview" value="${esc(S.config.googleReview||'')}" placeholder="https://g.page/r/…/review"></label>
+  <label class="sm mu" style="display:block;margin-top:10px">Mensagem (use {nome}, {trabalho}, {link}; linha em branco = mensagem separada)<textarea id="msgNps" style="min-height:110px">${esc(S.config.msgNps||MSG_NPS_PAD)}</textarea></label>
+  <div class="bar" style="justify-content:flex-end;margin-top:8px"><button class="btn" data-act="nps-salvar">Salvar</button></div></div>`}
+
+/* ================= Leads quentes ================= */
+const QUENTE_RX=/(quanto|valor|pre[çc]o|or[çc]amento|proposta|interess|fechar|fechamos|contrat|pix|como funciona|pacote|plano|quando (come[çc]a|pode))/i;
+function scoreChat(c){const cc=c.clienteId&&cli(c.clienteId);if(cc&&(cc.etapa==='fechado'||cc.etapa==='perdido'))return 0;
+  let s=0;const d=haDias(c.ultimaEm||0);if(c.ultimaDe==='contato')s+=40;if(c.naoLidas)s+=15;if(QUENTE_RX.test(c.ultima||''))s+=30;
+  s+=d<1?20:d<3?10:d>14?-25:0;if(cc&&(cc.etapa==='proposta'||cc.etapa==='negociacao'))s+=15;if(cc&&cc.etapa==='contato')s+=5;return Math.max(0,Math.min(100,s))}
+const waQuente=c=>scoreChat(c)>=60;
+function blocoQuentes(){const L=dedupChats(wa.chats).map(c=>[c,scoreChat(c)]).filter(x=>x[1]>=50).sort((a,b)=>b[1]-a[1]).slice(0,6);if(!L.length)return '';
+  return `<div class="pn lq"><h3>🔥 Leads quentes — chame hoje</h3>${L.map(([c,s])=>`<div class="li"><div><b>${esc(waNome(c))}</b> <span class="tag ${s>=80?'bad':''}">${s>=80?'muito quente':'quente'}</span><div class="sm mu">${c.ultimaDe==='contato'?'Respondeu':'Você falou por último'} · ${esc(String(c.ultima||'').slice(0,70))}</div></div><button class="btn s" data-act="lq-abrir" data-id="${esc(c.chatId)}">Abrir conversa</button></div>`).join('')}</div>`}
+
+/* ================= Modelos por nicho ================= */
+const MODS_NICHO={
+ 'Hamburguerias':{pros:'Oi, {nome}! Tudo bem? Sou o Kauan, da Criar Araújo 🍔\n\nVi o perfil de vocês e o hambúrguer tem cara de ser muito bom. Só achei que as fotos e os anúncios não mostram isso como deveriam.\n\nPosso te mostrar em 5 min como outras hamburguerias aqui de Campinas estão enchendo o delivery com tráfego pago?',
+   fu:'Oi {nome}! Passando só pra não deixar a conversa morrer 😄 Fim de semana é quando o delivery bomba, quer que eu monte uma ideia de campanha pra vocês testarem?',
+   prop:'• Cardápio digital interativo com botão de pedido no WhatsApp\n• Social media com foco em fotos/vídeos de produto (o hambúrguer é o protagonista)\n• Tráfego pago local (raio de entrega) nos horários de pico: 11h–14h e 18h–23h\n• Argumento: cada R$ 1 em anúncio bem segmentado costuma voltar como pedido no mesmo dia',
+   brief:'Quais são os 3 lanches mais vendidos?\nTrabalham com iFood ou só delivery próprio?\nQual o ticket médio do pedido?\nQual o raio de entrega?\nQuais os dias e horários de maior movimento?'},
+ 'Lanchonetes':{pros:'Oi, {nome}! Tudo certo? Sou o Kauan, da Criar Araújo 👋\n\nTrabalho com lanchonetes aqui da região deixando o Instagram com cara de "dá vontade de pedir agora".\n\nPosso te mandar 2 ideias rápidas pro perfil de vocês, sem compromisso?',
+   fu:'Oi {nome}! Conseguiu ver minha mensagem? Separei uma ideia de promoção pro horário do almoço que tá funcionando muito bem, posso te mandar?',
+   prop:'• Social media com cardápio do dia e promoções\n• Tráfego pago local no horário de almoço e lanche da tarde\n• Cardápio digital com pedido pelo WhatsApp\n• Argumento: presença diária no Instagram = cliente lembra de você na hora da fome',
+   brief:'Quais produtos vendem mais?\nTêm promoção fixa (combo, prato do dia)?\nAtendem delivery, balcão ou os dois?\nQuais horários têm mais movimento?'},
+ 'Imobiliárias':{pros:'Olá, {nome}! Tudo bem? Sou o Kauan, da Criar Araújo.\n\nAjudo imobiliárias aqui de Campinas a gerar contatos qualificados de compradores e locatários com tráfego pago e vídeos de imóveis.\n\nFaz sentido conversarmos 10 minutos esta semana?',
+   fu:'Olá {nome}! Retomando nosso contato: tenho um modelo de campanha de captação de leads para imóveis que está trazendo contatos a menos de R$ 10. Posso te apresentar?',
+   prop:'• Site com vitrine de imóveis e filtros (bairro, valor, tipo)\n• Vídeos e tours dos imóveis para Reels\n• Tráfego pago com formulário de lead (Meta) por bairro/faixa de preço\n• Argumento: lead qualificado direto no WhatsApp do corretor',
+   brief:'Trabalham mais com venda, locação ou os dois?\nQuais bairros/regiões são foco?\nQuantos corretores atendem os leads?\nQual a faixa de valor dos imóveis principais?\nUsam algum sistema/CRM imobiliário?'},
+ 'Barbearias':{pros:'Fala, {nome}! Tudo certo? Sou o Kauan, da Criar Araújo 💈\n\nVi o trabalho de vocês, os cortes são top. Faço o Instagram e os anúncios de algumas barbearias aqui da região pra encher a agenda nos dias fracos.\n\nBora trocar uma ideia rápida?',
+   fu:'E aí, {nome}! Segunda a quarta costuma ser mais parado, né? Tenho uma ideia de campanha pra esses dias, posso te mostrar?',
+   prop:'• Social media com antes/depois e vídeos de corte\n• Tráfego pago local com link direto pro agendamento\n• Site simples com agendamento e localização\n• Argumento: agenda cheia nos dias fracos e cliente novo do bairro',
+   brief:'Usam algum app de agendamento?\nQuais dias da semana são mais fracos?\nTêm plano/assinatura mensal?\nQuantos barbeiros atendem?'},
+ 'Docerias e confeitarias':{pros:'Oi, {nome}! Tudo bem? Sou o Kauan, da Criar Araújo 🍰\n\nOs doces de vocês são lindos! Trabalho com confeitarias fazendo fotos, vídeos e anúncios pra aumentar as encomendas.\n\nPosso te mandar umas ideias pra datas como Natal, Páscoa e Dia das Mães?',
+   fu:'Oi {nome}! As datas comemorativas estão chegando e quem anuncia antes pega as encomendas 😉 Quer que eu monte um calendário de posts pra vocês?',
+   prop:'• Fotos e vídeos profissionais dos doces\n• Calendário de posts com datas comemorativas\n• Tráfego pago para encomendas (aniversários, festas, datas)\n• Catálogo digital com pedido pelo WhatsApp',
+   brief:'Trabalham mais com encomenda ou pronta-entrega?\nQuais os produtos carro-chefe?\nQual a antecedência mínima para encomendas?\nQuais datas do ano vendem mais?'},
+ 'Padarias':{pros:'Bom dia, {nome}! Tudo bem? Sou o Kauan, da Criar Araújo 🥖\n\nAjudo padarias da região a aparecer mais no Instagram e trazer o cliente do bairro pra dentro da loja.\n\nPosso te mostrar como em uma conversa rápida?',
+   fu:'Oi {nome}! Pão saindo do forno em vídeo vende muito 😄 Posso te mostrar uns exemplos que fiz?',
+   prop:'• Social media com vídeos de fornada e café da manhã\n• Tráfego pago no raio do bairro (manhã e fim de tarde)\n• Divulgação de encomendas (tortas, salgados para festa)\n• Argumento: cliente do bairro lembra de você antes de ir pro mercado',
+   brief:'Quais horários têm mais movimento?\nFazem encomendas para festas?\nTêm café/mesas no local?\nQuais produtos querem vender mais?'},
+ 'Clínicas odontológicas':{pros:'Olá, {nome}! Tudo bem? Sou o Kauan, da Criar Araújo.\n\nTrabalho com clínicas odontológicas atraindo pacientes para tratamentos como implante, lente e ortodontia, com site, conteúdo e tráfego pago (seguindo as regras do CFO).\n\nPodemos conversar 10 minutos?',
+   fu:'Olá {nome}! Retomando: tenho um case de campanha para implantes/lentes que trouxe agendamentos já no primeiro mês. Quer que eu te apresente?',
+   prop:'• Site profissional com agendamento e depoimentos\n• Conteúdo educativo e institucional (respeitando o CFO)\n• Tráfego pago por tratamento (implante, lente, ortodontia)\n• Argumento: paciente de alto ticket chegando direto no WhatsApp da recepção',
+   brief:'Quais tratamentos querem priorizar?\nAtendem convênio ou só particular?\nQual o valor médio de um tratamento?\nQuem responde os contatos no WhatsApp?\nTêm fotos/vídeos autorizados de casos?'},
+ 'Clínicas de estética':{pros:'Oi, {nome}! Tudo bem? Sou o Kauan, da Criar Araújo ✨\n\nAjudo clínicas de estética a encher a agenda de procedimentos com Instagram profissional e anúncios.\n\nPosso te mostrar algumas ideias pro perfil de vocês?',
+   fu:'Oi {nome}! Separei uma ideia de campanha pra um procedimento de vocês, posso te mandar? 😊',
+   prop:'• Social media com antes/depois e explicação dos procedimentos\n• Tráfego pago por procedimento, com oferta de avaliação\n• Site/landing page com agendamento\n• Argumento: agenda previsível em vez de depender de indicação',
+   brief:'Quais procedimentos dão mais lucro?\nQual o público principal (idade, região)?\nOferecem avaliação gratuita?\nTêm pacotes/planos?'}};
+let mnNicho=Object.keys(MODS_NICHO)[0];
+const modTxt=(n,k)=>((S.config.modelos||{})[n]||{})[k]??MODS_NICHO[n][k];
+function vModelos(){const N=Object.keys(MODS_NICHO),C=[['pros','Primeira mensagem (prospecção)'],['fu','Follow-up'],['prop','Serviços e argumentos para a proposta'],['brief','Perguntas extras de briefing']];
+  return `<div class="hd"><div><h2>Modelos por nicho</h2><p>Mensagens, proposta e briefing prontos para cada tipo de cliente. Edite do seu jeito e salve. Use {nome} para o nome do contato.</p></div></div>
+  <div class="tabs" style="margin-top:0;flex-wrap:wrap">${N.map(n=>`<button class="${n===mnNicho?'on':''}" data-act="mn-nicho" data-k="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+  <div class="g2">${C.map(([k,l])=>`<div class="pn"><h3>${l}</h3><textarea id="mn_${k}" style="min-height:170px">${esc(modTxt(mnNicho,k))}</textarea><div class="bar" style="justify-content:flex-end;margin-top:8px"><button class="btn g s" data-act="mn-copy" data-k="${k}">Copiar</button>${k==='brief'?`<button class="btn g s" data-act="mn-brief">Adicionar ao briefing</button>`:''}</div></div>`).join('')}</div>
+  <div class="bar" style="justify-content:flex-end;margin-top:12px"><button class="btn g" data-act="mn-pad">Restaurar padrão deste nicho</button><button class="btn" data-act="mn-salvar">Salvar modelos</button></div>`}
+
+/* ================= eventos ================= */
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;
+  if(a==='tm'){e.stopPropagation();const t=trab(id);if(!t)return;if(t.timerIni)salvarB('trabalhos',{...t,tempo:Math.round(tmSeg(t)),timerIni:''});else{const o=S.trabalhos.find(x=>x.timerIni&&x.id!==id);if(o)await salvarB('trabalhos',{...o,tempo:Math.round(tmSeg(o)),timerIni:''});salvarB('trabalhos',{...t,timerIni:new Date().toISOString()})}}
+  if(a==='nova-desp')form('despesa',null,{data:hoje(),categoria:'Ferramentas e assinaturas'});
+  if(a==='edit-desp')form('despesa',S.despesas.find(d=>d.id===id));
+  if(a==='del-desp'){const d=S.despesas.find(x=>x.id===id);if(d&&d.recorrente==='mensal'&&lcMes>(d.data||'').slice(0,7)){salvar('despesas',{...d,fimMes:addMes(lcMes,-1)});toast('Despesa recorrente encerrada a partir deste mês.')}else confirmar('Excluir esta despesa?',()=>remover('despesas',id))}
+  if(a==='pt-copy')copiar(await linkPortal(cli(id)),'Link do portal copiado.');
+  if(a==='pt-abrir')window.open(await linkPortal(cli(id)),'_blank','noopener');
+  if(a==='pt-env'){const c=cli(id),l=await linkPortal(c);const txt=`Oi ${pNome(c.responsavel||c.nome)}! 😊\n\nCriei uma página só sua pra acompanhar tudo do nosso trabalho: andamento, posts pra aprovar, arquivos e pagamentos.\n\n${l}`;try{await mandarPartes(id,txt.split(/\n\n/));toast('Link do portal enviado.')}catch(x){copiar(txt,'Sem WhatsApp do cliente: mensagem copiada.')}}
+  if(a==='av-copy')copiar(await linkAval(cli(id)),'Link de avaliação copiado.');
+  if(a==='av-env')pedirAval(id);
+  if(a==='nps-salvar'){const g=$('#gReview').value.trim();if(g&&!/^https:\/\//i.test(g)){toast('O link do Google precisa começar com https://');return}await salvarConfig({npsAuto:$('#npsAuto').checked,googleReview:g,msgNps:$('#msgNps').value});toast('Avaliação salva.')}
+  if(a==='lq-abrir'){location.hash='whatsapp';wa.atual=id;wa.msgs=[];await waMsgs();render();const c=$('#waMsgs');if(c)c.scrollTop=c.scrollHeight}
+  if(a==='mn-nicho'){mnNicho=el.dataset.k;render()}
+  if(a==='mn-copy')copiar($('#mn_'+el.dataset.k).value,'Copiado.');
+  if(a==='mn-salvar'||a==='mn-pad'){const M={...(S.config.modelos||{})};if(a==='mn-pad')delete M[mnNicho];else M[mnNicho]={pros:$('#mn_pros').value,fu:$('#mn_fu').value,prop:$('#mn_prop').value,brief:$('#mn_brief').value};await salvarConfig({modelos:M});render();toast(a==='mn-pad'?'Modelo padrão restaurado.':'Modelos salvos.')}
+  if(a==='mn-brief'){const f=formBrief(),novas=$('#mn_brief').value.split('\n').map(x=>x.trim()).filter(Boolean).filter(q=>!f.perguntas.some(p=>p.q===q));if(!novas.length){toast('Essas perguntas já estão no briefing.');return}await salvarConfig({briefingForm:{...f,perguntas:[...f.perguntas,...novas.map(q=>({q}))]}});toast(novas.length+' pergunta(s) adicionada(s) ao briefing.')}
+});
+document.addEventListener('change',async e=>{const el=e.target;const k=el.dataset&&el.dataset.chg;if(!k)return;
+  if(k==='lc-mes'){lcMes=el.value;render()}
+  if(k==='pt-arq'){const c=cli(el.dataset.id);if(c)salvar('clientes',{...c,portalArq:el.checked})}});
+const addMes=(m,n)=>{const d=new Date(m+'-01T12:00');d.setMonth(d.getMonth()+n);return d.toISOString().slice(0,7)};
+function depoisHd(h,ins){const i=h.indexOf('<div class="hd">');if(i<0)return ins+h;let d=0,re=/<div\b|<\/div>/g;re.lastIndex=i;let m;while((m=re.exec(h))){d+=m[0]==='</div>'?-1:1;if(!d)return h.slice(0,re.lastIndex)+ins+h.slice(re.lastIndex)}return h+ins}
+const ajR=ajustesRotina;ajustesRotina=()=>ajR()+ajustesNovos();
 }
 </script>
 </body>

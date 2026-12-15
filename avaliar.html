@@ -1,0 +1,39 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Avalie nosso trabalho · Criar Araújo</title>
+<meta name="robots" content="noindex">
+<style>:root{--bg:#0f0f10;--pn:#18181a;--ln:#2a2a2e;--ink:#f4f4f5;--mu:#a1a1aa;--pri:#FFDE59;--ok:#3ddc84;--bad:#ff6b6b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:#000;border-bottom:2px solid var(--pri);padding:14px 18px;display:flex;align-items:center;gap:12px}header img{height:34px}
+main{max-width:720px;margin:0 auto;padding:18px}h1{font-size:22px;margin:4px 0 2px}.mu{color:var(--mu)}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:16px;margin:14px 0}.tag{display:inline-block;font-size:12px;padding:2px 9px;border-radius:99px;background:#26262a;margin-right:6px}
+.tag.ok{background:#173d2a;color:var(--ok)}.tag.aj{background:#3d1a1a;color:var(--bad)}.tag.ag{background:#3a3313;color:var(--pri)}
+.leg{white-space:pre-wrap;background:#111;border-radius:10px;padding:10px;margin:10px 0}a.lk{color:var(--pri)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px 16px;cursor:pointer}
+.ap{background:var(--pri);color:#111}.aj2{background:#2a2a2e;color:var(--ink)}textarea{width:100%;min-height:70px;background:#111;color:var(--ink);border:1px solid var(--ln);border-radius:10px;padding:10px;font:inherit;margin-top:8px}
+.bar2{height:8px;background:#26262a;border-radius:99px;overflow:hidden;margin-top:8px}.bar2 i{display:block;height:100%;background:var(--pri)}
+.li{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--ln)}.li:first-of-type{border-top:0}
+.v{font-weight:800;font-size:18px}.bad{color:var(--bad)}.ok{color:var(--ok)}h2{font-size:16px;margin:0 0 8px;text-transform:uppercase;letter-spacing:.04em;color:var(--mu)}
+.btn{display:inline-block;background:var(--pri);color:#111;text-decoration:none;font-weight:700;border-radius:10px;padding:10px 16px}.btn.g{background:#2a2a2e;color:var(--ink)}
+.px{font:12px monospace;word-break:break-all;background:#111;border-radius:8px;padding:8px;margin-top:8px;display:none}.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}.kp div{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:12px;text-align:center}.kp b{display:block;font-size:24px}.kp small{color:var(--mu);font-size:12px}
+footer{text-align:center;color:var(--mu);font-size:13px;padding:24px}
+.nt{display:grid;grid-template-columns:repeat(11,1fr);gap:6px;margin:14px 0}.nt button{padding:12px 0;background:#26262a;color:var(--ink)}.nt button.on{background:var(--pri);color:#111}
+@media(max-width:520px){.nt{grid-template-columns:repeat(6,1fr)}}.lg{display:flex;justify-content:space-between;color:var(--mu);font-size:12px}
+</style></head><body><header><img src="logo.png" alt="Criar Araújo"></header><main id="m"><p class="mu">Carregando…</p></main>
+<script>
+const URL_F='https://aacqnlqoodsqnoitoesn.supabase.co/functions/v1/publico',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhY3FubHFvb2RzcW5vaXRvZXNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5ODM4NzgsImV4cCI6MjExMjU1OTg3OH0.gthGZWKdTd0tjx5En-yef7HTh1uLk9O57ouAtwU3I2A',t=new URLSearchParams(location.search).get('t')||'';
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(b){const r=await fetch(URL_F,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+KEY},body:JSON.stringify({t,...b})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Erro');return j}
+let nota=null;
+async function carregar(){const m=document.getElementById('m');
+  try{const d=await api({acao:'aval'});
+    m.innerHTML=`<h1>Oi, ${esc(d.cliente)}! 😊</h1><p class="mu">Sua opinião ajuda muito a gente a melhorar.</p>
+    <div class="card"><b>De 0 a 10, quanto você indicaria a Criar Araújo para um amigo?</b><div class="nt">${[...Array(11).keys()].map(n=>`<button data-n="${n}">${n}</button>`).join('')}</div><div class="lg"><span>Nada provável</span><span>Com certeza</span></div>
+    <textarea id="cm" placeholder="Quer contar o que achou? (opcional)"></textarea><div class="bar"><button class="ap" id="env">Enviar avaliação</button></div></div>`;
+  }catch(e){m.innerHTML=`<div class="card">${esc(e.message)}</div>`}}
+document.addEventListener('click',async e=>{const n=e.target.closest('[data-n]');if(n){nota=+n.dataset.n;document.querySelectorAll('[data-n]').forEach(b=>b.classList.toggle('on',b===n));return}
+  const b=e.target.closest('#env');if(!b)return;if(nota===null){alert('Escolha uma nota de 0 a 10.');return}
+  b.disabled=true;b.textContent='Enviando…';
+  try{const r=await api({acao:'avaliar',nota,comentario:document.getElementById('cm').value.trim()});
+    document.getElementById('m').innerHTML=`<div class="card" style="text-align:center"><h1>Obrigado! 🙏</h1><p>Recebemos sua avaliação.</p>${r.google?`<p>Que bom que você gostou! Pode deixar essa avaliação também no Google? Ajuda demais a gente a crescer. ⭐</p><a class="btn" href="${esc(r.google)}" target="_blank" rel="noopener">Avaliar no Google</a>`:''}</div>`}
+  catch(err){alert(err.message);b.disabled=false;b.textContent='Enviar avaliação'}});
+if(t)carregar();else document.getElementById('m').innerHTML='<div class="card">Link inválido.</div>';
+</script></body></html>

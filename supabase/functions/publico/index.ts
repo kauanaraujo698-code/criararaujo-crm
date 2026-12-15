@@ -66,6 +66,48 @@ Deno.serve(async (req) => {
     const corpo = await req.json();
     const t = String(corpo.t || "");
     if (!/^[a-f0-9]{36}$/.test(t)) return json({ error: "Link inválido." }, 400);
+    // ---------- Portal do cliente ----------
+    if (corpo.acao === "portal") {
+      const c = await q1(`select=user_id,id,data&col=eq.clientes&data->>portalToken=eq.${t}`);
+      if (!c) return json({ error: "Link inválido ou expirado." }, 404);
+      const r = await fetch(`${SB}/rest/v1/registros?select=col,id,data&user_id=eq.${c.user_id}&col=in.(trabalhos,pagamentos,posts,arquivos)&data->>clienteId=eq.${c.id}`, { headers: H });
+      const rows = (r.ok ? await r.json() : []) as { col: string; id: string; data: Record<string, any> }[];
+      const cfg = await q1(`select=data&user_id=eq.${c.user_id}&col=eq.config`);
+      const cd = (cfg && cfg.data) || {};
+      const cols: string[][] = Array.isArray(cd.colunas) && cd.colunas.length ? cd.colunas : [["afazer", "Pré-produção"], ["andamento", "Gravação / produção"], ["revisao", "Edição / revisão"], ["concluido", "Entregue"]];
+      const de = (k: string) => rows.filter((x) => x.col === k).map((x) => ({ id: x.id, ...x.data }));
+      const hj = new Date().toISOString().slice(0, 10);
+      const trabalhos = de("trabalhos").map((x: any) => ({ titulo: x.titulo, servico: x.servico || "", status: (cols.find((s) => s[0] === x.status) || cols[0])[1], etapa: Math.max(0, cols.findIndex((s) => s[0] === x.status)), total: cols.length, prazo: x.prazo || "", concluido: x.status === "concluido", em: x.concluidoEm || "" }));
+      const pagamentos = de("pagamentos").filter((x: any) => x.status !== "pago").map((x: any) => ({ id: x.id, descricao: x.descricao || "", valor: +x.valor || 0, vencimento: x.vencimento || "", atrasado: !!(x.vencimento && x.vencimento < hj) })).sort((a, b) => a.vencimento.localeCompare(b.vencimento));
+      const pagos = de("pagamentos").filter((x: any) => x.status === "pago").length;
+      const posts = de("posts").filter((x: any) => x.status === "aprovacao").length;
+      let arquivos: { nome: string; url: string; tipo: string; em: string }[] = [];
+      if (c.data.portalArq !== false) {
+        const A = de("arquivos").sort((a: any, b: any) => String(b.criado || "").localeCompare(String(a.criado || ""))).slice(0, 60) as any[];
+        const ps = A.filter((x) => x.storage === "supa" && x.assetId).map((x) => x.assetId);
+        const sig: Record<string, string> = {};
+        if (ps.length) {
+          const sr = await fetch(`${SB}/storage/v1/object/sign/arquivos`, { method: "POST", headers: H, body: JSON.stringify({ expiresIn: 86400, paths: ps }) });
+          if (sr.ok) for (const z of await sr.json()) if (z.signedURL) sig[z.path] = SB + "/storage/v1" + z.signedURL;
+        }
+        arquivos = A.map((x) => ({ nome: x.nome || "Arquivo", tipo: x.tipo || "", em: x.criado || "", url: x.storage === "supa" ? sig[x.assetId] || "" : (/^https:\/\//i.test(x.link || x.url || "") ? (x.link || x.url) : "") })).filter((x) => x.url);
+      }
+      const e = cd.empresa || {};
+      return json({ cliente: c.data.nome, trabalhos, pagamentos, pagos, posts, arquivos, aprovar: c.data.aprovToken || "", briefing: c.data.briefToken || "", aval: c.data.avalToken || "", pix: e.pix ? { chave: e.pix, nome: e.pixNome || e.razao || "Criar Araujo", cidade: e.pixCidade || "Campinas" } : null, contato: e.tel || "" });
+    }
+    // ---------- Avaliação ----------
+    if (corpo.acao === "aval" || corpo.acao === "avaliar") {
+      const c = await q1(`select=user_id,id,data&col=eq.clientes&data->>avalToken=eq.${t}`);
+      if (!c) return json({ error: "Link inválido ou expirado." }, 404);
+      const cfg = await q1(`select=data&user_id=eq.${c.user_id}&col=eq.config`);
+      const g = String((cfg && cfg.data && cfg.data.googleReview) || "");
+      if (corpo.acao === "aval") return json({ cliente: c.data.nome, google: /^https:\/\//i.test(g) ? g : "" });
+      const nota = Math.round(Number(corpo.nota));
+      if (!(nota >= 0 && nota <= 10)) return json({ error: "Escolha uma nota de 0 a 10." }, 400);
+      const agora = new Date().toISOString();
+      await gravar(c.user_id, "avaliacoes", `av_${c.id}_${agora.slice(0, 10)}`, { clienteId: c.id, nota, comentario: String(corpo.comentario || "").slice(0, 2000), em: agora });
+      return json({ ok: true, google: nota >= 9 && /^https:\/\//i.test(g) ? g : "" });
+    }
     let user = "", cliente: { id: string; data: Record<string, any> } | null = null;
     const c = await q1(`select=user_id,id,data&col=eq.clientes&data->>briefToken=eq.${t}`);
     if (c) { user = c.user_id; cliente = c; } else {

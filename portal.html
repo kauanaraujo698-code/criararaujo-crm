@@ -1,0 +1,44 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Seu portal · Criar Araújo</title>
+<meta name="robots" content="noindex">
+<style>:root{--bg:#0f0f10;--pn:#18181a;--ln:#2a2a2e;--ink:#f4f4f5;--mu:#a1a1aa;--pri:#FFDE59;--ok:#3ddc84;--bad:#ff6b6b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:#000;border-bottom:2px solid var(--pri);padding:14px 18px;display:flex;align-items:center;gap:12px}header img{height:34px}
+main{max-width:720px;margin:0 auto;padding:18px}h1{font-size:22px;margin:4px 0 2px}.mu{color:var(--mu)}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:16px;margin:14px 0}.tag{display:inline-block;font-size:12px;padding:2px 9px;border-radius:99px;background:#26262a;margin-right:6px}
+.tag.ok{background:#173d2a;color:var(--ok)}.tag.aj{background:#3d1a1a;color:var(--bad)}.tag.ag{background:#3a3313;color:var(--pri)}
+.leg{white-space:pre-wrap;background:#111;border-radius:10px;padding:10px;margin:10px 0}a.lk{color:var(--pri)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px 16px;cursor:pointer}
+.ap{background:var(--pri);color:#111}.aj2{background:#2a2a2e;color:var(--ink)}textarea{width:100%;min-height:70px;background:#111;color:var(--ink);border:1px solid var(--ln);border-radius:10px;padding:10px;font:inherit;margin-top:8px}
+.bar2{height:8px;background:#26262a;border-radius:99px;overflow:hidden;margin-top:8px}.bar2 i{display:block;height:100%;background:var(--pri)}
+.li{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--ln)}.li:first-of-type{border-top:0}
+.v{font-weight:800;font-size:18px}.bad{color:var(--bad)}.ok{color:var(--ok)}h2{font-size:16px;margin:0 0 8px;text-transform:uppercase;letter-spacing:.04em;color:var(--mu)}
+.btn{display:inline-block;background:var(--pri);color:#111;text-decoration:none;font-weight:700;border-radius:10px;padding:10px 16px}.btn.g{background:#2a2a2e;color:var(--ink)}
+.px{font:12px monospace;word-break:break-all;background:#111;border-radius:8px;padding:8px;margin-top:8px;display:none}.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}.kp div{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:12px;text-align:center}.kp b{display:block;font-size:24px}.kp small{color:var(--mu);font-size:12px}
+footer{text-align:center;color:var(--mu);font-size:13px;padding:24px}
+</style></head><body><header><img src="logo.png" alt="Criar Araújo"></header><main id="m"><p class="mu">Carregando…</p></main><footer>Criar Araújo · Marketing e Tecnologia</footer>
+<script>
+const URL_F='https://aacqnlqoodsqnoitoesn.supabase.co/functions/v1/publico',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhY3FubHFvb2RzcW5vaXRvZXNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5ODM4NzgsImV4cCI6MjExMjU1OTg3OH0.gthGZWKdTd0tjx5En-yef7HTh1uLk9O57ouAtwU3I2A',t=new URLSearchParams(location.search).get('t')||'';
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(b){const r=await fetch(URL_F,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+KEY},body:JSON.stringify({t,...b})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Erro');return j}
+const money=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const fd=d=>d?new Date(String(d).slice(0,10)+'T12:00').toLocaleDateString('pt-BR'):'';
+const semAc=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'');
+function crc16(s){let c=0xFFFF;for(let i=0;i<s.length;i++){c^=s.charCodeAt(i)<<8;for(let j=0;j<8;j++)c=c&0x8000?(c<<1)^0x1021:c<<1;c&=0xFFFF}return c.toString(16).toUpperCase().padStart(4,'0')}
+function pix(P,valor,txid){const f=(id,v)=>id+String(v.length).padStart(2,'0')+v;const tx=semAc(txid||'CRM').replace(/[^A-Za-z0-9]/g,'').slice(0,25)||'CRM';
+  const p=f('00','01')+f('26',f('00','br.gov.bcb.pix')+f('01',P.chave.trim()))+f('52','0000')+f('53','986')+(valor?f('54',(+valor).toFixed(2)):'')+f('58','BR')+f('59',semAc(P.nome).toUpperCase().slice(0,25))+f('60',semAc(P.cidade).toUpperCase().slice(0,15))+f('62',f('05',tx))+'6304';return p+crc16(p)}
+const pg=p=>location.pathname.replace(/[^/]*$/,'')+p;let D=null;
+async function carregar(){const m=document.getElementById('m');
+  try{D=await api({acao:'portal'});const at=D.trabalhos.filter(x=>!x.concluido),ok=D.trabalhos.filter(x=>x.concluido),aPag=D.pagamentos.reduce((s,p)=>s+p.valor,0);
+    m.innerHTML=`<h1>Olá, ${esc(D.cliente)}! 👋</h1><p class="mu">Aqui você acompanha tudo do nosso trabalho juntos.</p>
+    <div class="kp"><div><b>${at.length}</b><small>em andamento</small></div><div><b>${ok.length}</b><small>entregues</small></div><div><b style="color:${D.posts?'var(--pri)':'inherit'}">${D.posts}</b><small>posts p/ aprovar</small></div></div>
+    ${D.posts&&D.aprovar?`<div class="card"><h2>Posts aguardando você</h2><p>Você tem <b>${D.posts}</b> post(s) esperando aprovação.</p><a class="btn" href="${pg('aprovar.html?t='+D.aprovar)}">Ver e aprovar posts</a></div>`:''}
+    <div class="card"><h2>Trabalhos em andamento</h2>${at.length?at.map(x=>`<div class="li" style="display:block"><div style="display:flex;justify-content:space-between;gap:10px"><b>${esc(x.titulo)}</b><span class="tag ag">${esc(x.status)}</span></div><div class="mu" style="font-size:13px">${esc(x.servico)}${x.prazo?' · previsão '+esc(fd(x.prazo)):''}</div><div class="bar2"><i style="width:${Math.round((x.etapa+1)/x.total*100)}%"></i></div></div>`).join(''):'<p class="mu">Nenhum trabalho em andamento agora.</p>'}</div>
+    <div class="card"><h2>Pagamentos em aberto</h2>${D.pagamentos.length?D.pagamentos.map(p=>`<div class="li"><div><b>${esc(p.descricao||'Pagamento')}</b><div class="mu ${p.atrasado?'bad':''}" style="font-size:13px">${p.atrasado?'Venceu em ':'Vence em '}${esc(fd(p.vencimento))}</div>${D.pix?`<div class="px" id="px_${esc(p.id)}">${esc(pix(D.pix,p.valor,p.id))}</div>`:''}</div><div style="text-align:right"><div class="v">${esc(money(p.valor))}</div>${D.pix?`<button class="ap" style="margin-top:6px;padding:7px 12px" data-pix="${esc(p.id)}">Pix copia e cola</button>`:''}</div></div>`).join('')+`<p class="mu" style="margin-bottom:0">Total em aberto: <b style="color:var(--ink)">${esc(money(aPag))}</b></p>`:'<p class="ok" style="margin:0">Tudo em dia! ✅ Obrigado.</p>'}</div>
+    ${D.arquivos.length?`<div class="card"><h2>Arquivos</h2>${D.arquivos.map(a=>`<div class="li"><div><b>${esc(a.nome)}</b><div class="mu" style="font-size:13px">${esc(fd(a.em))}</div></div><a class="btn g" href="${esc(a.url)}" target="_blank" rel="noopener">Abrir</a></div>`).join('')}</div>`:''}
+    ${ok.length?`<div class="card"><h2>Já entregues</h2>${ok.map(x=>`<div class="li"><b>${esc(x.titulo)}</b><span class="mu" style="font-size:13px">${esc(fd(x.em))}</span></div>`).join('')}</div>`:''}
+    <div class="card" style="text-align:center"><p style="margin-top:0">Precisa de algo? É só chamar.</p><div class="bar" style="justify-content:center"><a class="btn" href="https://wa.me/5519993392003" target="_blank" rel="noopener">Falar no WhatsApp</a>${D.briefing?`<a class="btn g" href="${pg('briefing.html?t='+D.briefing)}">Briefing</a>`:''}${D.aval?`<a class="btn g" href="${pg('avaliar.html?t='+D.aval)}">Avaliar nosso trabalho</a>`:''}</div></div>`;
+  }catch(e){m.innerHTML=`<div class="card">${esc(e.message)}</div>`}}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-pix]');if(!b)return;const el=document.getElementById('px_'+b.dataset.pix);el.style.display='block';
+  try{await navigator.clipboard.writeText(el.textContent);b.textContent='Copiado ✓'}catch(x){b.textContent='Copie o código abaixo'}});
+if(t)carregar();else document.getElementById('m').innerHTML='<div class="card">Link inválido.</div>';
+</script></body></html>
