@@ -56,6 +56,13 @@ nav.side a.sub{display:none;min-height:34px;padding:7px 12px 7px 40px;font-size:
 .chatin{flex-wrap:wrap}.waemo{position:relative}.emop{position:absolute;bottom:42px;left:0;z-index:6;background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:8px;display:grid;grid-template-columns:repeat(8,34px);gap:2px;box-shadow:0 8px 24px #0008}.emop button{background:none;border:0;font-size:20px;cursor:pointer;border-radius:6px;padding:4px}.emop button:hover{background:var(--zn)}
 .wafu{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start;padding:8px 14px;border-top:1px solid var(--ln)}.wafuc{text-align:left;background:var(--zn);border:1px solid var(--ln);color:inherit;border-radius:10px;padding:8px 10px;cursor:pointer;font:inherit;font-size:13px;max-width:100%;flex:1 1 220px}.wafuc:hover{border-color:var(--pri)}
 .wafub{display:block;background:var(--pn);border-radius:8px;padding:5px 8px;margin-top:5px}
+.wacx{height:calc(100vh - 150px);min-height:560px;grid-template-columns:260px 1fr 270px}
+.wacomp{display:flex!important;flex-wrap:nowrap!important;align-items:flex-end;gap:6px;padding:8px 10px;border-top:1px solid var(--ln)}.wacomp textarea{flex:1;width:auto!important;min-width:0;min-height:42px;max-height:140px;resize:vertical}.wacomp .btn,.wacomp .ic{flex:none}
+.wafu{max-height:38%;overflow:auto}
+.wad{padding:12px}.wad h4{margin:14px 0 6px}.wadf{gap:6px}.wadf label{font-size:12px}.wadf input,.wadf select{padding:7px 9px}
+.wadl{grid-template-columns:84px 1fr}
+body:has(.wacx) .hd p{display:none}body:has(.wacx) .hd{margin-bottom:10px}body:has(.wacx) .hd h2{font-size:26px}
+@media(max-width:1100px){.wacx{grid-template-columns:280px 1fr}}@media(max-width:760px){.wacx{grid-template-columns:1fr;height:calc(100dvh - 220px)}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -1529,7 +1536,7 @@ function vWhatsApp(){
     <div class="walist">${L.length?L.map(c=>`<button class="wac${c.chatId===wa.atual?' on':''}" data-act="wa-abrir" data-id="${esc(c.chatId)}"><div class="wan"><b>${esc(c.nome||c.numero||'Contato')}</b><span>${esc(hora(c.ultimaEm))}</span></div><div class="wau"><span>${c.ultimaDe==='eu'?'Você: ':''}${esc(String(c.ultima||'').slice(0,60))}</span>${c.naoLidas?`<i>${c.naoLidas}</i>`:''}</div>${(c.etiquetas||[]).length?`<div class="wat">${c.etiquetas.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}</button>`).join(''):'<p class="mu sm" style="padding:10px">Nenhuma conversa ainda. Quando alguém mandar mensagem, ela aparece aqui.</p>'}</div>
   </aside><section class="wam">${at?`<header class="wah"><button class="ic wavolta" data-act="wa-voltar" aria-label="Voltar">←</button><div style="flex:1;min-width:0"><b>${esc(at.nome||at.numero)}</b><div class="sm mu">${esc(at.numero?'+'+at.numero:'')} · ${at.clienteId&&cli(at.clienteId)?'<span style="color:var(--ok)">no CRM</span>':'fora do CRM'}</div></div><button class="btn g s wadbtn" data-act="wa-det">Detalhes</button></header>
     <div class="wamsgs" id="waMsgs">${wa.msgs.length?wa.msgs.map(m=>`<div class="msg ${m.de==='eu'?'user':'assistant'}"><div class="bub">${md(m.texto||'')}<div class="wahr">${esc(hora(m.em))}</div></div></div>`).join(''):'<p class="mu sm">Sem mensagens carregadas.</p>'}</div>
-    <div id="waFu">${waFuHTML()}</div><form id="waForm" class="chatin"><div class="waemo"><button type="button" class="ic" data-act="wa-emo" aria-label="Emojis" title="Emojis">😊</button>${wa.emo?`<div class="emop">${EMOJIS.map(x=>`<button type="button" data-act="wa-emoi" data-e="${x}">${x}</button>`).join('')}</div>`:''}</div><button type="button" class="btn g s" data-act="wa-fu" title="Sugerir follow-up com IA">✨ Follow-up</button><textarea id="waTxt" data-keep rows="3" placeholder="Escreva uma resposta… (linha em branco = mensagem separada)"></textarea><button class="btn" type="submit"${wa.enviando?' disabled':''}>Enviar</button></form>`:'<div class="empty" style="margin:auto">Escolha uma conversa.</div>'}</section>${at?`<aside class="wad">${waDet(at,tags)}</aside>`:''}</div>`;
+    <div id="waFu">${waFuHTML()}</div><form id="waForm" class="chatin wacomp"><div class="waemo"><button type="button" class="ic" data-act="wa-emo" aria-label="Emojis" title="Emojis">😊</button>${wa.emo?`<div class="emop">${EMOJIS.map(x=>`<button type="button" data-act="wa-emoi" data-e="${x}">${x}</button>`).join('')}</div>`:''}</div><button type="button" class="btn g s" data-act="wa-fu" title="Sugerir follow-up com IA">✨ Follow-up</button><textarea id="waTxt" data-keep rows="2" placeholder="Mensagem…" title="Linha em branco = mensagem separada"></textarea><button class="btn" type="submit"${wa.enviando?' disabled':''}>Enviar</button></form>`:'<div class="empty" style="margin:auto">Escolha uma conversa.</div>'}</section>${at?`<aside class="wad">${waDet(at,tags)}</aside>`:''}</div>`;
 }
 document.addEventListener('click',async e=>{
   const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
@@ -1538,7 +1545,7 @@ document.addEventListener('click',async e=>{
   if(a==='as-copiar'){navigator.clipboard.writeText(el.dataset.t).then(()=>toast('Link copiado.'),()=>toast('Não foi possível copiar.'))}
   if(a==='wa-conectar'){el.disabled=true;el.textContent='Conectando…';try{await chamarFn('whatsapp',{acao:'conectar'});toast('Leia o QR code com o seu WhatsApp.');}catch(err){toast('WhatsApp: '+(err.message||err))}waTick(true)}
   if(a==='wa-sair'){confirmar('Desconectar o WhatsApp do CRM? As conversas salvas continuam aqui.',async()=>{try{await chamarFn('whatsapp',{acao:'sair'});toast('WhatsApp desconectado.')}catch(err){toast(err.message||String(err))}waTick(false)});const b=$('#cfOk');if(b)b.textContent='Desconectar'}
-  if(a==='wa-abrir'){wa.atual=el.dataset.id;const nt=$('#waNota');if(nt)nt.value='';wa.msgs=[];render();await waMsgs();render();const c=$('#waMsgs');if(c)c.scrollTop=c.scrollHeight;const at=wa.chats.find(x=>x.chatId===wa.atual);if(at&&at.naoLidas)waSalvarChat(wa.atual,{naoLidas:0})}
+  if(a==='wa-abrir'){wa.atual=el.dataset.id;wa.addOpen=false;const nt=$('#waNota');if(nt)nt.value='';wa.msgs=[];render();await waMsgs();render();const c=$('#waMsgs');if(c)c.scrollTop=c.scrollHeight;const at=wa.chats.find(x=>x.chatId===wa.atual);if(at&&at.naoLidas)waSalvarChat(wa.atual,{naoLidas:0})}
   if(a==='wa-voltar'){wa.atual='';render()}
   if(a==='wa-tag'){wa.tag=el.dataset.t;render()}
   if(a==='wa-rmtag'){const at=wa.chats.find(x=>x.chatId===wa.atual);if(at)waSalvarChat(wa.atual,{etiquetas:(at.etiquetas||[]).filter(t=>t!==el.dataset.t)})}
@@ -1556,14 +1563,14 @@ function waDet(at,tags){
   const etiq=`<h4>Etiquetas</h4><div class="watagbar">${(at.etiquetas||[]).map(x=>`<span class="tag pri">${esc(x)} <button class="tx" data-act="wa-rmtag" data-t="${esc(x)}" aria-label="Remover etiqueta">×</button></span>`).join('')}<form id="waTagForm" class="watagin"><input id="waTagNova" placeholder="+ etiqueta" list="waTagsDl"><datalist id="waTagsDl">${['Novo lead','Orçamento','Negociando','Cliente','Suporte','Urgente'].concat(tags).filter((v,i,a)=>a.indexOf(v)===i).map(x=>`<option value="${esc(x)}">`).join('')}</datalist></form></div>`;
   const notas=c?S.notas.filter(n=>n.clienteId===c.id).sort((a,b)=>String(b.criado).localeCompare(String(a.criado))).map(n=>({id:n.id,txt:n.texto,em:n.criado,cli:1})):(at.notas||[]).slice().reverse();
   const anot=`<h4>Anotações</h4><textarea id="waNota" data-keep rows="2" placeholder="Escreva uma anotação…"></textarea><div class="bar" style="justify-content:flex-end;margin:6px 0 8px"><button class="btn g s" data-act="wa-nota">Salvar anotação</button></div>${notas.length?notas.map(n=>`<div class="nt"><div class="mu"><span>${esc(new Date(n.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}))}</span><button class="ic" data-act="wa-rmnota" data-id="${esc(n.id)}" data-cli="${n.cli?1:''}" aria-label="Excluir anotação">✕</button></div>${esc(n.txt)}</div>`).join(''):'<p class="mu sm">Nenhuma anotação.</p>'}`;
-  if(!c)return `<div class="wadh"><b>Fora do CRM</b><button class="ic wadfecha" data-act="wa-det" aria-label="Fechar detalhes">✕</button></div><p class="sm mu">Esta conversa não vira cliente nem cartão até você adicionar.</p>
-    <div class="wadf"><label>Nome<input id="waAddNome" value="${esc(at.nome||'')}"></label>
+  if(!c)return `<div class="wadh"><b>Fora do CRM</b><button class="ic wadfecha" data-act="wa-det" aria-label="Fechar detalhes">✕</button></div>
+    ${!wa.addOpen?`<button class="btn" style="width:100%" data-act="wa-addopen">+ Adicionar ao CRM</button>`:`<div class="wadf"><label>Nome<input id="waAddNome" value="${esc(at.nome||'')}"></label>
     <label>Etapa<select id="waAddEtapa">${opts(ETAPAS,'lead')}</select></label>
     <label>Valor<input id="waAddValor" type="number" min="0" step="0.01" placeholder="+ valor"></label>
     <label>Responsável<input id="waAddResp" value="${esc(emp().rep||'')}"></label>
     <label class="ck2"><input type="checkbox" id="waAddCard" checked> Criar cartão no Kanban</label>
     <button class="btn" data-act="wa-add">Adicionar ao CRM</button>
-    ${S.clientes.length?`<label style="margin-top:8px">Ou vincular a um cliente que já existe<select id="waVinc"><option value="">Escolher…</option>${S.clientes.slice().sort((a,b)=>a.nome.localeCompare(b.nome)).map(x=>`<option value="${esc(x.id)}">${esc(x.nome)}</option>`).join('')}</select></label>`:''}</div>${etiq}${anot}`;
+    ${S.clientes.length?`<label style="margin-top:8px">Ou vincular a um cliente que já existe<select id="waVinc"><option value="">Escolher…</option>${S.clientes.slice().sort((a,b)=>a.nome.localeCompare(b.nome)).map(x=>`<option value="${esc(x.id)}">${esc(x.nome)}</option>`).join('')}</select></label>`:''}<button class="btn g s" data-act="wa-addopen">Cancelar</button></div>`}${etiq}${anot}`;
   return `<div class="wadh"><b>${esc(c.nome)}</b><button class="ic wadfecha" data-act="wa-det" aria-label="Fechar detalhes">✕</button></div>
     ${linha('Etapa',`<select data-wacli="etapa">${opts(ETAPAS,c.etapa||'lead')}</select>`)}
     ${linha('Kanban',t?`<select data-watrab="status">${opts(ST,t.status)}</select>`:`<button class="btn g s" data-act="wa-card">+ Criar cartão</button>`)}
@@ -1679,6 +1686,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   if(a==='wa-emo'){wa.emo=!wa.emo;render()}
   if(a==='wa-emoi'){const t=$('#waTxt');if(t){const i=t.selectionStart??t.value.length;t.value=t.value.slice(0,i)+el.dataset.e+t.value.slice(t.selectionEnd??i);t.focus();t.selectionStart=t.selectionEnd=i+el.dataset.e.length}}
 });
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act=wa-addopen]');if(el){wa.addOpen=!wa.addOpen;render()}});
 }
 </script>
 </body>
