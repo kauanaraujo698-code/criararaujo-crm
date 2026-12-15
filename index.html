@@ -326,7 +326,9 @@ const fd=s=>s?String(s).slice(0,10).split('-').reverse().join('/'):'—';
 const COLS=['clientes','trabalhos','pagamentos','notas','arquivos','contratos','relatorios','contas','pesquisas'];
 const S={clientes:[],trabalhos:[],pagamentos:[],notas:[],arquivos:[],contratos:[],relatorios:[],contas:[],pesquisas:[],config:{moeda:'BRL',nome:'Criar Araújo CRM',servicos:'Produção audiovisual, Tráfego pago, Social media, Logotipo e identidade visual, Fotografia, Edição de vídeo'}};
 const ETAPAS=[['lead','Lead'],['contato','Contato feito'],['proposta','Proposta enviada'],['negociacao','Negociação'],['fechado','Cliente ativo'],['perdido','Perdido']];
-const ST=[['afazer','Pré-produção'],['andamento','Gravação / produção'],['revisao','Edição / revisão'],['concluido','Entregue']];
+const ST_PAD=[['afazer','Pré-produção'],['andamento','Gravação / produção'],['revisao','Edição / revisão'],['concluido','Entregue']];
+const ST=ST_PAD.map(x=>x.slice());
+const stDe=t=>ST.some(s=>s[0]===t.status)?t.status:ST[0][0];
 const PRI=[['baixa','Baixa'],['media','Média'],['alta','Alta']];
 const MET=['Pix','Transferência','Dinheiro','Cartão','Boleto','Outro'].map(x=>[x,x]);
 const ORI=['Indicação','Instagram','Site','WhatsApp','Google','Outro'].map(x=>[x,x]);
@@ -491,11 +493,11 @@ function cardTrab(t,mostrarCli){
    <div class="meta">${t.servico?`<span class="tag">${esc(t.servico)}</span>`:''}${t.prazo?`<span class="${t.prazo<hoje()&&t.status!=='concluido'?'tag bad':''}">Prazo ${esc(fd(t.prazo))}</span>`:''}${t.valor?`<span>${esc(money(t.valor))}</span>`:''}${nArq?`<span>${nArq} arquivo(s)</span>`:''}</div>
    <div class="mv"><button class="ic" data-act="mov-trab" data-d="-1" data-id="${esc(t.id)}" aria-label="Mover para a esquerda" ${i<=0?'disabled':''}>←</button><button class="ic" data-act="mov-trab" data-d="1" data-id="${esc(t.id)}" aria-label="Mover para a direita" ${i>=ST.length-1?'disabled':''}>→</button></div></div>`;
 }
-const quadroTrab=(L,mostrarCli,def)=>`<div class="board">${ST.map(([k,l])=>{const C=L.filter(t=>(t.status||'afazer')===k);return `<section class="col" data-drop="trab" data-k="${k}"><header><h3>${esc(l)}</h3><span>${C.length} · ${esc(money(C.reduce((s,t)=>s+(+t.valor||0),0)))}</span></header>${C.map(t=>cardTrab(t,mostrarCli)).join('')}<button class="btn g s" data-act="novo-trab" data-st="${k}"${def?` data-cli="${esc(def)}"`:''}>+ Adicionar</button></section>`}).join('')}</div>`;
+const quadroTrab=(L,mostrarCli,def)=>`<div class="board">${ST.map(([k,l])=>{const C=L.filter(t=>stDe(t)===k);return `<section class="col" data-drop="trab" data-k="${k}"><header><h3>${esc(l)}</h3><span>${C.length} · ${esc(money(C.reduce((s,t)=>s+(+t.valor||0),0)))}</span></header>${C.map(t=>cardTrab(t,mostrarCli)).join('')}<button class="btn g s" data-act="novo-trab" data-st="${k}"${def?` data-cli="${esc(def)}"`:''}>+ Adicionar</button></section>`}).join('')}</div>`;
 
 function vKanban(){
   const L=S.trabalhos.filter(t=>!fCli||t.clienteId===fCli);
-  return `<div class="hd"><div><h2>Kanban de trabalhos</h2><p>Arraste os cartões entre colunas ou use as setas. Clique para editar.</p></div><div class="bar"><select id="fCli" style="width:auto">${opts(S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1])),fCli,'Todos os clientes')}</select><button class="btn" data-act="novo-trab"${fCli?` data-cli="${esc(fCli)}"`:''}>+ Trabalho</button></div></div>
+  return `<div class="hd"><div><h2>Kanban de trabalhos</h2><p>Arraste os cartões entre colunas ou use as setas. Clique para editar.</p></div><div class="bar"><select id="fCli" style="width:auto">${opts(S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1])),fCli,'Todos os clientes')}</select><button class="btn g" data-act="kb-cols">Colunas</button><button class="btn" data-act="novo-trab"${fCli?` data-cli="${esc(fCli)}"`:''}>+ Trabalho</button></div></div>
   ${!S.clientes.length?vazio('Cadastre um cliente antes de criar trabalhos.','novo-cliente','+ Cadastrar cliente'):quadroTrab(L,!fCli,fCli)}`;
 }
 
@@ -1260,6 +1262,7 @@ let rzT;window.addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(a
 function rota(){return (location.hash||'#painel').slice(1)}
 const GRUPOS={funil:[['funil','Funil'],['kanban','Kanban'],['prospeccao','Prospecção'],['whatsapp','WhatsApp']],clientes:[['clientes','Clientes'],['contratos','Contratos'],['pagamentos','Pagamentos'],['contas','Contas dos clientes']]};
 function render(){
+  {const cc=S.config&&Array.isArray(S.config.colunas)&&S.config.colunas.length?S.config.colunas:ST_PAD;ST.splice(0,ST.length,...cc.map(x=>x.slice()))}
   if(modo==='carregando')return;
   if(modo==='login'){$('#modo').textContent='';if(!$('#login'))$('#main').innerHTML=vLogin();return}
   const li=$('#logoImg');if(!li.dataset.pad)li.dataset.pad=li.src;const lg=logoSrc();if(li.getAttribute('src')!==lg)li.src=lg;
@@ -1607,6 +1610,27 @@ document.addEventListener('keydown',e=>{if(e.target.id==='waTxt'&&e.key==='Enter
 
 document.addEventListener('click',e=>{if(e.target.closest('[data-act=min-nav]')){const sh=document.querySelector('.shell');sh.classList.toggle('min');try{localStorage.setItem('crm-navmin',sh.classList.contains('min')?'1':'')}catch(x){}}});
 try{if(localStorage.getItem('crm-navmin'))document.querySelector('.shell').classList.add('min')}catch(x){}
+
+let kbEd=null;
+function kbModal(){if(!kbEd)kbEd=ST.map(x=>x.slice());
+  abrir(`<h2>Colunas do Kanban</h2><p class="sm mu" style="margin-top:-6px">Renomeie, reordene, adicione ou remova. Cartões de uma coluna removida vão para a primeira coluna.</p>
+  <div id="kbL">${kbEd.map(([k,l],i)=>`<div class="bar" style="margin-bottom:6px;flex-wrap:nowrap"><input data-kbn="${i}" value="${esc(l)}" style="flex:1"><button class="ic" data-act="kb-up" data-i="${i}" aria-label="Subir" ${i?'':'disabled'}>↑</button><button class="ic" data-act="kb-dn" data-i="${i}" aria-label="Descer" ${i<kbEd.length-1?'':'disabled'}>↓</button><button class="ic" data-act="kb-rm" data-i="${i}" aria-label="Remover coluna" ${kbEd.length>1?'':'disabled'}>✕</button></div>`).join('')}</div>
+  <div class="bar" style="margin-top:8px;flex-wrap:nowrap"><input id="kbNova" placeholder="Nova coluna" style="flex:1"><button class="btn g" data-act="kb-add">+ Adicionar</button></div>
+  <div class="ft"><button class="btn g" data-act="kb-pad">Restaurar padrão</button><button class="btn g" data-act="fechar">Cancelar</button><button class="btn" data-act="kb-salvar">Salvar</button></div>`);}
+const kbLer=()=>document.querySelectorAll('[data-kbn]').forEach(x=>{const v=x.value.trim();if(v)kbEd[+x.dataset.kbn][1]=v});
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,i=+el.dataset.i;
+  if(a==='kb-cols'){kbEd=null;kbModal()}
+  if(!/^kb-/.test(a)||a==='kb-cols'||!kbEd)return;kbLer();
+  if(a==='kb-up'&&i>0){[kbEd[i-1],kbEd[i]]=[kbEd[i],kbEd[i-1]];kbModal()}
+  if(a==='kb-dn'&&i<kbEd.length-1){[kbEd[i+1],kbEd[i]]=[kbEd[i],kbEd[i+1]];kbModal()}
+  if(a==='kb-rm'&&kbEd.length>1){const n=S.trabalhos.filter(t=>stDe(t)===kbEd[i][0]).length;kbEd.splice(i,1);kbModal();if(n)toast(n+' cartão(ões) irão para "'+kbEd[0][1]+'" ao salvar.')}
+  if(a==='kb-add'){const v=$('#kbNova').value.trim();if(!v){$('#kbNova').focus();return}kbEd.push(['c'+Date.now().toString(36),v]);kbModal();setTimeout(()=>$('#kbNova')?.focus(),0)}
+  if(a==='kb-pad'){kbEd=ST_PAD.map(x=>x.slice());kbModal()}
+  if(a==='kb-salvar'){const ks=new Set(kbEd.map(x=>x[0]));
+    for(const t of S.trabalhos)if(!ks.has(stDe(t)))await salvar('trabalhos',{...t,status:kbEd[0][0]});
+    await salvarConfig({colunas:kbEd});kbEd=null;fechar();render();toast('Colunas salvas.')}
+});
+document.addEventListener('keydown',e=>{if(e.target.id==='kbNova'&&e.key==='Enter'){e.preventDefault();document.querySelector('[data-act=kb-add]')?.click()}});
 }
 </script>
 </body>
