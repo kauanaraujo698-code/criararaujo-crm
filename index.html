@@ -1949,7 +1949,7 @@ function vPosts(){if(!pcMes)pcMes=hoje().slice(0,7);
   <div class="pcg">${['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(x=>`<div class="pch">${x}</div>`).join('')}${cel.join('')}</div>`}
 async function linkAprovacao(){const c=cli(pcCli);if(!c)return '';let t=c.aprovToken;
   if(!t){const a=new Uint8Array(18);crypto.getRandomValues(a);t=[...a].map(b=>b.toString(16).padStart(2,'0')).join('');await salvar('clientes',{...c,aprovToken:t})}
-  return location.origin+location.pathname.replace(/[^/]*$/,'')+'aprovar.html?t='+t}
+  return 'https://kauanaraujo698-code.github.io/criararaujo-crm/'+'aprovar.html?t='+t}
 
 /* ---------- Briefing (base: perguntas definidas em Ajustes) ---------- */
 let pergBriefing=()=>String(S.config.briefingPerguntas||'').split('\n').map(x=>x.trim()).filter(Boolean);
@@ -2034,7 +2034,7 @@ pergBriefing=()=>formBrief().perguntas.map(p=>p.q);
 const briefTxt=f=>f.perguntas.map(p=>p.q+(p.ops?'\n'+p.ops.map(o=>'* '+o).join('\n'):'')).join('\n');
 const briefParse=t=>{const P=[];String(t).split('\n').map(x=>x.trim()).filter(Boolean).forEach(l=>{if(/^[*•-]\s*/.test(l)&&P.length){(P[P.length-1].ops=P[P.length-1].ops||[]).push(l.replace(/^[*•-]\s*/,''))}else P.push({q:l.replace(/^\d+[.)]\s*/,'')})});return P};
 const tok36=()=>{const a=new Uint8Array(18);crypto.getRandomValues(a);return [...a].map(b=>b.toString(16).padStart(2,'0')).join('')};
-const baseSite=()=>location.origin+location.pathname.replace(/[^/]*$/,'');
+const baseSite=()=>'https://kauanaraujo698-code.github.io/criararaujo-crm/';
 async function linkBriefCli(cid){const c=cli(cid);if(!c)return '';let t=c.briefToken;if(!t){t=tok36();await salvar('clientes',{...c,briefToken:t})}return baseSite()+'briefing.html?t='+t}
 async function linkBriefGeral(){let t=S.config.briefToken;if(!t){t=tok36();await salvarConfig({briefToken:t})}return baseSite()+'briefing.html?t='+t}
 abaBriefing=function(id){const Q=pergBriefing();const b=S.briefings.find(x=>x.clienteId===id)||{};const R=b.respostas||{};
@@ -2131,14 +2131,15 @@ function painelLucro(){const m=hoje().slice(0,7),rec=recMes(m),des=somaD(despMes
   return `<div class="pn" style="margin-bottom:14px"><h3>Resultado do mês <a href="#lucro" class="sm">ver detalhes</a></h3><div class="rtot"><div><small>Recebido</small><b>${esc(money(rec))}</b></div><div class="atr"><small>Despesas</small><b>${esc(money(des))}</b></div><div class="dest"><small>Lucro</small><b>${esc(money(rec-des))}</b></div><div><small>Satisfação (${A.length})</small><b>${md}${A.length?'<span style="font-size:.5em">/10</span>':''}</b></div></div></div>`}
 
 /* ================= Portal do cliente e avaliação ================= */
-const urlPub=p=>location.origin+location.pathname.replace(/[^/]*$/,'')+p;
+async function cpTxt(l,ok){try{await navigator.clipboard.writeText(l);toast(ok)}catch(x){abrir(`<h2>Copie o texto</h2><textarea style="min-height:140px" readonly>${esc(l)}</textarea><div class="ft"><button class="btn" data-act="fechar">Fechar</button></div>`)}}
+const urlPub=p=>'https://kauanaraujo698-code.github.io/criararaujo-crm/'+p;
 async function tokenCli(c,k){if(c[k])return c[k];const t=tok36();await salvar('clientes',{...cli(c.id),[k]:t});return t}
 const linkPortal=async c=>urlPub('portal.html?t='+await tokenCli(c,'portalToken'));
 const linkAval=async c=>urlPub('avaliar.html?t='+await tokenCli(c,'avalToken'));
 const MSG_NPS_PAD='Oi {nome}! Tudo certo? 😊\n\nAcabamos de entregar {trabalho}. Queria muito saber o que você achou, leva 10 segundos:\n{link}';
 async function pedirAval(cid,titulo){const c=cli(cid);if(!c)return;const l=await linkAval(c);
   const txt=(S.config.msgNps||MSG_NPS_PAD).replace(/\{nome\}/g,pNome(c.responsavel||c.nome)).replace(/\{trabalho\}/g,titulo||'o seu trabalho').replace(/\{link\}/g,l);
-  try{await mandarPartes(cid,txt.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean));toast('Pedido de avaliação enviado no WhatsApp.')}catch(e){copiar(txt,'Sem WhatsApp do cliente: mensagem copiada.')}}
+  try{await mandarPartes(cid,txt.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean));toast('Pedido de avaliação enviado no WhatsApp.')}catch(e){cpTxt(txt,'Sem WhatsApp do cliente: mensagem copiada.')}}
 const salvarB=salvar;
 salvar=async function(col,obj){const ant=col==='trabalhos'?trab(obj.id):null;await salvarB(col,obj);
   if(col==='trabalhos'&&obj.status==='concluido'&&(!ant||ant.status!=='concluido')){
@@ -2214,15 +2215,15 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
   if(a==='nova-desp')form('despesa',null,{data:hoje(),categoria:'Ferramentas e assinaturas'});
   if(a==='edit-desp')form('despesa',S.despesas.find(d=>d.id===id));
   if(a==='del-desp'){const d=S.despesas.find(x=>x.id===id);if(d&&d.recorrente==='mensal'&&lcMes>(d.data||'').slice(0,7)){salvar('despesas',{...d,fimMes:addMes(lcMes,-1)});toast('Despesa recorrente encerrada a partir deste mês.')}else confirmar('Excluir esta despesa?',()=>remover('despesas',id))}
-  if(a==='pt-copy')copiar(await linkPortal(cli(id)),'Link do portal copiado.');
-  if(a==='pt-abrir')window.open(await linkPortal(cli(id)),'_blank','noopener');
-  if(a==='pt-env'){const c=cli(id),l=await linkPortal(c);const txt=`Oi ${pNome(c.responsavel||c.nome)}! 😊\n\nCriei uma página só sua pra acompanhar tudo do nosso trabalho: andamento, posts pra aprovar, arquivos e pagamentos.\n\n${l}`;try{await mandarPartes(id,txt.split(/\n\n/));toast('Link do portal enviado.')}catch(x){copiar(txt,'Sem WhatsApp do cliente: mensagem copiada.')}}
-  if(a==='av-copy')copiar(await linkAval(cli(id)),'Link de avaliação copiado.');
+  if(a==='pt-copy')cpTxt(await linkPortal(cli(id)),'Link do portal copiado.');
+  if(a==='pt-abrir'){const w=window.open('about:blank','_blank');const l=await linkPortal(cli(id));if(w)w.location.href=l;else location.href=l}
+  if(a==='pt-env'){const c=cli(id),l=await linkPortal(c);const txt=`Oi ${pNome(c.responsavel||c.nome)}! 😊\n\nCriei uma página só sua pra acompanhar tudo do nosso trabalho: andamento, posts pra aprovar, arquivos e pagamentos.\n\n${l}`;try{await mandarPartes(id,txt.split(/\n\n/));toast('Link do portal enviado.')}catch(x){cpTxt(txt,'Sem WhatsApp do cliente: mensagem copiada.')}}
+  if(a==='av-copy')cpTxt(await linkAval(cli(id)),'Link de avaliação copiado.');
   if(a==='av-env')pedirAval(id);
   if(a==='nps-salvar'){const g=$('#gReview').value.trim();if(g&&!/^https:\/\//i.test(g)){toast('O link do Google precisa começar com https://');return}await salvarConfig({npsAuto:$('#npsAuto').checked,googleReview:g,msgNps:$('#msgNps').value});toast('Avaliação salva.')}
   if(a==='lq-abrir'){location.hash='whatsapp';wa.atual=id;wa.msgs=[];await waMsgs();render();const c=$('#waMsgs');if(c)c.scrollTop=c.scrollHeight}
   if(a==='mn-nicho'){mnNicho=el.dataset.k;render()}
-  if(a==='mn-copy')copiar($('#mn_'+el.dataset.k).value,'Copiado.');
+  if(a==='mn-copy')cpTxt($('#mn_'+el.dataset.k).value,'Copiado.');
   if(a==='mn-salvar'||a==='mn-pad'){const M={...(S.config.modelos||{})};if(a==='mn-pad')delete M[mnNicho];else M[mnNicho]={pros:$('#mn_pros').value,fu:$('#mn_fu').value,prop:$('#mn_prop').value,brief:$('#mn_brief').value};await salvarConfig({modelos:M});render();toast(a==='mn-pad'?'Modelo padrão restaurado.':'Modelos salvos.')}
   if(a==='mn-brief'){const f=formBrief(),novas=$('#mn_brief').value.split('\n').map(x=>x.trim()).filter(Boolean).filter(q=>!f.perguntas.some(p=>p.q===q));if(!novas.length){toast('Essas perguntas já estão no briefing.');return}await salvarConfig({briefingForm:{...f,perguntas:[...f.perguntas,...novas.map(q=>({q}))]}});toast(novas.length+' pergunta(s) adicionada(s) ao briefing.')}
 });
