@@ -1413,7 +1413,7 @@ async function init(){
   render();
 }
 init();
-if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.claude){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.claude){const tinha=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});let rec=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(tinha&&!rec){rec=true;location.reload()}})}
 /* ================= ASSINATURA DIGITAL (Autentique) ================= */
 async function pdfBase64(html){
   const wrap=document.createElement('div');wrap.style.cssText='position:absolute;left:0;top:0;width:794px;background:#fff;z-index:-1;pointer-events:none';const sx=window.scrollX,sy=window.scrollY;window.scrollTo(0,0);
