@@ -1,6 +1,6 @@
 // Edge Function "agente" – agente de prospecção (SDR) do CRM.
-// Roda a cada poucos minutos pelo pg_cron (cabeçalho x-agente = segredo AGENTE_CHAVE) ou pelo dono no CRM.
-// Publique com "Verify JWT" DESLIGADO. Segredos usados: AGENTE_CHAVE, GEMINI_API_KEY, WAHA_URL, WAHA_API_KEY.
+// Roda a cada 3 minutos pelo pg_cron (cabeçalho x-agente = token guardado em registros col ag_cron) ou pelo dono no CRM.
+// Publique com "Verify JWT" DESLIGADO. Segredos usados: GEMINI_API_KEY, WAHA_URL, WAHA_API_KEY.
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const SB = Deno.env.get("SUPABASE_URL")!;
 const DONO = (Deno.env.get("CRM_DONOS") || "3ae26244-1f4c-4b94-998f-bd39fabe914e").split(",")[0].trim();
@@ -165,8 +165,8 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
   try {
-    const seg = Deno.env.get("AGENTE_CHAVE") || "";
-    let ok = !!seg && req.headers.get("x-agente") === seg;
+    const seg = String((await ler("ag_cron", "&id=eq.token"))[0]?.data?.token || "");
+    let ok = seg.length >= 32 && req.headers.get("x-agente") === seg;
     if (!ok) {
       const u = await fetch(`${SB}/auth/v1/user`, { headers: { Authorization: req.headers.get("Authorization") || "", apikey: Deno.env.get("SUPABASE_ANON_KEY") || "" } });
       ok = u.ok && (await u.json()).id === DONO;
