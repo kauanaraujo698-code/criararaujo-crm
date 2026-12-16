@@ -88,12 +88,18 @@ Deno.serve(async (req) => {
     if (ev.event !== "message.any" && ev.event !== "message") return ok();
     const p = ev.payload || {};
     const d0 = p._data || {};
-    const chatId: string = String((p.fromMe ? (p.to || d0.key?.remoteJid || d0.Info?.Chat) : p.from) || "").replace(/@s\.whatsapp\.net$/, "@c.us");
+    let chatId: string = String((p.fromMe ? (p.to || d0.key?.remoteJid || d0.Info?.Chat) : p.from) || "").replace(/@s\.whatsapp\.net$/, "@c.us");
     if (!chatId || /@g\.us$|@newsletter$|broadcast/.test(chatId)) return ok();
     const fromMe = !!p.fromMe;
     const d = p._data || {};
     const nomeContato: string = fromMe ? "" : (d.notifyName || d.pushName || d.PushName || p.notifyName || "");
-    const numero = chatId.endsWith("@c.us") ? chatId.split("@")[0] : (String(d.key?.remoteJidAlt || d.Info?.SenderAlt || "").split("@")[0].replace(/\D/g, "") || "");
+    const numero = chatId.endsWith("@c.us") ? chatId.split("@")[0] : (String(d.key?.remoteJidAlt || d.Info?.SenderAlt || d.Info?.RecipientAlt || "").split("@")[0].replace(/\D/g, "") || "");
+    // O WhatsApp às vezes identifica o contato por um código (@lid). Junta tudo na conversa do número (@c.us) para não dividir o histórico.
+    if (chatId.endsWith("@lid") && numero.length >= 10) {
+      const r = await fetch(`${SB}/rest/v1/registros?select=id&user_id=eq.${user}&col=eq.wa_chats&id=like.*${numero.slice(-8)}@c.us&limit=1`, { headers: H });
+      const achou = r.ok ? ((await r.json()) as { id: string }[])[0]?.id : "";
+      chatId = achou || numero + "@c.us";
+    }
     let texto: string = textoDe(p);
     if (!fromMe && texto === "[áudio]") texto = await transcrever(p).catch((e) => { console.error("transcrição", e); return ""; }) || texto;
     if (!texto) return ok(); // reações, edições e avisos do sistema

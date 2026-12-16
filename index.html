@@ -480,6 +480,13 @@ td.num,.li .num{font-weight:700;font-size:15px}
 .nti:not(.nova){opacity:.6}.nti.nova b{color:#fff}.nti.urg.nova b{color:var(--bad)}.ntp{width:8px;height:8px;border-radius:50%;background:var(--pri);margin-top:6px;flex:none}
 .ntf{padding:10px 14px;border-top:1px solid var(--ln);text-align:center}.ntf a{color:var(--mu);font-size:12.5px}
 @media(max-width:700px){#ntPainel{top:54px;right:8px}}
+.tars{margin-bottom:14px}.tarh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.tarh h3{margin:0}
+.tbar{height:6px;background:#26262a;border-radius:99px;overflow:hidden;margin:10px 0 4px}.tbar i{display:block;height:100%;background:var(--ok)}
+.tadd{display:flex;gap:8px;margin:12px 0 6px}.tadd #tarNova{flex:1}.tadd #tarHora{width:110px;flex:none}
+.tar{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #1d1d20}.tar .tt{flex:1;min-width:0}.tar .tt b{display:block;font-size:14.5px;font-weight:600}.tar .tt small{color:var(--mu);font-size:12px}
+.tchk{width:24px;height:24px;flex:none;border-radius:7px;border:2px solid #3a3a3f;background:none;color:#111;font-weight:800;cursor:pointer;display:grid;place-items:center}.tchk:hover{border-color:var(--ok)}
+.tar.ok .tchk{background:var(--ok);border-color:var(--ok)}.tar.ok .tt b{text-decoration:line-through;color:var(--mu)}
+@media(max-width:600px){.tadd{flex-wrap:wrap}.tadd #tarHora{width:auto}}
 </style>
 <div class="ov-bg" id="ov"><div class="md" id="md" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="tbtn" hidden>Desfazer</button></div>
@@ -495,8 +502,8 @@ const pad=n=>String(n).padStart(2,'0');
 const dstr=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const hoje=()=>dstr(new Date());
 const fd=s=>s?String(s).slice(0,10).split('-').reverse().join('/'):'—';
-const COLS=['clientes','trabalhos','pagamentos','notas','arquivos','contratos','relatorios','contas','pesquisas','agenda','posts','briefings','despesas','avaliacoes'];
-const S={despesas:[],avaliacoes:[],agenda:[],posts:[],briefings:[],clientes:[],trabalhos:[],pagamentos:[],notas:[],arquivos:[],contratos:[],relatorios:[],contas:[],pesquisas:[],config:{moeda:'BRL',nome:'Criar Araújo CRM',servicos:'Produção audiovisual, Tráfego pago, Social media, Logotipo e identidade visual, Fotografia, Edição de vídeo'}};
+const COLS=['clientes','trabalhos','pagamentos','notas','arquivos','contratos','relatorios','contas','pesquisas','agenda','posts','briefings','despesas','avaliacoes','tarefas'];
+const S={tarefas:[],despesas:[],avaliacoes:[],agenda:[],posts:[],briefings:[],clientes:[],trabalhos:[],pagamentos:[],notas:[],arquivos:[],contratos:[],relatorios:[],contas:[],pesquisas:[],config:{moeda:'BRL',nome:'Criar Araújo CRM',servicos:'Produção audiovisual, Tráfego pago, Social media, Logotipo e identidade visual, Fotografia, Edição de vídeo'}};
 const ETAPAS=[['lead','Lead'],['contato','Contato feito'],['proposta','Proposta enviada'],['negociacao','Negociação'],['fechado','Cliente ativo'],['perdido','Perdido']];
 const ST_PAD=[['afazer','Pré-produção'],['andamento','Gravação / produção'],['revisao','Edição / revisão'],['concluido','Entregue']];
 const ST=ST_PAD.map(x=>x.slice());
@@ -1473,7 +1480,7 @@ function render(){
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.classList.contains('sub')?a.dataset.v===v0:a.dataset.v===v));document.querySelectorAll('#nav a.sub').forEach(a=>a.classList.toggle('vis',a.dataset.g===grp));
   const ae=document.activeElement,aid=ae&&ae.id,sel=ae&&ae.selectionStart,keep={};
   document.querySelectorAll('[data-keep]').forEach(e=>keep[e.id]=e.value);
-  const V={painel:vPainel,clientes:vClientes,funil:vFunil,kanban:vKanban,pagamentos:vPagamentos,arquivos:vArquivos,ajustes:vAjustes,contratos:vContratos,relatorios:vRelatorios,contas:vContas,recibos:()=>{pagAba='recibos';return vPagamentos()},tendencias:vTendencias,ia:vIA,prospeccao:vProspeccao,whatsapp:vWhatsApp,hoje:()=>depoisHd(vHoje(),blocoQuentes()),agenda:vAgenda,posts:vPosts,lucro:vLucro,modelos:vModelos,agente:vAgente};
+  const V={painel:vPainel,clientes:vClientes,funil:vFunil,kanban:vKanban,pagamentos:vPagamentos,arquivos:vArquivos,ajustes:vAjustes,contratos:vContratos,relatorios:vRelatorios,contas:vContas,recibos:()=>{pagAba='recibos';return vPagamentos()},tendencias:vTendencias,ia:vIA,prospeccao:vProspeccao,whatsapp:vWhatsApp,hoje:()=>depoisHd(vHoje(),blocoTarefas()+blocoQuentes()),agenda:vAgenda,posts:vPosts,lucro:vLucro,modelos:vModelos,agente:vAgente};
   const novoMain=(grp&&!r.startsWith('c-')?`<nav class="subt">${GRUPOS[grp].map(([k,l])=>`<a href="#${k}"${k===v0?' class="on"':''}>${l}</a>`).join('')}</nav>`:'')+(r.startsWith('c-')?vCliente(r.slice(2)):(V[r]||vPainel)());
   if(novoMain!==ultMain||mainSujo||!$('#main').firstChild){$('#main').innerHTML=novoMain;ultMain=novoMain;if(!mainObs){mainObs=new MutationObserver(()=>{mainSujo=true});mainObs.observe($('#main'),{subtree:true,childList:true,attributes:true,characterData:true})}mainObs.takeRecords();mainSujo=false}
   for(const k in keep){const e=document.getElementById(k);if(e)e.value=keep[k]}
@@ -2367,6 +2374,7 @@ function ntGerar(){const h=hoje(),am=addDias(1),lim=addDias(-7),L=[];const add=(
   S.avaliacoes.filter(a=>(a.em||'').slice(0,10)>=lim).forEach(a=>add('av-'+a.id+'-'+a.em,'⭐','Nova avaliação: '+a.nota+'/10',`${cliNome(a.clienteId)}${a.comentario?' — “'+String(a.comentario).slice(0,60)+'”':''}`,a.em,'#c-'+a.clienteId,a.nota<7));
   wa.chats.forEach(c=>{if(c.agente==='humano'&&(c.ultimaEm||'').slice(0,10)>=lim)add('wah-'+c.chatId+'-'+(c.ultimaEm||''),'🙋','Agente precisa de você',waNome(c)+' · '+String(c.ultima||'').slice(0,60),c.ultimaEm,'#whatsapp',1);
     else if(c.clienteId&&c.naoLidas>0&&c.ultimaDe==='contato')add('wa-'+c.chatId+'-'+(c.ultimaEm||''),'💬','Mensagem de '+waNome(c),String(c.ultima||'').slice(0,80),c.ultimaEm,'#whatsapp')});
+  S.tarefas.filter(t=>!t.feita&&t.data===hoje()&&t.hora&&t.hora<=new Date().toTimeString().slice(0,5)).forEach(t=>add('tar-'+t.id+'-'+t.data,'📋','Tarefa: '+t.titulo,'Era para '+t.hora+' de hoje',t.data+'T'+t.hora,'#hoje',1));
   NT.rasc.forEach(r=>add('rasc-'+r.id+'-'+(r.criado||''),'🤖','Resposta do agente para aprovar',(r.nome||r.id)+' · “'+String(r.lead||'').slice(0,50)+'”',r.criado,'#agente'));
   const ag=new Date().toISOString(),k=n=>{const q=String(n.q||'');return q>ag?ag:q};return L.sort((a,b)=>(b.urg-a.urg)||k(b).localeCompare(k(a)))}
 function ntAtualizar(avisar){if(!sbUser)return;NT.lista=ntGerar();const lidas=ntLidas(),nl=NT.lista.filter(n=>!lidas.has(n.id));
@@ -2385,7 +2393,7 @@ function ntDesenhar(){let p=$('#ntPainel');if(!NT.aberto){if(p)p.remove();return
   <div class="ntf"><a href="#ajustes" data-act="nt-cfg">Configurar avisos</a></div>`}
 async function ntLer(ids){const L=[...new Set([...(S.config.notifLidas||[]),...ids])];const vivos=new Set(NT.lista.map(n=>n.id));await salvarConfig({notifLidas:L.filter(x=>vivos.has(x)).slice(-500)});ntAtualizar()}
 async function ntBuscar(){if(!sb||!sbUser||document.hidden&&!ntGet('crm-nt-desk',false))return;
-  try{const {data}=await sb.from('registros').select('col,id,data').in('col',['avaliacoes','briefings','posts','agenda','ag_rasc']);if(data){const by={avaliacoes:[],briefings:[],posts:[],agenda:[]};NT.rasc=[];data.forEach(r=>{if(r.col==='ag_rasc')NT.rasc.push({...r.data,id:r.id});else by[r.col].push({...r.data,id:r.id})});for(const k in by)S[k]=by[k]}
+  try{const {data}=await sb.from('registros').select('col,id,data').in('col',['avaliacoes','briefings','posts','agenda','ag_rasc','tarefas']);if(data){const by={avaliacoes:[],briefings:[],posts:[],agenda:[],tarefas:[]};NT.rasc=[];data.forEach(r=>{if(r.col==='ag_rasc')NT.rasc.push({...r.data,id:r.id});else by[r.col].push({...r.data,id:r.id})});const mud=JSON.stringify(by.tarefas)!==JSON.stringify(S.tarefas);for(const k in by)S[k]=by[k];if(mud&&rota()==='hoje')render()}
     await waChats();ntAtualizar(true)}catch(e){}}
 document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');
   if(NT.aberto&&!e.target.closest('#ntPainel')&&!e.target.closest('#ntSino')){NT.aberto=false;ntDesenhar()}
@@ -2436,6 +2444,27 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
 const ajR2=ajustesRotina;ajustesRotina=()=>ajustesNotif()+ajR2();
 setInterval(ntBuscar,90000);setTimeout(()=>{ntAtualizar(false);ntSet('crm-nt-avisados',[...new Set([...ntGet('crm-nt-avisados',[]),...NT.lista.map(n=>n.id)])].slice(-600));ntBuscar()},6000);
 const renderNt=render;render=function(){renderNt.apply(this,arguments);try{ntAtualizar()}catch(e){}};
+
+/* ================= Tarefas do dia ================= */
+let tarDia='';
+function blocoTarefas(){const h=hoje(),d=tarDia||h;
+  const L=S.tarefas.filter(t=>t.data===d).sort((a,b)=>(a.feita-b.feita)||String(a.hora||'99').localeCompare(String(b.hora||'99')));
+  const atr=d===h?S.tarefas.filter(t=>!t.feita&&t.data&&t.data<h).sort((a,b)=>a.data.localeCompare(b.data)):[];
+  const feitas=L.filter(t=>t.feita).length;
+  const item=(t,velha)=>`<div class="tar${t.feita?' ok':''}"><button class="tchk" data-act="tar-ok" data-id="${esc(t.id)}" aria-label="${t.feita?'Desmarcar':'Concluir'}">${t.feita?'✓':''}</button><div class="tt"><b>${esc(t.titulo)}</b><small>${t.hora?esc(t.hora):''}${velha?(t.hora?' · ':'')+'ficou de '+esc(fd(t.data)):''}${t.origem==='WhatsApp'?(t.hora||velha?' · ':'')+'via WhatsApp':''}</small></div>${t.feita?'':`<button class="btn g s" data-act="tar-amanha" data-id="${esc(t.id)}" title="Passar para amanhã">Amanhã</button>`}<button class="ic" data-act="tar-del" data-id="${esc(t.id)}" aria-label="Excluir">✕</button></div>`;
+  return `<div class="pn tars"><div class="tarh"><h3>📋 Tarefas ${d===h?'de hoje':'de '+esc(fd(d))}</h3><span class="mu sm">${feitas}/${L.length} feitas</span><div class="bar" style="margin-left:auto"><button class="btn g s" data-act="tar-dia" data-k="-1">‹</button><button class="btn g s" data-act="tar-dia" data-k="0">Hoje</button><button class="btn g s" data-act="tar-dia" data-k="1">›</button></div></div>
+  ${L.length?`<div class="tbar"><i style="width:${L.length?Math.round(feitas/L.length*100):0}%"></i></div>`:''}
+  <form class="tadd" data-act="tar-form"><input id="tarNova" placeholder="Nova tarefa… (ex.: ligar pro Lauro)" autocomplete="off"><input id="tarHora" type="time" title="Horário (opcional)"><button class="btn" data-act="tar-add">Adicionar</button></form>
+  ${L.map(t=>item(t)).join('')||'<p class="mu sm" style="margin:6px 0">Nada para este dia. Mande pelo WhatsApp: “hoje: editar vídeo do Jorge, ligar pro Lauro 15h”.</p>'}
+  ${atr.length?`<p class="sm" style="margin:12px 0 4px;color:var(--bad)">Ficaram de dias anteriores</p>${atr.map(t=>item(t,1)).join('')}`:''}</div>`}
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el||!el.dataset.act.startsWith('tar-'))return;const a=el.dataset.act,id=el.dataset.id,t=S.tarefas.find(x=>x.id===id);
+  if(a==='tar-add'){e.preventDefault();const ti=$('#tarNova').value.trim();if(!ti){$('#tarNova').focus();return}await salvar('tarefas',{id:uid(),titulo:ti,data:tarDia||hoje(),hora:$('#tarHora').value||'',feita:false,origem:'CRM',criado:new Date().toISOString()});const n=$('#tarNova');if(n){n.value='';n.focus()}}
+  if(a==='tar-ok'&&t)salvar('tarefas',{...t,feita:!t.feita,feitaEm:t.feita?'':new Date().toISOString()});
+  if(a==='tar-amanha'&&t)salvar('tarefas',{...t,data:addDias(1)});
+  if(a==='tar-del'&&t)remover('tarefas',id);
+  if(a==='tar-dia'){const k=+el.dataset.k;tarDia=k?(()=>{const d=new Date((tarDia||hoje())+'T12:00');d.setDate(d.getDate()+k);return d.toISOString().slice(0,10)})():'';render()}
+});
+document.addEventListener('submit',e=>{if(e.target.matches('.tadd')){e.preventDefault();document.querySelector('[data-act=tar-add]').click()}});
 }
 </script>
 </body>

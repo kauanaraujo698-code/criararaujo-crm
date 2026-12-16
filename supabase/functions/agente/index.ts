@@ -74,13 +74,15 @@ async function gemini(system: string, user: string, max = 1024) {
   throw new Error("IA indisponível");
 }
 function sistema(cfg: Record<string, any>, emp: Record<string, any>, livres: { k: string; txt: string }[]) {
-  const quem = emp.rep || "Kauan", marca = emp.razao || "Criar Araújo";
+  const quem = String(emp.rep || "Kauan").split(" ")[0], marca = emp.razao || "Criar Araújo";
   const tipo = cfg.tipo === "ligacao" ? "uma ligação rápida" : cfg.tipo === "ambos" ? "uma ligação ou reunião online (o lead escolhe)" : "uma reunião online";
   return `Você conversa no WhatsApp em nome de ${quem}, da ${marca} (marketing e tecnologia: tráfego pago, social media, audiovisual, sites e sistemas). As mensagens saem do número do ${quem}.
 OBJETIVO: entender o negócio e a dor do lead e marcar ${tipo} de ${cfg.dur || 30} minutos com o ${quem}.
 ${cfg.sobre ? "INFORMAÇÕES EXTRAS: " + cfg.sobre + "\n" : ""}ESTILO: português do Brasil, informal e simpático, como alguém digitando no celular. Frases curtas. Nada de listas, markdown, textão ou linguagem de vendedor. Emoji com moderação (no máximo 1 por mensagem, às vezes nenhum). Divida em 1 a 3 mensagens curtas ("partes"). Faça no máximo UMA pergunta por vez.
 CONDUÇÃO: 1) reaja ao que a pessoa disse; 2) faça uma pergunta para entender a situação (como os clientes chegam, o que já tentou, o que quer melhorar); 3) quando houver abertura, proponha a conversa com o ${quem} oferecendo 2 horários da lista. Não passe preço: diga que depende do que ela precisa e que na conversa ele monta algo sob medida.
 HORÁRIOS LIVRES (use só estes, com o texto exato): ${livres.map((l) => `[${l.k}] ${l.txt}`).join("; ") || "nenhum — peça o melhor dia e horário da pessoa e use acao humano"}.
+RESPOSTA AUTOMÁTICA: se a última mensagem do lead for claramente automática (boas-vindas de robô, menu, cardápio, link de pedidos, "em breve retornaremos", horário de funcionamento), NÃO trate como interesse e não repita a apresentação: responda uma mensagem curta e simpática pedindo para falar com o dono ou com quem cuida do marketing/Instagram. Se já pediu isso antes e veio outra automática, use acao "humano" com partes vazias.
+CONTEXTO: leia a conversa inteira antes de responder; responda exatamente ao que a pessoa disse por último, sem se reapresentar e sem perguntar o que já foi respondido. Se a pessoa só agradeceu ou mandou algo curto ("obrigada", "ok", "👍"), puxe a conversa de volta de forma leve com uma pergunta concreta sobre o negócio dela.
 ÁUDIOS: mensagens que começam com 🎤 são áudios do lead já transcritos; responda normalmente por texto.
 HONESTIDADE: nunca diga que é humano nem invente fatos, cases, números ou promessas. Se perguntarem se é robô/IA/automático, diga com naturalidade que é o assistente virtual da equipe do ${quem} e que ele participa pessoalmente da conversa marcada.
 AÇÕES: "continuar" (segue a conversa); "agendar" (SÓ quando a pessoa confirmou claramente um horário da lista; preencha slot com o código entre colchetes e confirme na mensagem); "humano" (pessoa irritada, pede preço fechado com insistência, quer fechar negócio, faz pergunta técnica que você não sabe, manda áudio/imagem que você não entende, ou pede para falar com uma pessoa — escreva uma mensagem curta dizendo que o ${quem} vai responder pessoalmente); "encerrar" (sem interesse ou pede para parar — agradeça em uma mensagem curta, sem insistir).
@@ -98,7 +100,9 @@ async function responder(cfg: Record<string, any>, emp: Record<string, any>, cha
   if (ultimaDele && PARAR.test(String(ultimaDele.texto))) res = { partes: ["Tranquilo, sem problema! Obrigado pelo retorno e sucesso aí 🙏"], acao: "encerrar", resumo: "Pediu para parar / sem interesse" };
   else {
     const hist = ms.map((m) => `${m.de === "eu" ? "VOCÊ" : "LEAD"}: ${String(m.texto).slice(0, 600)}`).join("\n");
-    res = await gemini(sistema(cfg, emp, livres), `Nome do contato: ${c.nome || "—"}\nConversa até agora:\n${hist}\n\nEscreva a próxima resposta.`);
+    const lead = (await ler("ag_fila", `&data->>chatId=eq.${encodeURIComponent(chatId)}`))[0]?.data || {};
+    const sobre = [lead.nome && "Empresa: " + lead.nome, lead.nicho && "Nicho: " + lead.nicho, lead.cidade && "Cidade: " + lead.cidade, lead.obs && "O que vimos sobre ela: " + lead.obs, lead.instagram && "Instagram: " + lead.instagram, lead.site && "Site: " + lead.site].filter(Boolean).join("\n");
+    res = await gemini(sistema(cfg, emp, livres), `${sobre ? "SOBRE O LEAD (você que iniciou a conversa, prospectando):\n" + sobre + "\n\n" : ""}Nome do contato no WhatsApp: ${c.nome || "—"}\nConversa até agora (VOCÊ = mensagens enviadas por nós; LEAD = a empresa):\n${hist}\n\nEscreva a próxima resposta para a última mensagem do LEAD.`);
   }
   const partes = (Array.isArray(res.partes) ? res.partes : [res.partes]).map((x: unknown) => String(x || "").trim()).filter(Boolean).slice(0, 3);
   let acao = ["continuar", "agendar", "humano", "encerrar"].includes(res.acao) ? res.acao : "continuar";
@@ -215,7 +219,7 @@ async function buscaMapa(nicho: string, cidade: string, qtd: number) {
 }
 async function buscarLeads(cfgRow: Record<string, any>, nicho: string, cidade: string, qtd: number, soGoogle = false) {
   const cfg = cfgRow.agente || {}, emp = cfgRow.empresa || {};
-  const quem = emp.rep || "Kauan", marca = emp.razao || "Criar Araújo";
+  const quem = String(emp.rep || "Kauan").split(" ")[0], marca = emp.razao || "Criar Araújo";
   const ref = cfgRow.modelos?.[nicho]?.pros || "";
   const prompt = `Pesquise no Google, no Google Maps e no Instagram empresas REAIS e em funcionamento do nicho "${nicho}" em ${cidade}. Quero ${qtd} empresas pequenas ou médias (evite grandes redes e franquias).
 Para cada uma, traga somente dados que você encontrou na pesquisa: nome, telefone (prefira celular/WhatsApp com DDD), Instagram (@), site, bairro, nota no Google e uma observação curta sobre a presença digital (ex.: "sem site", "Instagram parado desde 2024", "poucas avaliações", "anúncios fracos"). NUNCA invente telefone: se não achar, deixe vazio.

@@ -111,6 +111,7 @@ async function gemini(system: string, user: string) {
 async function retrato() {
   const { dia } = br(), mes = dia.slice(0, 7);
   const [cfgR, cli, trabs, pags, agenda, desp, posts, avs, fila, chats, contratos, briefs] = await Promise.all(["config", "clientes", "trabalhos", "pagamentos", "agenda", "despesas", "posts", "avaliacoes", "ag_fila", "wa_chats", "contratos", "briefings"].map((c) => ler(c)));
+  const tarefas = await ler("tarefas");
   const cfg = cfgR[0]?.data || {};
   const cols: string[][] = Array.isArray(cfg.colunas) && cfg.colunas.length ? cfg.colunas : [["afazer", "Pré-produção"], ["andamento", "Gravação / produção"], ["revisao", "Edição / revisão"], ["concluido", "Entregue"]];
   const nome = (id: string) => cli.find((c) => c.id === id)?.data?.nome || "—";
@@ -131,8 +132,9 @@ async function retrato() {
   const ag = chats.filter((c) => c.data.agente);
   L.push(`AGENTE DE PROSPECÇÃO: ${cfg.agente?.ativo ? "ligado" : "desligado"}; fila aguardando envio ${fila.filter((f) => f.data.status === "pronto").length}; para aprovar ${fila.filter((f) => f.data.status === "aprovar").length}; enviados no total ${fila.filter((f) => f.data.status === "enviado").length}; conversas: ${ag.map((c) => (c.data.nome || c.id.split("@")[0]) + " (" + c.data.agente + ")").join("; ") || "nenhuma"}`);
   L.push(`WHATSAPP COM MENSAGENS NÃO LIDAS: ${chats.filter((c) => c.data.naoLidas > 0 && c.data.ultimaDe === "contato").slice(0, 20).map((c) => (c.data.clienteId ? nome(c.data.clienteId) : c.data.nome || c.id.split("@")[0]) + ": “" + String(c.data.ultima || "").slice(0, 80) + "”").join("; ") || "nenhuma"}`);
+  L.push("TAREFAS (pendentes e as dos últimos 3 dias):", ...tarefas.filter((t) => !t.data.feita || String(t.data.data || "") >= addD(dia, -3)).sort((a, b) => (String(a.data.data) + (a.data.hora || "")).localeCompare(String(b.data.data) + (b.data.hora || ""))).slice(0, 80).map((t) => `- [tar:${t.id}] ${fd(t.data.data)}${t.data.hora ? " " + t.data.hora : ""} | ${t.data.titulo} | ${t.data.feita ? "FEITA" : String(t.data.data) < dia ? "PENDENTE (atrasada)" : "pendente"}`));
   L.push("ETAPAS DO KANBAN DE TRABALHOS (chave = nome): " + cols.map((c) => c[0] + " = " + c[1]).join("; "));
-  return { txt: L.join("\n").slice(0, 60000), cfg, cli, pags, trabs, cols };
+  return { txt: L.join("\n").slice(0, 60000), cfg, cli, pags, trabs, cols, tarefas };
 }
 const addD = (d: string, n: number) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 async function geminiJson(system: string, contents: { role: string; parts: { text: string }[] }[]) {
@@ -203,14 +205,21 @@ AÇÕES: se ele pedir para registrar/alterar algo, monte a ação e peça confir
 - nota: {clienteId, texto}
 - etapa: {clienteId, etapa: lead|contato|proposta|negociacao|fechado|perdido}
 - trabalho: atualizar {trabalhoId, status? (chave do kanban), prazo?, valor?} ou criar {clienteId, titulo, servico?, prazo?, valor?}
+TAREFAS DO DIA (sem pedir confirmação, grava direto): quando ele listar coisas para fazer ("hoje: ligar pro Lauro, editar vídeo do Jorge às 14h", "amanhã preciso mandar proposta"), devolva em "tarefas" cada item separado {titulo curto no infinitivo, data AAAA-MM-DD (padrão: hoje), hora HH:MM se ele disse}. Para marcar como feita ("feito o vídeo do Jorge", "já liguei pro Lauro") use "concluir" com os ids [tar:...]. Para adiar use "adiar":[{"id":"...","data":"AAAA-MM-DD"}]. Para apagar, "excluir":[ids]. No "texto", confirme de forma curta o que ficou registrado (pode listar).
+ENTENDA O CONTEXTO: leia as mensagens anteriores da conversa; respostas curtas como "todos", "tem sim", "e ontem?" se referem ao assunto anterior — nunca responda "não entendi" se dá para deduzir pelo contexto. Se ainda assim for ambíguo, faça UMA pergunta objetiva com as opções.
 Se faltar algo essencial (ex.: qual cliente, quando), pergunte em vez de montar a ação. Datas relativas ("quinta", "amanhã") calcule a partir de HOJE.
-RESPONDA SÓ EM JSON: {"texto":"mensagem para ele","acao":null} ou {"texto":"pedido de confirmação curto, ex.: Registro *R$ 600* recebidos da *Dheangellys* hoje (Pix)? Confirma?","acao":{"tipo":"...", ...campos}}
+RESPONDA SÓ EM JSON: {"texto":"mensagem para ele","acao":null,"tarefas":[],"concluir":[],"adiar":[],"excluir":[]} ou {"texto":"pedido de confirmação curto, ex.: Registro *R$ 600* recebidos da *Dheangellys* hoje (Pix)? Confirma?","acao":{"tipo":"...", ...campos}}
 
 DADOS DO CRM:
 ${txt}`;
     try {
       const r = await geminiJson(sys, contents);
       resp = String(r.texto || "").trim();
+      const agoraT = new Date().toISOString(), { dia: hj } = br();
+      for (const t of (Array.isArray(r.tarefas) ? r.tarefas : []).slice(0, 20)) if (t && t.titulo) await gravar("tarefas", uidA(), { titulo: String(t.titulo).slice(0, 200), data: /^\d{4}-\d{2}-\d{2}$/.test(t.data || "") ? t.data : hj, hora: /^\d{2}:\d{2}$/.test(t.hora || "") ? t.hora : "", feita: false, origem: "WhatsApp", criado: agoraT });
+      for (const id of (Array.isArray(r.concluir) ? r.concluir : [])) { const t = ctx.tarefas.find((x) => x.id === String(id).replace(/^tar:/, "")); if (t) await gravar("tarefas", t.id, { ...t.data, feita: true, feitaEm: agoraT }); }
+      for (const a of (Array.isArray(r.adiar) ? r.adiar : [])) { const t = ctx.tarefas.find((x) => x.id === String(a?.id || "").replace(/^tar:/, "")); if (t && /^\d{4}-\d{2}-\d{2}$/.test(a.data || "")) await gravar("tarefas", t.id, { ...t.data, data: a.data, feita: false }); }
+      for (const id of (Array.isArray(r.excluir) ? r.excluir : [])) { const t = ctx.tarefas.find((x) => x.id === String(id).replace(/^tar:/, "")); if (t) await apagar("tarefas", t.id); }
       if (r.acao && r.acao.tipo) { await gravar("push_estado", "pendente", { acao: r.acao, em: new Date().toISOString() }); if (!/confirm|\?\s*$/i.test(resp)) resp += "\n\nConfirma? (sim / não)"; }
     } catch { resp = "A IA não respondeu agora 😕 tenta de novo em 1 minutinho."; }
     if (!resp) resp = "Não entendi bem. Pode falar de outro jeito?";
@@ -254,14 +263,28 @@ async function verificar(log: string[]) {
     const [eh, em] = d.hora.split(":").map(Number), falta = eh * 60 + em - min;
     if (falta > 0 && falta <= 30 && !(est.lembr || []).includes(e.id + dia)) { M.push({ t: `📅 Em ${falta} min: ${d.titulo}`, b: `${d.hora}${d.local ? " · " + d.local : ""}${d.clienteId ? " · " + nome(d.clienteId) : ""}`, z: `Começa às *${d.hora}*${d.clienteId ? " com *" + nome(d.clienteId) + "*" : ""}.${d.local ? "\nLocal/link: " + d.local : ""}${d.obs ? "\nObs.: " + String(d.obs).slice(0, 200) : ""}`, u: "#agenda", tag: "ag-" + e.id }); est.lembr = [...(est.lembr || []), e.id + dia].slice(-100); }
   }
+  // tarefas com horário: 15 min antes; fim do dia: o que ficou pendente
+  const tarefas = await ler("tarefas");
+  for (const t of tarefas) {
+    const d = t.data; if (d.feita || d.data !== dia || !/^\d{2}:\d{2}$/.test(d.hora || "")) continue;
+    const [th, tm] = d.hora.split(":").map(Number), falta = th * 60 + tm - min;
+    if (falta >= 0 && falta <= 15 && !(est.lembr || []).includes("t" + t.id + dia)) { M.push({ t: `📋 Tarefa às ${d.hora}`, b: d.titulo, z: `*${d.titulo}*${falta ? " — daqui a " + falta + " min" : " — agora"}.\nQuando terminar, me manda “feito”.`, u: "#hoje", tag: "tar-" + t.id }); est.lembr = [...(est.lembr || []), "t" + t.id + dia].slice(-150); }
+  }
+  if (hm >= "17:30" && est.fimDia !== dia) {
+    est.fimDia = dia;
+    const pend = tarefas.filter((t) => !t.data.feita && t.data.data === dia);
+    if (pend.length) M.push({ t: `📋 ${pend.length} tarefa(s) ainda pendente(s) hoje`, b: pend.map((t) => t.data.titulo).join(" · ").slice(0, 160), z: pend.map((t) => `• ${t.data.hora ? t.data.hora + " – " : ""}${t.data.titulo}`).join("\n") + "\n\nMe responde “feito: …” para marcar, ou “passa pra amanhã” para adiar.", u: "#hoje", tag: "fim-" + dia });
+  }
   // resumo do dia às 8h
   if (hm >= "08:00" && est.resumo !== dia) {
     est.resumo = dia;
     const atr = pags.filter((p) => p.data.status !== "pago" && p.data.vencimento && p.data.vencimento < dia), hoje = pags.filter((p) => p.data.status !== "pago" && p.data.vencimento === dia);
     const prazos = trabs.filter((t) => t.data.status !== "concluido" && t.data.prazo && t.data.prazo <= dia), comp = agenda.filter((e) => e.data.data === dia);
-    const partes = [comp.length && `${comp.length} compromisso(s)`, hoje.length && `${hoje.length} pagamento(s) vencendo (${money(hoje.reduce((s, p) => s + (Number(p.data.valor) || 0), 0))})`, atr.length && `${atr.length} em atraso (${money(atr.reduce((s, p) => s + (Number(p.data.valor) || 0), 0))})`, prazos.length && `${prazos.length} prazo(s) para hoje ou atrasados`].filter(Boolean);
+    const tHoje = tarefas.filter((t) => !t.data.feita && t.data.data === dia).sort((a, b) => String(a.data.hora || "99").localeCompare(String(b.data.hora || "99"))), tAtr = tarefas.filter((t) => !t.data.feita && t.data.data < dia);
+    const partes = [comp.length && `${comp.length} compromisso(s)`, hoje.length && `${hoje.length} pagamento(s) vencendo (${money(hoje.reduce((s, p) => s + (Number(p.data.valor) || 0), 0))})`, atr.length && `${atr.length} em atraso (${money(atr.reduce((s, p) => s + (Number(p.data.valor) || 0), 0))})`, prazos.length && `${prazos.length} prazo(s) para hoje ou atrasados`, (tHoje.length + tAtr.length) && `${tHoje.length + tAtr.length} tarefa(s)`].filter(Boolean);
     if (partes.length) M.push({ t: "☀️ Seu dia no CRM", b: partes.join(" · "), u: "#hoje", tag: "resumo-" + dia,
-      z: [comp.length && "*Compromissos:*\n" + comp.sort((a, b) => String(a.data.hora).localeCompare(String(b.data.hora))).map((e) => `• ${e.data.hora || "dia todo"} – ${e.data.titulo}${e.data.clienteId ? " (" + nome(e.data.clienteId) + ")" : ""}`).join("\n"),
+      z: [(tHoje.length || tAtr.length) && "*Tarefas:*\n" + [...tHoje.map((t) => `• ${t.data.hora ? t.data.hora + " – " : ""}${t.data.titulo}`), ...tAtr.slice(0, 8).map((t) => `• ${t.data.titulo} (ficou de ${fd(t.data.data)})`)].join("\n"),
+        comp.length && "*Compromissos:*\n" + comp.sort((a, b) => String(a.data.hora).localeCompare(String(b.data.hora))).map((e) => `• ${e.data.hora || "dia todo"} – ${e.data.titulo}${e.data.clienteId ? " (" + nome(e.data.clienteId) + ")" : ""}`).join("\n"),
         hoje.length && "*Vencem hoje:*\n" + hoje.map((p) => `• ${nome(p.data.clienteId)} – ${money(p.data.valor)}`).join("\n"),
         atr.length && "*Em atraso:*\n" + atr.slice(0, 10).map((p) => `• ${nome(p.data.clienteId)} – ${money(p.data.valor)} (venceu ${fd(p.data.vencimento)})`).join("\n"),
         prazos.length && "*Prazos:*\n" + prazos.slice(0, 10).map((t) => `• ${t.data.titulo} (${nome(t.data.clienteId)}) – ${t.data.prazo < dia ? "atrasado desde " + fd(t.data.prazo) : "hoje"}`).join("\n")].filter(Boolean).join("\n\n") + "\n\nBom trabalho! 💪" });
