@@ -9,6 +9,27 @@ const MODELOS = (Deno.env.get("GEMINI_MODEL") || "gemini-flash-lite-latest,gemin
   .split(",").map((s) => s.trim()).filter(Boolean);
 
 const DONOS = (Deno.env.get("CRM_DONOS") || "3ae26244-1f4c-4b94-998f-bd39fabe914e").split(",").map((x) => x.trim());
+// ---------- pesquisa na web gratuita (sem chave): Bing RSS + Google Notícias RSS ----------
+const desc = (x: string) => x.replace(/<!\[CDATA\[|\]\]>/g, "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+function itensRss(xml: string, fonte: string) {
+  return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map((m) => {
+    const g = (t: string) => desc((m[1].match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)<\\/${t}>`)) || [])[1] || "");
+    return { titulo: g("title"), url: g("link"), resumo: g("description").slice(0, 300), data: g("pubDate"), fonte };
+  }).filter((x) => x.titulo && /^https?:/.test(x.url));
+}
+async function pesquisarWeb(q: string) {
+  const UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36", "Accept-Language": "pt-BR,pt;q=0.9" };
+  const pega = (u: string, f: string) => fetch(u, { headers: UA, signal: AbortSignal.timeout(12000) }).then((r) => r.ok ? r.text() : "").then((t) => itensRss(t, f)).catch(() => []);
+  const [a, b, c] = await Promise.all([
+    pega(`https://www.bing.com/search?format=rss&setlang=pt-BR&cc=BR&q=${encodeURIComponent(q)}`, "web"),
+    pega(`https://www.bing.com/search?format=rss&setlang=pt-BR&cc=BR&q=${encodeURIComponent(q + " tendência viral reels tiktok")}`, "web"),
+    pega(`https://news.google.com/rss/search?q=${encodeURIComponent(q + " when:30d")}&hl=pt-BR&gl=BR&ceid=BR:pt-419`, "notícias"),
+  ]);
+  const vistos = new Set<string>(), out: { titulo: string; url: string; resumo: string; data: string; fonte: string }[] = [];
+  for (const x of [...a, ...b, ...c]) { const k = x.url.split("?")[0]; if (vistos.has(k)) continue; vistos.add(k); out.push(x); if (out.length >= 18) break; }
+  return out;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const json = (o: unknown, s = 200) =>
@@ -36,7 +57,10 @@ Deno.serve(async (req) => {
       }
       return json({ nomes, testes, listaStatus: lista.status });
     }
-    const { system = "", messages = [], web = false, max = 4000, formato = "" } = corpo;
+    const { system = "", messages = [], web = false, max = 4000, formato = "", busca = "" } = corpo;
+    let achados: Awaited<ReturnType<typeof pesquisarWeb>> = [];
+    if (web) { const ult = [...(messages as { role: string; content: string }[])].reverse().find((m) => m.role !== "assistant"); achados = await pesquisarWeb(String(busca || ult?.content || "").slice(0, 160)).catch(() => []); }
+    const sysWeb = achados.length ? `\n\nRESULTADOS DE PESQUISA NA WEB FEITA AGORA (${new Date().toISOString().slice(0, 10)}) — use como base principal, cite quando relevante e não invente o que não estiver aqui:\n` + achados.map((a, i) => `[${i + 1}] ${a.titulo} (${a.fonte}${a.data ? ", " + a.data.slice(0, 16) : ""}) — ${a.resumo} <${a.url}>`).join("\n") : "";
     const contents = (messages as { role: string; content: string }[])
       .filter((m) => m && m.content)
       .map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: String(m.content).slice(0, 60000) }] }));
@@ -48,7 +72,8 @@ Deno.serve(async (req) => {
         const g2: Record<string, unknown> = { ...gen };
         if (modelo.startsWith("gemini-2.5")) g2.thinkingConfig = { thinkingBudget: modelo.includes("pro") ? 128 : 0 };
         const body: Record<string, unknown> = { contents, generationConfig: g2 };
-        if (system) body.systemInstruction = { parts: [{ text: String(system).slice(0, 120000) }] };
+        const sysTxt = String(system || "") + (comBusca ? "" : sysWeb);
+        if (sysTxt) body.systemInstruction = { parts: [{ text: sysTxt.slice(0, 120000) }] };
         if (comBusca) body.tools = [{ google_search: {} }];
         else if (formato === "json") body.generationConfig = { ...g2, responseMimeType: "application/json" };
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
@@ -65,7 +90,8 @@ Deno.serve(async (req) => {
           const fontes = (c?.groundingMetadata?.groundingChunks || [])
             .map((g: { web?: { uri: string; title: string } }) => g.web).filter(Boolean)
             .map((w: { uri: string; title: string }) => ({ titulo: w.title, url: w.uri }));
-          return json({ text, fontes, modelo, busca: comBusca });
+          const fontesWeb = !comBusca && achados.length ? achados.slice(0, 10).map((a) => ({ titulo: a.titulo, url: a.url })) : [];
+          return json({ text, fontes: fontes.length ? fontes : fontesWeb, modelo, busca: comBusca || achados.length > 0, viaRss: !comBusca && achados.length > 0 });
         }
         ultimo = `${modelo}${comBusca ? " com busca" : ""}: ${j.error?.message || r.status}`;
       }
