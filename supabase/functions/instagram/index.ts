@@ -166,6 +166,32 @@ async function insights(k: Tk, dias: number) {
   return out;
 }
 
+// ---------- pesquisa no Instagram (contas de referência e hashtags) ----------
+const CAMPOS_M = "id,caption,media_type,media_product_type,like_count,comments_count,permalink,timestamp,media_url,thumbnail_url";
+async function referencias(k: Tk, nomes: string[]) {
+  const out: Record<string, unknown>[] = [], erros: string[] = [];
+  for (const n of nomes.slice(0, 10)) {
+    const u = n.replace(/^@/, "").trim().toLowerCase(); if (!/^[a-z0-9._]{1,30}$/.test(u)) continue;
+    let r: Record<string, any> | null = null;
+    for (const campos of [CAMPOS_M + ",view_count", CAMPOS_M]) {
+      try { r = await ig(`/${k.uid}?fields=business_discovery.username(${u}){username,name,profile_picture_url,followers_count,media_count,media.limit(25){${campos}}}`, k.t); break; } catch (e) { if (campos === CAMPOS_M) erros.push("@" + u + ": " + ((e as Error).message.includes("Invalid user id") || (e as Error).message.includes("Cannot find") ? "não encontrado ou conta pessoal" : (e as Error).message)); }
+    }
+    const b = r?.business_discovery; if (!b) continue;
+    for (const m of b.media?.data || []) out.push({ conta: b.username, seguidores: b.followers_count || 0, id: m.id, legenda: String(m.caption || "").slice(0, 600), tipo: m.media_product_type === "REELS" ? "Reels" : m.media_type === "CAROUSEL_ALBUM" ? "Carrossel" : m.media_type === "VIDEO" ? "Vídeo" : "Foto", curtidas: m.like_count ?? null, comentarios: m.comments_count || 0, views: m.view_count ?? null, link: m.permalink, em: m.timestamp, thumb: m.thumbnail_url || m.media_url || "" });
+  }
+  return { posts: out, erros };
+}
+async function hashtag(k: Tk, tag: string) {
+  const t = tag.replace(/^#/, "").trim().toLowerCase().replace(/\s+/g, ""); if (!t) throw new Error("Informe a hashtag.");
+  const h = await ig(`/ig_hashtag_search?user_id=${k.uid}&q=${encodeURIComponent(t)}`, k.t);
+  const id = h.data?.[0]?.id; if (!id) throw new Error("Hashtag não encontrada.");
+  const campos = "id,caption,media_type,like_count,comments_count,permalink,timestamp,media_url";
+  const [top, rec] = await Promise.all([ig(`/${id}/top_media?user_id=${k.uid}&fields=${campos}&limit=30`, k.t).catch(() => ({ data: [] })), ig(`/${id}/recent_media?user_id=${k.uid}&fields=${campos}&limit=30`, k.t).catch(() => ({ data: [] }))]);
+  const vis = new Set<string>(), posts: Record<string, unknown>[] = [];
+  for (const [lista, origem] of [[top.data || [], "top"], [rec.data || [], "recente"]] as [any[], string][]) for (const m of lista) { if (vis.has(m.id)) continue; vis.add(m.id); posts.push({ conta: "#" + t, origem, id: m.id, legenda: String(m.caption || "").slice(0, 600), tipo: m.media_type === "CAROUSEL_ALBUM" ? "Carrossel" : m.media_type === "VIDEO" ? "Vídeo" : "Foto", curtidas: m.like_count ?? null, comentarios: m.comments_count || 0, link: m.permalink, em: m.timestamp, thumb: m.media_url || "" }); }
+  return { posts, erros: [] as string[] };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
@@ -295,6 +321,8 @@ Deno.serve(async (req) => {
       await ig(`/${caixa(tk)}/messages`, tk.pt, { method: "POST", body: JSON.stringify({ recipient: { comment_id: c.id }, message: { text: texto } }) });
       return json({ ok: true });
     }
+    if (acao === "referencias") return json(await referencias(tk, Array.isArray(c.contas) ? c.contas.map(String) : String(c.contas || "").split(/[\s,;]+/)));
+    if (acao === "hashtag") { try { return json(await hashtag(tk, String(c.tag || ""))); } catch (e) { const m = (e as Error).message; return json({ posts: [], erros: [/permiss|#10|200/i.test(m) ? "A Meta ainda não liberou a busca por hashtag para este app (recurso Instagram Public Content Access)." : m] }); } }
     if (acao === "insights") return json(await insights(tk, Math.max(7, Math.min(90, Number(c.dias) || 30))));
     if (acao === "publicar") { const link = await publicar(String(c.id), tk); return json({ ok: true, link }); }
     return json({ error: "Ação desconhecida." }, 400);
