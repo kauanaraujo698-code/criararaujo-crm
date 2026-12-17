@@ -262,7 +262,7 @@ Deno.serve(async (req) => {
       if (!APP_SECRET) return json({ error: "Falta colocar a Chave Secreta do app (IG_APP_SECRET) nos segredos do Supabase." }, 400);
       const state = crypto.randomUUID().replace(/-/g, "");
       await gravar("ig_priv", "state", { state, em: new Date().toISOString() });
-      return json({ url: `https://www.facebook.com/${GV}/dialog/oauth?client_id=${APP_ID}&config_id=${CONFIG_ID}&redirect_uri=${encodeURIComponent(REDIRECT)}&response_type=code&override_default_response_type=true&state=${state}` });
+      return json({ url: `https://www.facebook.com/${GV}/dialog/oauth?client_id=${APP_ID}&config_id=${CONFIG_ID}&redirect_uri=${encodeURIComponent(REDIRECT)}&response_type=code&override_default_response_type=true&auth_type=rerequest&state=${state}` });
     }
     if (acao === "desconectar") { await apagar("ig_priv", "conta"); await apagar("ig_conta", "conta"); await log("conexao", "Conta desconectada"); return json({ ok: true }); }
     const tk = await token(); if (!tk) return json({ error: "Nenhuma conta do Instagram conectada." }, 400);
