@@ -240,7 +240,9 @@ Responda SÓ com um array JSON: [{"nome":"","telefone":"","instagram":"","site":
   for (const r of [...cli, ...fila]) { const t = telBR(r.data.telefone); if (t) telVisto.add(t.slice(-8)); nomeVisto.add(normNome(r.data.nome)); }
   for (const r of chats) { telVisto.add(soDig(r.id.split("@")[0]).slice(-8)); }
   const novos: string[] = [];
-  for (const l of L.slice(0, qtd + 5)) {
+  const cel = (t: unknown) => { const d = telBR(t); return d.length === 13 && d[4] === "9"; };
+  L.sort((a, b) => Number(cel(b.telefone)) - Number(cel(a.telefone)));
+  for (const l of L.slice(0, qtd * 2)) {
     const tel = telBR(l.telefone), nn = normNome(l.nome);
     if (!tel || !nn || telVisto.has(tel.slice(-8)) || nomeVisto.has(nn)) continue;
     telVisto.add(tel.slice(-8)); nomeVisto.add(nn);
