@@ -8,7 +8,7 @@ const APP_ID = Deno.env.get("IG_APP_ID") || "1683931826609035", APP_SECRET = Den
 const GV = "v23.0", G = `https://graph.facebook.com/${GV}`;
 const CRM_URL = "https://kauanaraujo698-code.github.io/criararaujo-crm/";
 const REDIRECT = `${SB}/functions/v1/instagram`;
-const ESCOPOS = "instagram_basic,instagram_manage_messages,instagram_manage_comments,instagram_content_publish,pages_show_list,pages_manage_metadata,business_management";
+const ESCOPOS = "instagram_basic,instagram_manage_insights,instagram_manage_messages,instagram_manage_comments,instagram_content_publish,pages_show_list,pages_manage_metadata,business_management";
 function chave(): string {
   try { const v = Object.values(JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}")).find((x) => typeof x === "string" && x); if (v) return v as string; } catch { /* antiga */ }
   return Deno.env.get("SUPABASE_" + "SERVICE_ROLE_KEY") || "";
@@ -136,6 +136,36 @@ async function publicar(id: string, k: Tk) {
   }
 }
 
+// ---------- análise (insights) ----------
+async function insights(k: Tk, dias: number) {
+  const t = k.t, ate = Math.floor(Date.now() / 1000), desde = ate - dias * 86400;
+  const tot: Record<string, number> = {}, aviso: string[] = [];
+  const pega = async (q: string) => { try { return await ig(`/${k.uid}/insights?${q}`, t); } catch (e) { aviso.push((e as Error).message); return { data: [] }; } };
+  const r1 = await pega(`metric=views,reach,accounts_engaged,total_interactions,likes,comments,shares,saves,profile_views,profile_links_taps&period=day&metric_type=total_value&since=${desde}&until=${ate}`);
+  for (const m of r1.data || []) tot[m.name] = Number(m.total_value?.value) || 0;
+  const r2 = await pega(`metric=follows_and_unfollows&period=day&metric_type=total_value&breakdown=follow_type&since=${desde}&until=${ate}`);
+  for (const b of r2.data?.[0]?.total_value?.breakdowns?.[0]?.results || []) { const tipo = String(b.dimension_values?.[0] || ""); if (/^FOLLOWER/.test(tipo)) tot.novos = Number(b.value) || 0; if (/NON_FOLLOWER/.test(tipo)) tot.sairam = Number(b.value) || 0; }
+  const s30 = Math.max(desde, ate - 30 * 86400);
+  const r3 = await pega(`metric=follower_count&period=day&since=${s30}&until=${ate}`);
+  const seguidoresDia = (r3.data?.[0]?.values || []).map((v: any) => ({ d: String(v.end_time).slice(0, 10), v: Number(v.value) || 0 }));
+  const r4 = await pega(`metric=reach&period=day&since=${s30}&until=${ate}`);
+  const alcanceDia = (r4.data?.[0]?.values || []).map((v: any) => ({ d: String(v.end_time).slice(0, 10), v: Number(v.value) || 0 }));
+  if (tot.novos === undefined && seguidoresDia.length) tot.novos = seguidoresDia.reduce((a: number, x: any) => a + x.v, 0);
+  const me = await ig(`/${k.uid}?fields=followers_count,media_count`, t).catch(() => ({} as Record<string, any>));
+  const midias = await ig(`/${k.uid}/media?fields=id,caption,media_type,media_product_type,thumbnail_url,media_url,permalink,timestamp,like_count,comments_count&limit=30`, t).catch(() => ({ data: [] }));
+  const conteudos: Record<string, unknown>[] = [];
+  for (const m of (midias.data || []).filter((x: any) => new Date(x.timestamp).getTime() / 1000 >= desde - 60 * 86400).slice(0, 25)) {
+    const reels = m.media_product_type === "REELS";
+    const met = reels ? "views,reach,likes,comments,shares,saved,total_interactions,ig_reels_avg_watch_time" : m.media_product_type === "STORY" ? "views,reach,replies,shares,total_interactions" : "views,reach,likes,comments,shares,saved,total_interactions";
+    const mi = await ig(`/${m.id}/insights?metric=${met}`, t).catch(() => ({ data: [] }));
+    const v: Record<string, number> = {}; for (const x of mi.data || []) v[x.name] = Number(x.values?.[0]?.value ?? x.total_value?.value) || 0;
+    conteudos.push({ id: m.id, legenda: String(m.caption || "").slice(0, 140), tipo: reels ? "Reels" : m.media_type === "CAROUSEL_ALBUM" ? "Carrossel" : m.media_type === "VIDEO" ? "Vídeo" : "Foto", thumb: m.thumbnail_url || m.media_url || "", link: m.permalink, em: m.timestamp, views: v.views || 0, alcance: v.reach || 0, curtidas: v.likes ?? m.like_count ?? 0, comentarios: v.comments ?? m.comments_count ?? 0, compart: v.shares || 0, salvos: v.saved || 0, interacoes: v.total_interactions || 0, tempoMedio: v.ig_reels_avg_watch_time ? Math.round(v.ig_reels_avg_watch_time / 1000) : 0 });
+  }
+  const out = { dias, tot, seguidores: me.followers_count || 0, seguidoresDia, alcanceDia, conteudos, aviso: [...new Set(aviso)].slice(0, 3), em: new Date().toISOString() };
+  await gravar("ig_insights", "ult_" + dias, out);
+  return out;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
@@ -216,6 +246,8 @@ Deno.serve(async (req) => {
         const r = await fetch(`${G}/oauth/access_token?grant_type=fb_exchange_token&client_id=${APP_ID}&client_secret=${APP_SECRET}&fb_exchange_token=${tk.t}`); const j = await r.json().catch(() => ({})) as Record<string, any>;
         if (j.access_token) { const exp = new Date(Date.now() + (Number(j.expires_in) || 5184000) * 1000).toISOString(); await gravar("ig_priv", "conta", { ...priv, tok: await cifrar(j.access_token), expira: exp }); const c = (await ler("ig_conta", "&id=eq.conta"))[0]; if (c) await gravar("ig_conta", "conta", { ...c.data, expira: exp }); saida.push("token renovado"); }
       }
+      const hoje = new Date().toISOString().slice(0, 10);
+      if (!(await ler("ig_seg", `&id=eq.${hoje}`)).length) { const me = await ig(`/${tk.uid}?fields=followers_count,media_count`, tk.t).catch(() => null); if (me) { await gravar("ig_seg", hoje, { seguidores: me.followers_count || 0, posts: me.media_count || 0 }); saida.push("seguidores registrados"); } }
       const ag = (await ler("ig_posts", "&data->>status=eq.agendado")).filter((p) => p.data.quando && new Date(p.data.quando) <= new Date());
       for (const p of ag.slice(0, 2)) { try { await publicar(p.id, tk); saida.push("publicado " + p.id); } catch (e) { saida.push("erro " + (e as Error).message); } }
       return json({ ok: true, log: saida });
@@ -263,6 +295,7 @@ Deno.serve(async (req) => {
       await ig(`/${caixa(tk)}/messages`, tk.pt, { method: "POST", body: JSON.stringify({ recipient: { comment_id: c.id }, message: { text: texto } }) });
       return json({ ok: true });
     }
+    if (acao === "insights") return json(await insights(tk, Math.max(7, Math.min(90, Number(c.dias) || 30))));
     if (acao === "publicar") { const link = await publicar(String(c.id), tk); return json({ ok: true, link }); }
     return json({ error: "Ação desconhecida." }, 400);
   } catch (e) {
