@@ -214,6 +214,8 @@ async function buscaMapa(nicho: string, cidade: string, qtd: number) {
     .catch((e) => { throw new Error("mapa indisponível (" + String(e?.errors?.join?.(" | ") || e) + ")"); }) as { elements?: any[] };
   const L = (r.elements || []).map((e: any) => e.tags || {}).filter((t: any) => t.name && (t.phone || t["contact:phone"] || t["contact:whatsapp"] || t["contact:mobile"] || t.mobile))
     .map((t: any) => ({ nome: t.name, telefone: t["contact:whatsapp"] || t["contact:mobile"] || t.mobile || t.phone || t["contact:phone"], instagram: t["contact:instagram"] || "", site: t.website || t["contact:website"] || "", bairro: t["addr:suburb"] || "", observacao: (t.website || t["contact:website"]) ? "" : "sem site no mapa" }));
+  const REDES = /habib|mc ?donald|burger king|subway|bob'?s|giraffas|outback|madero|spoleto|china in box|domino|pizza hut|kfc|popeyes|starbucks|cacau show|kopenhagen|ofner|jeronimo|ragazzo|vivenda do camar|the black beef|abbraccio|coco bambu|rei do mate|casa do p[ãa]o de queijo|bauducco|sodi[eé]|o botic[áa]rio|sorridents|odontocompany|oral sin|espa[çc]olaser|botox ?club|remax|lopes|quinto ?andar|loft\b/i;
+  for (let i = L.length - 1; i >= 0; i--) if (REDES.test(String(L[i].nome))) L.splice(i, 1);
   for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
   return L.slice(0, qtd * 2);
 }
