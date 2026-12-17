@@ -21,9 +21,9 @@ async function pesquisarWeb(q: string) {
   const UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36", "Accept-Language": "pt-BR,pt;q=0.9" };
   const pega = (u: string, f: string) => fetch(u, { headers: UA, signal: AbortSignal.timeout(12000) }).then((r) => r.ok ? r.text() : "").then((t) => itensRss(t, f)).catch(() => []);
   const [a, b, c] = await Promise.all([
-    pega(`https://www.bing.com/search?format=rss&setlang=pt-BR&cc=BR&q=${encodeURIComponent(q)}`, "web"),
-    pega(`https://www.bing.com/search?format=rss&setlang=pt-BR&cc=BR&q=${encodeURIComponent(q + " tendência viral reels tiktok")}`, "web"),
     pega(`https://news.google.com/rss/search?q=${encodeURIComponent(q + " when:30d")}&hl=pt-BR&gl=BR&ceid=BR:pt-419`, "notícias"),
+    pega(`https://www.bing.com/search?format=rss&setlang=pt-BR&cc=BR&q=${encodeURIComponent(q + " conteúdo viral tendência redes sociais")}`, "web"),
+    pega(`https://www.bing.com/search?format=rss&setlang=pt-BR&cc=BR&q=${encodeURIComponent(q + " ideias de vídeos reels tiktok que engajam")}`, "web"),
   ]);
   const vistos = new Set<string>(), out: { titulo: string; url: string; resumo: string; data: string; fonte: string }[] = [];
   for (const x of [...a, ...b, ...c]) { const k = x.url.split("?")[0]; if (vistos.has(k)) continue; vistos.add(k); out.push(x); if (out.length >= 18) break; }
@@ -90,7 +90,7 @@ Deno.serve(async (req) => {
           const fontes = (c?.groundingMetadata?.groundingChunks || [])
             .map((g: { web?: { uri: string; title: string } }) => g.web).filter(Boolean)
             .map((w: { uri: string; title: string }) => ({ titulo: w.title, url: w.uri }));
-          const fontesWeb = !comBusca && achados.length ? achados.slice(0, 10).map((a) => ({ titulo: a.titulo, url: a.url })) : [];
+          const fontesWeb = !comBusca && achados.length ? achados.map((a, i) => ({ titulo: `[${i + 1}] ` + a.titulo, url: a.url })) : [];
           return json({ text, fontes: fontes.length ? fontes : fontesWeb, modelo, busca: comBusca || achados.length > 0, viaRss: !comBusca && achados.length > 0 });
         }
         ultimo = `${modelo}${comBusca ? " com busca" : ""}: ${j.error?.message || r.status}`;
