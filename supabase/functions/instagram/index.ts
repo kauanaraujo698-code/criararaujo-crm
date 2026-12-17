@@ -147,15 +147,15 @@ Deno.serve(async (req) => {
     }
     // 2) Retorno do login do Instagram (OAuth)
     if (req.method === "GET" && (url.searchParams.has("code") || url.searchParams.has("error"))) {
-      const volta = (q: string) => Response.redirect(CRM_URL + "#instagram?" + q, 302);
-      if (url.searchParams.has("error")) return volta("erro=" + encodeURIComponent(url.searchParams.get("error_description") || "login cancelado"));
+      const volta = async (q: string) => { if (q.startsWith("erro=")) await log("erro", "Conexão: " + decodeURIComponent(q.slice(5))); return Response.redirect(CRM_URL + "#instagram?" + q, 302); };
+      if (url.searchParams.has("error")) return await volta("erro=" + encodeURIComponent(url.searchParams.get("error_description") || "login cancelado"));
       const st = (await ler("ig_priv", "&id=eq.state"))[0]?.data;
-      if (!st || st.state !== url.searchParams.get("state") || Date.now() - new Date(st.em).getTime() > 15 * 60000) return volta("erro=" + encodeURIComponent("link de conexão expirado, tente de novo"));
+      if (!st || st.state !== url.searchParams.get("state") || Date.now() - new Date(st.em).getTime() > 15 * 60000) return await volta("erro=" + encodeURIComponent("link de conexão expirado, tente de novo"));
       await apagar("ig_priv", "state");
       const r1 = await fetch(`${G}/oauth/access_token?client_id=${APP_ID}&client_secret=${APP_SECRET}&redirect_uri=${encodeURIComponent(REDIRECT)}&code=${encodeURIComponent(String(url.searchParams.get("code")))}`);
       const j1 = await r1.json().catch(() => ({})) as Record<string, any>;
       let tok = j1.access_token as string;
-      if (!tok) return volta("erro=" + encodeURIComponent(j1.error?.message || "falha ao trocar o código"));
+      if (!tok) return await volta("erro=" + encodeURIComponent(j1.error?.message || "falha ao trocar o código"));
       const r2 = await fetch(`${G}/oauth/access_token?grant_type=fb_exchange_token&client_id=${APP_ID}&client_secret=${APP_SECRET}&fb_exchange_token=${tok}`);
       const j2 = await r2.json().catch(() => ({})) as Record<string, any>;
       if (j2.access_token) tok = j2.access_token;
@@ -172,13 +172,13 @@ Deno.serve(async (req) => {
         page = String(esc("pages_show_list")[0] || esc("pages_manage_metadata")[0] || "");
         if (page) { const pg = await ig(`/${page}?fields=access_token,instagram_business_account`, tok).catch(() => ({} as Record<string, any>)); ptok = pg.access_token || ""; if (!igId) igId = pg.instagram_business_account?.id || ""; }
       }
-      if (!igId) return volta("erro=" + encodeURIComponent("não encontrei uma conta profissional do Instagram nas permissões concedidas"));
+      if (!igId) { const dbg2 = await fetch(`${G}/debug_token?input_token=${tok}&access_token=${APP_ID}|${APP_SECRET}`).then((r) => r.json()).catch(() => ({})) as Record<string, any>; await log("diag", "escopos: " + JSON.stringify((dbg2.data?.granular_scopes || []).map((g: any) => g.scope + ":" + (g.target_ids || []).length)) + " tipo:" + (dbg2.data?.type || "") + " contas:" + JSON.stringify((contas.data || []).map((p: any) => p.name))); return await volta("erro=" + encodeURIComponent("não encontrei uma conta profissional do Instagram nas permissões concedidas")); }
       const me = await ig(`/${igId}?fields=id,username,name,profile_picture_url,followers_count,follows_count,media_count`, tok);
       await gravar("ig_priv", "conta", { tok: await cifrar(tok), ptok: ptok ? await cifrar(ptok) : "", uid: igId, page, expira: exp });
       await gravar("ig_conta", "conta", { uid: igId, page, username: me.username, nome: me.name || "", foto: me.profile_picture_url || "", seguidores: me.followers_count || 0, seguindo: me.follows_count || 0, posts: me.media_count || 0, conectadoEm: new Date().toISOString(), expira: exp });
       if (page && ptok) await fetch(`${G}/${page}/subscribed_apps?subscribed_fields=messages,messaging_postbacks,message_reactions,message_echoes`, { method: "POST", headers: { Authorization: "Bearer " + ptok } }).catch(() => null);
       await log("conexao", "Conta @" + me.username + " conectada");
-      return volta("ok=1");
+      return await volta("ok=1");
     }
     // 3) Eventos do Webhook (assinados pela Meta)
     const assin = req.headers.get("x-hub-signature-256");
