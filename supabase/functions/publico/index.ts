@@ -126,6 +126,10 @@ Deno.serve(async (req) => {
       const agora = new Date().toISOString();
       let cid = cliente?.id || "";
       if (!cid) {
+        // Limite anti-spam do link geral: no máximo 15 leads novos por hora por conta
+        const umaHora = new Date(Date.now() - 3600e3).toISOString();
+        const rl = await fetch(`${SB}/rest/v1/registros?select=id&user_id=eq.${user}&col=eq.clientes&data->>origem=eq.Briefing&atualizado=gt.${umaHora}&limit=16`, { headers: H });
+        if (rl.ok && (await rl.json()).length >= 15) return json({ error: "Muitos envios em pouco tempo. Tente novamente mais tarde." }, 429);
         cid = "brief_" + uid();
         const nome = (resp[form.perguntas[0].q] || "").trim().slice(0, 120) || "Novo lead (briefing)";
         await gravar(user, "clientes", cid, { nome, empresa: nome, etapa: "lead", origem: "Briefing", tags: "briefing", criado: agora, obs: "Cliente criado pelo formulário de briefing." });
@@ -135,6 +139,6 @@ Deno.serve(async (req) => {
     }
     return json({ error: "Ação desconhecida." }, 400);
   } catch (e) {
-    return json({ error: String((e as Error)?.message || e) }, 500);
+    console.error(e); return json({ error: "Erro interno. Tente novamente." }, 500);
   }
 });

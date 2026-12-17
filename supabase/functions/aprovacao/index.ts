@@ -38,6 +38,6 @@ Deno.serve(async (req) => {
     }
     return json({ error: "Ação desconhecida." }, 400);
   } catch (e) {
-    return json({ error: String((e as Error)?.message || e) }, 500);
+    console.error(e); return json({ error: "Erro interno. Tente novamente." }, 500);
   }
 });
