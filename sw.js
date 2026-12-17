@@ -1,8 +1,12 @@
-const C='crm-v5';
+const C='crm-v6';
+const CDN=['cdn.jsdelivr.net','fonts.googleapis.com','fonts.gstatic.com','cdnjs.cloudflare.com'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['./logo.png','./icon-192.png'])));self.skipWaiting()});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 // Página (HTML): sempre busca a versão nova na rede (até 4s); sem internet, usa a cópia salva. Demais arquivos: cópia salva + atualização em segundo plano.
-self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;
+self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET')return;
+  // bibliotecas e fontes de CDN: guarda cópia para o CRM abrir sem internet
+  if(CDN.includes(u.hostname)){e.respondWith(caches.open(C).then(async c=>{const salvo=await c.match(e.request);const rede=fetch(e.request).then(r=>{if(r.ok||r.type==='opaque')c.put(e.request,r.clone());return r}).catch(()=>salvo);return salvo||rede}));return}
+  if(u.origin!==location.origin)return;
   const pag=e.request.mode==='navigate'||/\/(index\.html)?$/.test(u.pathname);
   if(pag){e.respondWith(caches.open(C).then(async c=>{const rede=fetch(e.request,{cache:'reload'}).then(r=>{if(r.ok)c.put(e.request,r.clone());return r});
     try{return await Promise.race([rede,new Promise((_,rej)=>setTimeout(()=>rej('lento'),4000))])}catch(x){const s=await c.match(e.request,{ignoreSearch:true});return s||rede}}));return}

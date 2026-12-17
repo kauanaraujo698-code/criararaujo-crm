@@ -258,7 +258,7 @@ async function verificar(log: string[]) {
   const est = (await ler("push_estado", "&id=eq.estado"))[0]?.data || {};
   const agora = new Date().toISOString(), desde = est.desde || new Date(Date.now() - 10 * 60000).toISOString();
   const { dia, hm } = br();
-  const [cli, chats, posts, briefs, avs, agenda, rasc, pags, trabs] = await Promise.all(["clientes", "wa_chats", "posts", "briefings", "avaliacoes", "agenda", "ag_rasc", "pagamentos", "trabalhos"].map((c) => ler(c)));
+  const [cli, chats, posts, briefs, avs, agenda, rasc, pags, trabs, props] = await Promise.all(["clientes", "wa_chats", "posts", "briefings", "avaliacoes", "agenda", "ag_rasc", "pagamentos", "trabalhos", "propostas"].map((c) => ler(c)));
   const nome = (id: string) => cli.find((c) => c.id === id)?.data?.nome || "Cliente";
   const M: Record<string, unknown>[] = [];
   const novo = (iso: unknown) => String(iso || "") > desde && String(iso || "") <= agora;
@@ -271,6 +271,12 @@ async function verificar(log: string[]) {
   for (const r of rasc) if (novo(r.data.criado)) M.push({ t: "🤖 Resposta para aprovar", b: `${r.data.nome || r.id}: “${String(r.data.lead || "").slice(0, 80)}”`, z: `*${r.data.nome || r.id}* escreveu: “${String(r.data.lead || "").slice(0, 200)}”\nO agente sugeriu: “${(r.data.partes || []).join(" / ").slice(0, 300)}”\n👉 Aprove ou edite em CRM → Agente IA.`, u: "#agente", tag: "rasc-" + r.id });
   for (const p of posts) if (novo(p.data.respondidoEm)) M.push({ t: p.data.status === "aprovado" ? "✅ Post aprovado" : "✏️ Cliente pediu ajuste", b: `${p.data.titulo} · ${nome(p.data.clienteId)}${p.data.status === "ajustar" && p.data.comentario ? " — " + String(p.data.comentario).slice(0, 80) : ""}`, u: "#posts", tag: "post-" + p.id });
   for (const b of briefs) if (novo(b.data.respondidoEm)) M.push({ t: "📝 Briefing respondido", b: nome(b.data.clienteId), u: "#c-" + b.data.clienteId, tag: "br-" + b.id });
+  for (const p of props) {
+    const d = p.data, tot = (d.itens || []).reduce((s2: number, i: any) => s2 + (+i.valor || 0), 0);
+    if (d.aceite && novo(d.aceite.em)) M.push({ t: "🎉 Proposta aceita!", b: `${nome(d.clienteId)} aceitou “${d.titulo}” (${money(tot)})`, z: `*${nome(d.clienteId)}* aceitou a proposta *${d.titulo}* (${money(tot)}).\nAceite: ${d.aceite.nome}.\nJá criei o trabalho e a cobrança da entrada${d.aceite.entrada ? " de " + money(d.aceite.entrada) : ""} no CRM.`, u: "#propostas", tag: "prop-" + p.id });
+    else if (d.vistaEm && novo(d.vistaEm) && d.status !== "aceita") M.push({ t: "👀 Proposta aberta", b: `${nome(d.clienteId)} abriu “${d.titulo}”`, z: `*${nome(d.clienteId)}* acabou de abrir a proposta *${d.titulo}*. Bom momento para mandar uma mensagem. 😉`, u: "#propostas", tag: "propv-" + p.id });
+    else if (d.recusa && novo(d.recusa.em)) M.push({ t: "Proposta recusada", b: `${nome(d.clienteId)} recusou “${d.titulo}”${d.recusa.motivo ? ": " + d.recusa.motivo : ""}`, u: "#propostas", tag: "propr-" + p.id });
+  }
   for (const a of avs) if (novo(a.data.em)) M.push({ t: `⭐ Nova avaliação: ${a.data.nota}/10`, b: `${nome(a.data.clienteId)}${a.data.comentario ? " — " + String(a.data.comentario).slice(0, 80) : ""}`, u: "#c-" + a.data.clienteId, tag: "av-" + a.id });
   // compromisso em até 30 minutos
   const [h, m] = hm.split(":").map(Number), min = h * 60 + m;
@@ -314,6 +320,7 @@ async function verificar(log: string[]) {
         atr.length && "*Em atraso:*\n" + atr.slice(0, 10).map((p) => `• ${nome(p.data.clienteId)} – ${money(p.data.valor)} (venceu ${fd(p.data.vencimento)})`).join("\n"),
         prazos.length && "*Prazos:*\n" + prazos.slice(0, 10).map((t) => `• ${t.data.titulo} (${nome(t.data.clienteId)}) – ${t.data.prazo < dia ? "atrasado desde " + fd(t.data.prazo) : "hoje"}`).join("\n")].filter(Boolean).join("\n\n") + "\n\nBom trabalho! 💪" });
   }
+  try { await checarSaude(M, log); } catch (e) { log.push("saúde: " + (e as Error).message); }
   est.desde = agora;
   await gravar("push_estado", "estado", est);
   await enviarTodos(M, log);
@@ -325,6 +332,60 @@ async function verificar(log: string[]) {
   }
 }
 
+
+// ---------- saúde do sistema ----------
+type Item = { k: string; nome: string; status: "ok" | "aviso" | "erro" | "off"; det: string; acao?: string };
+async function saude(): Promise<{ itens: Item[]; em: string }> {
+  const it: Item[] = [], agora = Date.now(), { dia, hm } = br();
+  const cfg = (await ler("config"))[0]?.data || {};
+  // WhatsApp (WAHA)
+  try {
+    const w = await waha(`/api/sessions/default`);
+    const st = w.ok ? String(w.j.status || "") : (w.j && Object.keys(w.j).length ? "NAO_CRIADA" : "ERRO");
+    it.push(st === "WORKING" ? { k: "whatsapp", nome: "WhatsApp do CRM", status: "ok", det: "Conectado" }
+      : st === "STARTING" ? { k: "whatsapp", nome: "WhatsApp do CRM", status: "aviso", det: "Iniciando…" }
+      : { k: "whatsapp", nome: "WhatsApp do CRM", status: "erro", det: st === "SCAN_QR_CODE" || st === "NAO_CRIADA" ? "Desconectado: precisa ler o QR code" : "Servidor do WhatsApp fora do ar (" + st + ")", acao: "Abra CRM → WhatsApp → Conectar e leia o QR code." });
+  } catch { it.push({ k: "whatsapp", nome: "WhatsApp do CRM", status: "erro", det: "Servidor do WhatsApp não respondeu", acao: "O servidor no Render pode estar acordando; se continuar, verifique o serviço no Render." }); }
+  // Agente de prospecção
+  const ag = cfg.agente || {}, ult = (await ler("ag_estado", "&id=eq.ultimo"))[0]?.data;
+  const util = new Date(agora - 3 * 3600e3).getUTCDay() % 6 !== 0, noHorario = util && hm >= (ag.hIni || "09:00") && hm < (ag.hFim || "18:00");
+  if (!ag.ativo) it.push({ k: "agente", nome: "Agente de prospecção", status: "off", det: "Desligado" });
+  else { const min = ult?.em ? Math.round((agora - new Date(ult.em).getTime()) / 60000) : 9999; it.push(min > 20 && noHorario ? { k: "agente", nome: "Agente de prospecção", status: "erro", det: `Não roda há ${min > 1440 ? Math.round(min / 1440) + " dia(s)" : min + " min"}`, acao: "Verifique o agendamento no Supabase (cron agente-sdr) ou clique em Rodar agora." } : { k: "agente", nome: "Agente de prospecção", status: "ok", det: ult?.em ? `Última execução há ${min} min` : "Aguardando" }); }
+  // Instagram
+  const ig = (await ler("ig_priv", "&id=eq.conta"))[0]?.data;
+  if (!ig) it.push({ k: "instagram", nome: "Instagram", status: "off", det: "Não conectado" });
+  else { const d = ig.expira ? Math.round((new Date(ig.expira).getTime() - agora) / 864e5) : 99; it.push(d < 0 ? { k: "instagram", nome: "Instagram", status: "erro", det: "Acesso expirou", acao: "CRM → Instagram → Conta → Reconectar." } : d < 7 ? { k: "instagram", nome: "Instagram", status: "aviso", det: `Acesso expira em ${d} dia(s); renovação automática pendente`, acao: "Se não renovar sozinho, reconecte em Instagram → Conta." } : { k: "instagram", nome: "Instagram", status: "ok", det: `Conectado · acesso válido por ${d} dias` }); }
+  // Central de IA
+  const uso = (await ler("ia_uso", `&id=eq.d_${dia}`))[0]?.data || {}, iaEst = (await ler("ia_estado", "&id=eq.estado"))[0]?.data || {};
+  const pausas = Object.entries(iaEst.cooldown || {}).filter(([, v]: any) => new Date(v.ate).getTime() > agora).length;
+  const taxa = uso.req ? (uso.erros || 0) / uso.req : 0;
+  it.push(uso.req >= 5 && taxa > 0.3 ? { k: "ia", nome: "Central de IA", status: "erro", det: `${Math.round(taxa * 100)}% dos pedidos falharam hoje (${uso.erros}/${uso.req})`, acao: "Veja Criar IA → Central de IA → Histórico." } : pausas ? { k: "ia", nome: "Central de IA", status: "aviso", det: `${uso.req || 0} pedidos hoje · ${pausas} modelo(s) pausado(s) automaticamente` } : { k: "ia", nome: "Central de IA", status: "ok", det: `${uso.req || 0} pedidos hoje · ${uso.erros || 0} erro(s)` });
+  // Backup
+  const bk = (await ler("push_estado", "&id=eq.backup"))[0]?.data || {};
+  const dias = bk.ultimo ? Math.floor((agora - new Date(bk.ultimo).getTime()) / 864e5) : 999;
+  const drive = bk.drive || null;
+  it.push(dias > 8 ? { k: "backup", nome: "Backup", status: "erro", det: bk.ultimo ? `Último backup há ${dias} dias` : "Nenhum backup feito", acao: "Ajustes → Backup → Fazer backup agora." }
+    : drive && drive.erro ? { k: "backup", nome: "Backup", status: "aviso", det: `Backup no CRM ok (há ${dias} dia(s)); cópia no Google Drive falhou`, acao: "Veja Ajustes → Backup." }
+    : { k: "backup", nome: "Backup", status: "ok", det: `Último há ${dias} dia(s)${drive?.em ? " · cópia no Google Drive ok" : ""}` });
+  // Notificações
+  const subs = (await ler("push_subs")).length;
+  it.push(subs ? { k: "push", nome: "Notificações no celular", status: "ok", det: `${subs} aparelho(s)` } : { k: "push", nome: "Notificações no celular", status: "aviso", det: "Nenhum aparelho ativado", acao: "Ajustes → Notificações → Ativar neste aparelho." });
+  return { itens: it, em: new Date().toISOString() };
+}
+async function checarSaude(M: Record<string, unknown>[], log: string[]) {
+  const s = await saude(), est = (await ler("push_estado", "&id=eq.saude"))[0]?.data || {}, ab: Record<string, any> = est.abertos || {};
+  for (const i of s.itens) {
+    if (i.k === "whatsapp") continue; // já tratado acima (com aviso por push)
+    const aberto = ab[i.k];
+    if (i.status === "erro") {
+      if (!aberto) ab[i.k] = { desde: s.em, avisadoEm: "" };
+      const a = ab[i.k];
+      if (!a.avisadoEm || Date.now() - new Date(a.avisadoEm).getTime() > 6 * 3600e3) { a.avisadoEm = s.em; M.push({ t: `⚠️ Problema: ${i.nome}`, b: i.det, z: `${i.det}.${i.acao ? "\n👉 " + i.acao : ""}`, u: "#ajustes", tag: "saude-" + i.k }); }
+    } else if (aberto) { if (aberto.avisadoEm) M.push({ t: `✅ ${i.nome} voltou ao normal`, b: i.det, u: "#ajustes", tag: "saude-" + i.k }); delete ab[i.k]; }
+  }
+  await gravar("push_estado", "saude", { ...s, abertos: ab });
+  log.push("saúde: " + s.itens.map((i) => i.k + "=" + i.status).join(","));
+}
 // ---------- backup semanal ----------
 async function backup(log: string[], forcar = false) {
   const est = (await ler("push_estado", "&id=eq.backup"))[0]?.data || {};
@@ -339,7 +400,18 @@ async function backup(log: string[], forcar = false) {
   if (!up.ok) throw new Error("upload " + up.status + " " + (await up.text()).slice(0, 120));
   const lista = [...(est.lista || []), { path: nomeArq, em: o.criado, registros: rows.length }];
   while (lista.length > 8) { const v = lista.shift(); await fetch(`${SB}/storage/v1/object/arquivos`, { method: "DELETE", headers: H, body: JSON.stringify({ prefixes: [v.path] }) }); }
-  await gravar("push_estado", "backup", { ultimo: o.criado, lista });
+  // cópia fora do Supabase: Google Drive do dono (via Apps Script dele)
+  let drive: Record<string, unknown> | null = est.drive || null;
+  const dcfg = (await ler("push_cfg", "&id=eq.drive"))[0]?.data;
+  if (dcfg?.url && /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(String(dcfg.url))) {
+    try {
+      const r = await fetch(String(dcfg.url), { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ nome: nomeArq.split("/").pop(), conteudo: JSON.stringify(o) }), signal: AbortSignal.timeout(60000) });
+      const j = await r.json().catch(() => ({}));
+      drive = j.ok ? { em: new Date().toISOString(), url: j.url || "", erro: "" } : { ...(drive || {}), erro: String(j.erro || "HTTP " + r.status).slice(0, 160), falhouEm: new Date().toISOString() };
+      log.push(j.ok ? "cópia no Google Drive ok" : "Google Drive falhou: " + drive.erro);
+    } catch (e) { drive = { ...(drive || {}), erro: (e as Error).message.slice(0, 160), falhouEm: new Date().toISOString() }; log.push("Google Drive falhou"); }
+  }
+  await gravar("push_estado", "backup", { ultimo: o.criado, lista, drive });
   log.push(`backup salvo (${rows.length} registros)`);
   return lista;
 }
@@ -362,12 +434,14 @@ Deno.serve(async (req) => {
     if ((cron || dono) && corpo.acao === "perguntar") { await perguntar(String(corpo.texto || "").slice(0, 1000), log); return json({ ok: true, log }); }
     if (dono && corpo.acao === "zapteste") { const cfg = (await ler("config"))[0]?.data || {}; await zapEnviar(cfg, "✅ *Teste do CRM*\n\nPronto! Os avisos importantes do CRM vão chegar aqui, explicados.\n\n" + (cfg.zap?.assistente ? "Você também pode me perguntar qualquer coisa do CRM por esta conversa. Mande *ajuda* para ver exemplos." : "")); return json({ ok: true }); }
     if (dono && corpo.acao === "teste") { await enviarTodos([{ t: "🔔 Teste de notificação", b: "Tudo certo! Os avisos do CRM vão chegar aqui, mesmo com ele fechado.", u: "#hoje", tag: "teste" }], log); return json({ ok: true, log }); }
+    if (dono && corpo.acao === "saude") { const s2 = await saude(); const ant = (await ler("push_estado", "&id=eq.saude"))[0]?.data || {}; return json({ ...s2, ciclo: ant.em || "" }); }
     if (dono && corpo.acao === "backup") { const lista = await backup(log, true); return json({ ok: true, lista, log }); }
     if (dono && corpo.acao === "backups") {
       const lista = ((await ler("push_estado", "&id=eq.backup"))[0]?.data?.lista || []) as { path: string; em: string; registros: number }[];
       let urls: Record<string, string> = {};
       if (lista.length) { const s = await fetch(`${SB}/storage/v1/object/sign/arquivos`, { method: "POST", headers: H, body: JSON.stringify({ expiresIn: 3600, paths: lista.map((x) => x.path) }) }); if (s.ok) for (const z of await s.json()) if (z.signedURL) urls[z.path] = SB + "/storage/v1" + z.signedURL; }
-      return json({ lista: lista.map((x) => ({ ...x, url: urls[x.path] || "" })).reverse() });
+      const bk = (await ler("push_estado", "&id=eq.backup"))[0]?.data || {}, dc = (await ler("push_cfg", "&id=eq.drive"))[0]?.data;
+      return json({ lista: lista.map((x) => ({ ...x, url: urls[x.path] || "" })).reverse(), drive: { configurado: !!(dc?.url), ...(bk.drive || {}) } });
     }
     await verificar(log);
     try { await backup(log); } catch (e) { log.push("backup falhou: " + (e as Error).message); }

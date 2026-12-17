@@ -306,6 +306,22 @@ Deno.serve(async (req) => {
     const log: string[] = [];
     const corpo = await req.json().catch(() => ({}));
     if (corpo.acao === "diag") { try { const L = await buscaMapa(String(corpo.nicho || "Barbearias"), String(corpo.cidade || "Campinas"), 3); return json({ ok: true, n: L.length, ex: L.slice(0, 2) }); } catch (e) { return json({ ok: false, erro: String((e as Error).message) }); } }
+    if (corpo.acao === "metricas") {
+      const [fila, chats, msgsR] = await Promise.all([ler("ag_fila"), ler("wa_chats"), fetch(`${SB}/rest/v1/registros?select=data&user_id=eq.${DONO}&col=eq.wa_msgs&limit=20000`, { headers: H }).then((r) => r.ok ? r.json() : [])]);
+      const chatPor: Record<string, any> = {}; for (const c of chats) chatPor[c.id] = c.data;
+      const msgs: Record<string, { em: string; texto: string }[]> = {};
+      for (const r of msgsR as any[]) { const m = r.data; if (!m || m.de === "eu" || !m.chatId) continue; (msgs[m.chatId] = msgs[m.chatId] || []).push({ em: String(m.em || ""), texto: String(m.texto || "") }); }
+      const AUTO = /(bem[- ]?vind|card[aá]pio|menu|fa[çc]a seu pedido|hor[aá]rio de (atendimento|funcionamento)|em breve (retorn|respond)|mensagem autom|whatsmenu|link (de|para) pedido|agradecemos (o|seu) contato)/i;
+      const leads = fila.filter((f) => f.data.status === "enviado" || f.data.status === "erro").map((f) => {
+        const d = f.data, c = d.chatId ? chatPor[d.chatId] || {} : {}, et: string[] = c.etiquetas || [];
+        const resp = (msgs[d.chatId] || []).filter((m) => m.em > String(d.enviadoEm || "")).sort((a, b) => a.em.localeCompare(b.em));
+        const humanas = resp.filter((m) => !AUTO.test(m.texto));
+        const min = humanas[0] ? Math.round((new Date(humanas[0].em).getTime() - new Date(d.enviadoEm).getTime()) / 60000) : null;
+        const etapa = d.status === "erro" ? "erro" : et.includes("Agendado pelo agente") || c.agente === "agendado" ? "reuniao" : et.includes("Sem interesse") || c.agente === "parado" ? "sem_interesse" : et.includes("Precisa de você") || c.agente === "humano" ? "precisa_voce" : humanas.length ? "conversando" : resp.length ? "so_robo" : "sem_resposta";
+        return { nome: d.nome || "", nicho: String(d.nicho || "Sem nicho"), cidade: String(d.cidade || ""), enviadoEm: d.enviadoEm || d.criado || "", respondeu: humanas.length > 0, auto: resp.length > 0 && !humanas.length, reuniao: etapa === "reuniao", etapa, minResposta: min, chatId: d.chatId || "", resumo: c.agResumo || "" };
+      });
+      return json({ ok: true, leads, fila: { pronto: fila.filter((f) => f.data.status === "pronto").length, aprovar: fila.filter((f) => f.data.status === "aprovar").length } });
+    }
     if (corpo.acao === "buscar") {
       const nicho = String(corpo.nicho || "").slice(0, 80), cidade = String(corpo.cidade || "").slice(0, 80);
       if (!nicho || !cidade) return json({ error: "Informe nicho e cidade." }, 400);

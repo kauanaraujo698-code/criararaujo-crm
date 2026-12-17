@@ -1,0 +1,59 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Proposta · Criar Araújo</title>
+<meta name="robots" content="noindex">
+<style>:root{--bg:#0f0f10;--pn:#18181a;--ln:#2a2a2e;--ink:#f4f4f5;--mu:#a1a1aa;--pri:#FFDE59;--ok:#3ddc84;--bad:#ff6b6b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:#000;border-bottom:2px solid var(--pri);padding:14px 18px;display:flex;align-items:center;gap:12px}header img{height:34px}
+main{max-width:720px;margin:0 auto;padding:18px}h1{font-size:22px;margin:4px 0 2px}.mu{color:var(--mu)}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:16px;margin:14px 0}.tag{display:inline-block;font-size:12px;padding:2px 9px;border-radius:99px;background:#26262a;margin-right:6px}
+.tag.ok{background:#173d2a;color:var(--ok)}.tag.aj{background:#3d1a1a;color:var(--bad)}.tag.ag{background:#3a3313;color:var(--pri)}
+.leg{white-space:pre-wrap;background:#111;border-radius:10px;padding:10px;margin:10px 0}a.lk{color:var(--pri)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px 16px;cursor:pointer}
+.ap{background:var(--pri);color:#111}.aj2{background:#2a2a2e;color:var(--ink)}textarea{width:100%;min-height:70px;background:#111;color:var(--ink);border:1px solid var(--ln);border-radius:10px;padding:10px;font:inherit;margin-top:8px}
+.bar2{height:8px;background:#26262a;border-radius:99px;overflow:hidden;margin-top:8px}.bar2 i{display:block;height:100%;background:var(--pri)}
+.li{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--ln)}.li:first-of-type{border-top:0}
+.v{font-weight:800;font-size:18px}.bad{color:var(--bad)}.ok{color:var(--ok)}h2{font-size:16px;margin:0 0 8px;text-transform:uppercase;letter-spacing:.04em;color:var(--mu)}
+.btn{display:inline-block;background:var(--pri);color:#111;text-decoration:none;font-weight:700;border-radius:10px;padding:10px 16px}.btn.g{background:#2a2a2e;color:var(--ink)}
+.px{font:12px monospace;word-break:break-all;background:#111;border-radius:8px;padding:8px;margin-top:8px;display:none}.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}.kp div{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:12px;text-align:center}.kp b{display:block;font-size:24px}.kp small{color:var(--mu);font-size:12px}
+footer{text-align:center;color:var(--mu);font-size:13px;padding:24px}
+.it{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--ln)}.it:first-of-type{border-top:0}
+.tot{display:flex;justify-content:space-between;font-size:18px;font-weight:800;padding-top:12px;margin-top:6px;border-top:2px solid var(--pri)}
+label{display:block;margin:10px 0 4px;font-weight:600;font-size:14px}input[type=text]{width:100%;background:#111;color:var(--ink);border:1px solid var(--ln);border-radius:10px;padding:12px;font:inherit}
+.ck{display:flex;gap:10px;align-items:flex-start;margin:14px 0;font-weight:400}.ck input{margin-top:4px;width:18px;height:18px}.err{color:var(--bad);font-size:14px;min-height:20px}
+.cond{white-space:pre-wrap;color:#d4d4d8}.sel{display:inline-block;background:#173d2a;color:var(--ok);border-radius:99px;padding:4px 12px;font-weight:700;font-size:13px}
+</style></head><body><header><img src="logo.png" alt="Criar Araújo"></header><main id="m"><p class="mu">Carregando sua proposta…</p></main><footer>Criar Araújo · Marketing e Tecnologia</footer>
+<script>
+const URL_F='https://aacqnlqoodsqnoitoesn.supabase.co/functions/v1/publico',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhY3FubHFvb2RzcW5vaXRvZXNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5ODM4NzgsImV4cCI6MjExMjU1OTg3OH0.gthGZWKdTd0tjx5En-yef7HTh1uLk9O57ouAtwU3I2A',t=new URLSearchParams(location.search).get('t')||'';
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(b){const r=await fetch(URL_F,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+KEY},body:JSON.stringify({t,...b})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Erro');return j}
+const money=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const fd=d=>d?new Date(String(d).slice(0,10)+'T12:00').toLocaleDateString('pt-BR'):'';
+const semAc=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'');
+function crc16(s){let c=0xFFFF;for(let i=0;i<s.length;i++){c^=s.charCodeAt(i)<<8;for(let j=0;j<8;j++)c=c&0x8000?(c<<1)^0x1021:c<<1;c&=0xFFFF}return c.toString(16).toUpperCase().padStart(4,'0')}
+function pix(P,valor,txid){const f=(id,v)=>id+String(v.length).padStart(2,'0')+v;const tx=semAc(txid||'CRM').replace(/[^A-Za-z0-9]/g,'').slice(0,25)||'CRM';
+  const p=f('00','01')+f('26',f('00','br.gov.bcb.pix')+f('01',P.chave.trim()))+f('52','0000')+f('53','986')+(valor?f('54',(+valor).toFixed(2)):'')+f('58','BR')+f('59',semAc(P.nome).toUpperCase().slice(0,25))+f('60',semAc(P.cidade).toUpperCase().slice(0,15))+f('62',f('05',tx))+'6304';return p+crc16(p)}
+let D=null;
+const M=()=>document.getElementById('m');
+function pixBox(P,valor,txid){const code=pix(P,valor,txid);return `<div class="card" style="border-color:var(--pri)"><h2>Pagamento da entrada</h2><p>Valor: <b class="v">${esc(money(valor))}</b></p><p class="mu" style="margin:0">Copie o código abaixo e cole no app do seu banco, em <b>Pix → Copia e cola</b>.</p><div class="px" id="pxc" style="display:block">${esc(code)}</div><div class="bar"><button class="ap" id="copiar">Copiar código Pix</button></div><p class="mu" style="font-size:13px;margin-bottom:0">Recebedor: ${esc(P.nome)}. Assim que o pagamento cair, a gente já começa. 🚀</p></div>`}
+function tela(){const d=D;const itens=d.itens.map(i=>`<div class="it"><span>${esc(i.desc)}${i.mensal?' <span class="tag">mensal</span>':''}</span><b>${esc(money(i.valor))}</b></div>`).join('');
+  const resumo=`<div class="card"><h2>O que está incluso</h2>${itens}<div class="tot"><span>Total</span><span>${esc(money(d.total))}</span></div>${d.mensal&&d.mensal!==d.total?`<p class="mu" style="margin:8px 0 0">Sendo ${esc(money(d.mensal))} por mês.</p>`:''}${d.entrada?`<p style="margin:8px 0 0">Entrada para começar: <b>${esc(money(d.entrada))}</b></p>`:''}${d.prazo?`<p class="mu" style="margin:6px 0 0">Prazo: ${esc(d.prazo)}</p>`:''}</div>
+   ${d.condicoes?`<div class="card"><h2>Condições</h2><div class="cond">${esc(d.condicoes)}</div></div>`:''}`;
+  const topo=`<h1>${esc(d.titulo)}</h1><p class="mu">Para <b style="color:var(--ink)">${esc(d.cliente||'você')}</b> · ${esc(d.empresa)}${d.validade?' · válida até '+esc(fd(d.validade)):''}</p>`;
+  if(d.status==='aceita'){M().innerHTML=topo+`<div class="card"><span class="sel">✓ Proposta aceita</span><p style="margin:10px 0 0">Aceita por <b>${esc(d.aceite?.nome||'')}</b> em ${esc(new Date(d.aceite?.em||Date.now()).toLocaleString('pt-BR'))}.</p></div>`+(d.pix&&d.entrada?pixBox(d.pix,d.entrada,d.txid):'')+resumo;return}
+  if(d.status==='recusada'){M().innerHTML=topo+`<div class="card">Esta proposta foi recusada. Se mudar de ideia, é só chamar a gente no WhatsApp.</div>`+resumo;return}
+  if(d.status==='vencida'){M().innerHTML=topo+`<div class="card">Esta proposta venceu em ${esc(fd(d.validade))}. Fale com a gente para receber uma atualizada.</div>`+resumo;return}
+  M().innerHTML=topo+resumo+`<div class="card"><h2>Aceitar a proposta</h2><p class="mu" style="margin-top:0">Ao aceitar, registramos seu nome, documento, data e hora como aceite eletrônico desta proposta.</p>
+   <label for="nome">Nome completo</label><input type="text" id="nome" autocomplete="name">
+   <label for="doc">CPF ou CNPJ</label><input type="text" id="doc" inputmode="numeric" autocomplete="off">
+   <label class="ck"><input type="checkbox" id="ok"> <span>Li e concordo com os serviços, valores e condições desta proposta.</span></label>
+   <div class="err" id="err"></div><div class="bar"><button class="ap" id="aceitar">Aceitar proposta</button><button class="aj2" id="recusar">Não tenho interesse</button></div></div>`}
+async function carregar(){try{D=await api({acao:'proposta'});tela()}catch(e){M().innerHTML=`<div class="card">${esc(e.message)}</div>`}}
+document.addEventListener('click',async e=>{
+  if(e.target.id==='copiar'){try{await navigator.clipboard.writeText(document.getElementById('pxc').textContent);e.target.textContent='Copiado ✓'}catch(x){e.target.textContent='Selecione e copie o código acima'}}
+  if(e.target.id==='aceitar'){const b=e.target,err=document.getElementById('err');err.textContent='';b.disabled=true;b.textContent='Enviando…';
+    try{const r=await api({acao:'aceitar',nome:document.getElementById('nome').value,doc:document.getElementById('doc').value,concordo:document.getElementById('ok').checked});
+      D.status='aceita';D.aceite={nome:document.getElementById('nome').value,em:new Date().toISOString()};D.pix=r.pix;D.entrada=r.entrada;D.txid=r.txid;tela();window.scrollTo(0,0)}
+    catch(x){err.textContent=x.message;b.disabled=false;b.textContent='Aceitar proposta'}}
+  if(e.target.id==='recusar'){const m=prompt('Se puder, conte o motivo (opcional):','');if(m===null)return;try{await api({acao:'recusar',motivo:m});D.status='recusada';tela()}catch(x){alert(x.message)}}
+});
+if(t)carregar();else M().innerHTML='<div class="card">Link inválido.</div>';
+</script></body></html>

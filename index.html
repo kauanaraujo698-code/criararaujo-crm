@@ -123,6 +123,7 @@ main{padding:22px clamp(14px,2.4vw,32px) 60px;max-width:1400px;width:100%}
   <a href="#lucro" data-v="lucro" class="sub" data-g="clientes">Lucro e despesas</a>
   <a href="#contas" data-v="contas" class="sub" data-g="clientes">Contas dos clientes</a>
   <a href="#posts" data-v="posts" class="sub" data-g="clientes">Calendário de posts</a>
+   <a href="#propostas" data-v="propostas" class="sub" data-g="clientes">Propostas</a>
   <a href="#funil" data-v="funil"><svg viewBox="0 0 24 24"><path d="M3 4h18l-7 8v7l-4 2v-9z"/></svg>Funil de vendas</a>
   <a href="#funil" data-v="funil" class="sub" data-g="funil">Funil</a>
   <a href="#kanban" data-v="kanban" class="sub" data-g="funil">Kanban</a>
@@ -508,6 +509,9 @@ code.cp{display:inline-block;background:#151517;border:1px solid var(--ln);borde
 .bchips button{flex:none;display:flex;align-items:center;gap:6px;border:1px solid var(--ln);background:var(--zn);color:var(--mu);border-radius:999px;padding:7px 12px;font:600 13px/1 inherit;min-height:36px}
 .bchips button small{background:#26262a;border-radius:999px;padding:2px 7px;font-size:11px;color:var(--tx,#ddd)}
 .bchips button.on{border-color:var(--pri);color:var(--pri)}.board .col{min-height:0}}
+.dot.er{background:var(--bad,#e5484d)}
+.offpill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));z-index:90;background:#2a2410;color:var(--pri);border:1px solid #4d4218;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;box-shadow:0 6px 20px #0008;max-width:92vw;text-align:center}@media(min-width:761px){.offpill{bottom:18px}}
+.proprow{display:grid;grid-template-columns:1fr 110px auto auto;gap:6px;align-items:center;margin-top:6px}@media(max-width:760px){.proprow{grid-template-columns:1fr 90px;}.proprow label,.proprow button{grid-column:auto}}
 </style>
 <div class="ov-bg" id="ov"><div class="md" id="md" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="tbtn" hidden>Desfazer</button></div>
@@ -523,8 +527,8 @@ const pad=n=>String(n).padStart(2,'0');
 const dstr=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const hoje=()=>dstr(new Date());
 const fd=s=>s?String(s).slice(0,10).split('-').reverse().join('/'):'—';
-const COLS=['clientes','trabalhos','pagamentos','notas','arquivos','contratos','relatorios','contas','pesquisas','agenda','posts','briefings','despesas','avaliacoes','tarefas','rv_perfis','rv_pesquisas','rv_roteiros'];
-const S={rv_perfis:[],rv_pesquisas:[],rv_roteiros:[],tarefas:[],despesas:[],avaliacoes:[],agenda:[],posts:[],briefings:[],clientes:[],trabalhos:[],pagamentos:[],notas:[],arquivos:[],contratos:[],relatorios:[],contas:[],pesquisas:[],config:{moeda:'BRL',nome:'Criar Araújo CRM',servicos:'Produção audiovisual, Tráfego pago, Social media, Logotipo e identidade visual, Fotografia, Edição de vídeo'}};
+const COLS=['propostas','clientes','trabalhos','pagamentos','notas','arquivos','contratos','relatorios','contas','pesquisas','agenda','posts','briefings','despesas','avaliacoes','tarefas','rv_perfis','rv_pesquisas','rv_roteiros'];
+const S={propostas:[],rv_perfis:[],rv_pesquisas:[],rv_roteiros:[],tarefas:[],despesas:[],avaliacoes:[],agenda:[],posts:[],briefings:[],clientes:[],trabalhos:[],pagamentos:[],notas:[],arquivos:[],contratos:[],relatorios:[],contas:[],pesquisas:[],config:{moeda:'BRL',nome:'Criar Araújo CRM',servicos:'Produção audiovisual, Tráfego pago, Social media, Logotipo e identidade visual, Fotografia, Edição de vídeo'}};
 const ETAPAS=[['lead','Lead'],['contato','Contato feito'],['proposta','Proposta enviada'],['negociacao','Negociação'],['fechado','Cliente ativo'],['perdido','Perdido']];
 const ST_PAD=[['afazer','Pré-produção'],['andamento','Gravação / produção'],['revisao','Edição / revisão'],['concluido','Entregue']];
 const ST=ST_PAD.map(x=>x.slice());
@@ -557,12 +561,14 @@ const supaAssets={
   async upload(f){const safe=f.name.normalize('NFD').replace(/[^\w.-]+/g,'_').slice(-80);const p=sbUser.id+'/'+Date.now()+'-'+safe;const {error}=await sb.storage.from(BKT).upload(p,f,{contentType:f.type||undefined});if(error)throw error;const {data}=await sb.storage.from(BKT).createSignedUrl(p,86400);if(data)SIGN[p]=data.signedUrl;return {id:p,url:'',sizeBytes:f.size,contentType:f.type,supa:true}},
   async delete(p){await sb.storage.from(BKT).remove([p])}
 };
+async function sbDel(col,id){const {error}=await sb.from('registros').delete().match({col,id});if(error)throw error}
 async function sbSet(col,id,d){const {error}=await sb.from('registros').upsert({col,id,data:d,user_id:sbUser.id,atualizado:new Date().toISOString()},{onConflict:'user_id,col,id'});if(error)throw error}
 async function carregarSupa(){
   const {data,error}=await sb.from('registros').select('col,id,data').in('col',[...COLS,'config']);
-  if(error){toast('Erro ao carregar: '+error.message);return}
+  if(error){if(offEhRede(error)&&offCarregarCache())return;toast('Erro ao carregar: '+error.message);return}
   COLS.forEach(c=>S[c]=[]);
   (data||[]).forEach(r=>{if(r.col==='config')Object.assign(S.config,r.data);else if(S[r.col])S[r.col].push({...r.data,id:r.id})});
+  offAplicarFila();offSalvarCache();setTimeout(offEnviar,500);
   render();assinar();setTimeout(gerarMensalidades,1500);
 }
 async function assinar(){
@@ -578,7 +584,7 @@ async function salvar(col,obj){
 }
 async function remover(col,id){
   S[col]=S[col].filter(x=>x.id!==id);render();
-  try{if(db)await db.doc(col+'/'+id).delete();else if(sb){const {error}=await sb.from('registros').delete().match({col,id});if(error)throw error}else lsSave()}catch(e){toast('Não foi possível excluir: '+(e.message||e))}
+  try{if(db)await db.doc(col+'/'+id).delete();else if(sb){await sbDel(col,id)}else lsSave()}catch(e){toast('Não foi possível excluir: '+(e.message||e))}
 }
 async function salvarConfig(c){
   Object.assign(S.config,c);render();
@@ -672,6 +678,7 @@ function painelReceber(){
 function vPainel(){
   if(!S.clientes.length)return `<div class="hd"><div><h2>Bem-vindo ao seu CRM</h2><p>Comece cadastrando seu primeiro cliente. Depois adicione trabalhos, pagamentos, arquivos e anotações.</p></div></div>
   <div class="empty"><b style="color:var(--ink);font-size:17px">Nenhum cliente ainda</b><br>Cadastre clientes, acompanhe o funil de vendas e organize cada trabalho no kanban.<br><button class="btn" data-act="novo-cliente">+ Cadastrar primeiro cliente</button> <button class="btn g" data-act="exemplo">Ver com dados de exemplo</button></div>`;
+  const bannerSaude=SAU&&SAU.d&&(SAU.d.itens||[]).some(i=>i.status==='erro')?`<a href="#ajustes" class="pn" style="display:block;border-color:#6b2b2b;margin-bottom:12px;text-decoration:none;color:inherit">⚠️ <b>${(SAU.d.itens||[]).filter(i=>i.status==='erro').map(i=>esc(i.nome)).join(', ')}</b> com problema — toque para ver como resolver.</a>`:'';if(SAU&&!SAU.d&&!SAU.busy&&modo==='nuvem'&&sbUser)setTimeout(sauCarregar,1500);
   const h=hoje(),mes=h.slice(0,7);const P=S.pagamentos;
   const rec=P.filter(p=>p.status==='pago'&&(p.pagoEm||'').startsWith(mes)).reduce((s,p)=>s+(+p.valor||0),0);
   const pend=P.filter(p=>p.status!=='pago');const aRec=pend.reduce((s,p)=>s+(+p.valor||0),0);
@@ -682,7 +689,7 @@ function vPainel(){
   const mx=Math.max(1,...meses.map(m=>m[2]));
   const venc=pend.slice().sort((a,b)=>(a.vencimento||'9').localeCompare(b.vencimento||'9')).slice(0,6);
   const praz=ativos.filter(t=>t.prazo).sort((a,b)=>a.prazo.localeCompare(b.prazo)).slice(0,6);
-  return `<div class="hd"><div><h2>${atr.length?`${atr.length} pagamento${atr.length>1?'s':''} em atraso somando ${esc(money(vAtr))}`:`${esc(money(rec))} recebidos este mês`}</h2><p>${ativos.length} trabalhos em andamento · ${abertos.length} oportunidades abertas no funil</p></div></div>
+  return `${bannerSaude}<div class="hd"><div><h2>${atr.length?`${atr.length} pagamento${atr.length>1?'s':''} em atraso somando ${esc(money(vAtr))}`:`${esc(money(rec))} recebidos este mês`}</h2><p>${ativos.length} trabalhos em andamento · ${abertos.length} oportunidades abertas no funil</p></div></div>
   <div class="kp">
    <div class="pn hi"><small>Recebido no mês</small><b>${esc(money(rec))}</b></div>
    <div class="pn"><small>A receber</small><b>${esc(money(aRec))}</b><small>${pend.length} lançamento(s)</small></div>
@@ -783,6 +790,7 @@ function vCliente(id){
 
 function vAjustes(){
   return `<div class="hd"><div><h2>Ajustes e backup</h2><p>${modo==='nuvem'?'Seus dados ficam salvos na nuvem e aparecem em qualquer dispositivo.'+(sbUser?' Conectado como '+esc(sbUser.email)+'.':''):'Modo local: os dados ficam só neste navegador. Abra pelo link publicado para salvar na nuvem.'}</p></div></div>
+  ${modo==='nuvem'&&sbUser?painelSaude():''}
   <div class="g2"><div class="pn"><h3>Seu negócio</h3><form id="cfg" class="fm"><label class="full">Nome do CRM / empresa<input name="nome" value="${esc(S.config.nome)}"></label><label>Moeda<select name="moeda">${opts([['BRL','Real (R$)'],['PYG','Guarani (₲)'],['USD','Dólar (US$)'],['EUR','Euro (€)'],['ARS','Peso argentino']],S.config.moeda)}</select></label><label class="full">Tipos de serviço (separados por vírgula)<textarea name="servicos">${esc(S.config.servicos)}</textarea></label></form><div class="ft"><button class="btn" data-act="salvar-cfg">Salvar ajustes</button></div></div>
   <div class="pn"><h3>Logo</h3><div class="bar" style="align-items:center">${S.config.logoId||S.config.logoPath?`<img src="${esc(logoSrc())}" alt="Logo atual" style="height:64px;background:#000;border-radius:8px;padding:6px">`:'<img src="'+$('#logoImg').dataset.pad+'" alt="Logo atual" style="height:64px;background:#000;border-radius:8px;padding:6px"><span class="mu sm">Logo padrão da Criar Araújo. Envie outro para substituir.</span>'}</div><div class="bar" style="margin-top:12px">${assets?`<label class="btn" style="display:inline-flex;align-items:center">Enviar logo (PNG transparente)<input type="file" id="logoUp" accept="image/*" hidden></label>`:'<span class="mu sm">O envio do logo funciona na página publicada.</span>'}${S.config.logoId||S.config.logoPath?'<button class="btn g" data-act="tirar-logo">Remover</button>':''}</div></div>
   <div class="pn"><h3>Backup</h3><p class="mu sm">Copie todos os dados como texto (JSON) para guardar em outro lugar, ou cole um backup para restaurar.</p><div class="bar"><button class="btn" data-act="exportar">Copiar backup</button>${sbUser?'<button class="btn d" data-act="sair">Sair da conta</button>':''}<button class="btn g" data-act="importar">Restaurar backup</button></div><p class="sm mu" style="margin-top:14px">${S.clientes.length} clientes · ${S.trabalhos.length} trabalhos · ${S.pagamentos.length} pagamentos · ${S.arquivos.length} arquivos · ${S.notas.length} anotações</p></div></div>`+vAjustesExtra();
@@ -1526,7 +1534,7 @@ function render(){
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.classList.contains('sub')?a.dataset.v===v0:a.dataset.v===v));document.querySelectorAll('#nav a.sub').forEach(a=>a.classList.toggle('vis',a.dataset.g===grp));
   const ae=document.activeElement,aid=ae&&ae.id,sel=ae&&ae.selectionStart,keep={};
   document.querySelectorAll('[data-keep]').forEach(e=>keep[e.id]=e.value);
-  const V={painel:vPainel,clientes:vClientes,funil:vFunil,kanban:vKanban,pagamentos:vPagamentos,arquivos:vArquivos,ajustes:vAjustes,contratos:vContratos,relatorios:vRelatorios,contas:vContas,recibos:()=>{pagAba='recibos';return vPagamentos()},tendencias:vPainel,ia:vIA,prospeccao:vProspeccao,whatsapp:vWhatsApp,hoje:()=>depoisHd(vHoje(),blocoTarefas()+blocoQuentes()),agenda:vAgenda,posts:vPosts,lucro:vLucro,modelos:vModelos,agente:vAgente,instagram:vInstagram,radar:vRadar};
+  const V={propostas:vPropostas,painel:vPainel,clientes:vClientes,funil:vFunil,kanban:vKanban,pagamentos:vPagamentos,arquivos:vArquivos,ajustes:vAjustes,contratos:vContratos,relatorios:vRelatorios,contas:vContas,recibos:()=>{pagAba='recibos';return vPagamentos()},tendencias:vPainel,ia:vIA,prospeccao:vProspeccao,whatsapp:vWhatsApp,hoje:()=>depoisHd(vHoje(),blocoTarefas()+blocoQuentes()),agenda:vAgenda,posts:vPosts,lucro:vLucro,modelos:vModelos,agente:vAgente,instagram:vInstagram,radar:vRadar};
   const novoMain=(grp&&!r.startsWith('c-')?`<nav class="subt">${GRUPOS[grp].map(([k,l])=>`<a href="#${k}"${k===v0?' class="on"':''}>${l}</a>`).join('')}</nav>`:'')+(r.startsWith('c-')?vCliente(r.slice(2)):(V[r]||vPainel)());
   if(novoMain!==ultMain||mainSujo||!$('#main').firstChild){$('#main').innerHTML=novoMain;ultMain=novoMain;if(!mainObs){mainObs=new MutationObserver(()=>{mainSujo=true});mainObs.observe($('#main'),{subtree:true,childList:true,attributes:true,characterData:true})}mainObs.takeRecords();mainSujo=false}
   for(const k in keep){const e=document.getElementById(k);if(e)e.value=keep[k]}
@@ -1659,7 +1667,7 @@ async function init(){
     sb.auth.onAuthStateChange((ev,ses)=>{
       if(ev==='PASSWORD_RECOVERY')setTimeout(()=>abrir(`<h2>Nova senha</h2><label class="sm">Digite a nova senha<input type="password" id="ns" minlength="6" autocomplete="new-password"></label><p id="nserr" class="sm" style="color:var(--bad)"></p><div class="ft"><button class="btn" data-act="nova-senha">Salvar senha</button></div>`),0);
       if(ses&&ses.user){if(!sbUser||sbUser.id!==ses.user.id){sbUser=ses.user;modo='nuvem';assets=supaAssets;$('#main').innerHTML='<div class="empty">Carregando seus dados…</div>';setTimeout(carregarSupa,0)}}
-      else{sbUser=null;assets=null;modo='login';COLS.forEach(c=>S[c]=[]);$('#main').innerHTML='';render()}
+      else if(!(sbUser&&sbUser.offline)&&navigator.onLine){sbUser=null;assets=null;modo='login';COLS.forEach(c=>S[c]=[]);$('#main').innerHTML='';render()}
     });
     return;
   }else{modo='local';lsLoad();setTimeout(gerarMensalidades,1500)}
@@ -2326,6 +2334,7 @@ function vAgente(){if(!iaServidor())return `<div class="hd"><div><h2>Agente de p
   <div class="pn"><div class="rtot"><div><small>Primeiros contatos hoje</small><b>${env}/${c.limite}</b></div><div><small>Na fila</small><b>${pronto.length}</b><small class="mu">próximo envio: ${c.ativo?esc(prox):'—'}</small></div><div class="dest"><small>Para você aprovar</small><b>${aprovar.length+ag.rasc.length}</b></div><div><small>Agendados</small><b>${CH.filter(x=>x.agente==='agendado').length}</b></div></div>
   <p class="sm" style="margin:10px 0 0">${ag.ult&&ag.ult.em?`🟢 Última execução às <b>${esc(new Date(ag.ult.em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))}</b>: ${esc((ag.ult.log||[]).join(' · ')||'nada novo')}`:'Aguardando a primeira execução (roda a cada 3 min).'}${ag.busca&&ag.busca.ultima?` · última busca de leads às ${esc(new Date(ag.busca.ultima).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))}`:''}</p>
   <p class="sm mu" style="margin:6px 0 0">Modo: <b>${c.modo==='auto'?'automático':'aprovar antes de enviar'}</b> · ${esc(c.hIni)}–${esc(c.hFim)} em dias úteis · intervalo de ${c.dMin} a ${c.dMax} min${ag.log?' · última execução: '+esc(ag.log):''}</p></div>
+  ${agResultados()}
   ${ag.rasc.length?`<div class="pn" style="margin-top:14px"><h3>Respostas para aprovar</h3><div class="bar" style="margin:-4px 0 8px"><button class="btn g s" data-act="ag-selall" data-k="agsr">Selecionar todas</button><button class="btn g s" data-act="ag-rmsel" data-k="r">Remover selecionadas</button><button class="btn g s" data-act="ag-rmall" data-k="r">Remover todas</button></div>${ag.rasc.map(r=>`<div class="agr"><div class="sm mu"><input type="checkbox" class="agsr" value="${esc(r.id)}" style="width:auto;min-height:0;margin-right:6px;vertical-align:middle"><b style="color:var(--ink)">${esc(r.nome||r.chatId)}</b> escreveu: “${esc(r.lead||'')}”</div>
      <textarea id="agr_${esc(r.id)}" style="min-height:90px">${esc((r.partes||[]).join('\n\n'))}</textarea>
      ${r.acao!=='continuar'?`<div class="sm" style="margin-top:4px">Ação ao enviar: <b>${r.acao==='agendar'?'marcar '+esc(r.slotTxt):r.acao==='humano'?'passar para você':'encerrar conversa'}</b></div>`:''}
@@ -2455,7 +2464,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
   if(a==='nt-som'){ntSet('crm-nt-som',!ntGet('crm-nt-som',true));render()}
 });
 function ajustesNotif(){const push=ntGet('crm-nt-push',false)&&'Notification' in window&&Notification.permission==='granted',som=ntGet('crm-nt-som',true);
-  if(!BK.ok&&!BK.busy&&iaServidor()){BK.busy=true;chamarFn('avisos',{acao:'backups'}).then(r=>{BK.lista=r.lista||[];BK.ok=true;render()}).catch(()=>{BK.ok=true}).finally(()=>BK.busy=false)}
+  if(!BK.ok&&!BK.busy&&iaServidor()){BK.busy=true;chamarFn('avisos',{acao:'backups'}).then(r=>{BK.lista=r.lista||[];BK.drive=r.drive||null;BK.ok=true;render()}).catch(()=>{BK.ok=true}).finally(()=>BK.busy=false)}
   return `<div class="pn" style="margin-top:14px"><h3>Notificações</h3><p class="sm mu" style="margin-top:-4px">Avisos no celular ou computador <b>mesmo com o CRM fechado</b>: mensagens de clientes, agente (reunião marcada, precisa de você, resposta para aprovar), posts aprovados, briefings, avaliações, compromisso 30 min antes e um resumo do dia às 8h. Ative em cada aparelho. No iPhone, instale o CRM na tela inicial antes (Compartilhar → Adicionar à Tela de Início).</p>
   <div class="bar">${push?`<span class="tag ok">Ativado neste aparelho</span><button class="btn g" data-act="nt-teste">Enviar teste</button><button class="btn g" data-act="nt-push-off">Desativar neste aparelho</button>`:`<button class="btn" data-act="nt-push">Ativar avisos neste aparelho</button>`}<button class="btn g" data-act="nt-som">Som com o CRM aberto: ${som?'ligado':'desligado'}</button></div></div>
   <div class="pn" style="margin-top:14px"><h3>Seu WhatsApp pessoal</h3><p class="sm mu" style="margin-top:-4px">O número do CRM manda para o seu WhatsApp pessoal os avisos importantes, explicados (o que aconteceu e o que fazer), e responde suas perguntas sobre o CRM nessa conversa — só nela.</p>
@@ -2464,6 +2473,7 @@ function ajustesNotif(){const push=ntGet('crm-nt-push',false)&&'Notification' in
   <label class="sm" style="display:block;margin-top:6px"><input type="checkbox" id="zapAs" style="width:auto;min-height:0;margin-right:6px;vertical-align:middle"${(S.config.zap||{}).assistente?' checked':''}> Responder minhas perguntas sobre o CRM nessa conversa (ex.: “agenda de hoje”, “quem está atrasado?”)</label>
   <div class="bar" style="justify-content:flex-end;margin-top:8px"><button class="btn g" data-act="zap-teste">Enviar teste</button><button class="btn" data-act="zap-salvar">Salvar</button></div></div>
   <div class="pn" style="margin-top:14px"><h3>Backup automático</h3><p class="sm mu" style="margin-top:-4px">Toda semana o CRM salva sozinho uma cópia de todos os dados (clientes, trabalhos, pagamentos, contratos, agenda, configurações…). Ficam as 8 últimas.</p>
+  ${BK.drive?`<div class="ciap" style="margin-bottom:8px"><span class="dot ${!BK.drive.configurado?'off':BK.drive.erro?'er':BK.drive.em?'ok':'av'}"></span><div class="sm"><b>Cópia no Google Drive</b><div class="mu">${!BK.drive.configurado?'Não configurada':BK.drive.erro?'Última tentativa falhou: '+esc(BK.drive.erro):BK.drive.em?'Última cópia em '+esc(new Date(BK.drive.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+' na pasta “Backups CRM Criar Araújo”':'Configurada — a próxima cópia sai no próximo backup'}</div></div></div><div class="tadd" style="margin-bottom:8px"><input id="bkDriveUrl" placeholder="URL do Apps Script (https://script.google.com/macros/s/…/exec)" autocomplete="off"><button class="btn s" data-act="bk-drive">${BK.drive.configurado?'Trocar':'Ligar cópia no Drive'}</button></div>`:''}
   <div class="bar" style="margin-bottom:8px"><button class="btn" data-act="bk-agora">Fazer backup agora</button></div>
   ${BK.lista.length?BK.lista.map(b=>`<div class="li"><div><b>${esc(new Date(b.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}))}</b><div class="sm mu">${esc(b.registros)} registros</div></div><div class="bar">${b.url?`<a class="btn g s" href="${esc(urlOk(b.url))}" download target="_blank" rel="noopener">Baixar</a><button class="btn g s" data-act="bk-rest" data-u="${esc(b.url)}">Restaurar</button>`:''}</div></div>`).join(''):`<p class="mu sm">${BK.ok?'Nenhum backup ainda. O primeiro é feito em até 3 minutos ou agora pelo botão.':'Carregando…'}</p>`}</div>`}
 const BK={lista:[],ok:false,busy:false};
@@ -2860,6 +2870,124 @@ function ajustarQuadros(){document.querySelectorAll('.board').forEach(b=>{const 
   let tm;b.addEventListener('scroll',()=>{boardPos[k]=b.scrollLeft;clearTimeout(tm);tm=setTimeout(ativa,80)},{passive:true});ativa();
 })}
 setTimeout(()=>{try{ajustarQuadros()}catch(e){}},0);
+
+/* ===== Resultados da prospecção ===== */
+var AGM={d:null,busy:false,per:'30',erro:''};
+async function agmCarregar(){if(AGM.busy)return;AGM.busy=true;AGM.erro='';try{AGM.d=await chamarFn('agente',{acao:'metricas'})}catch(e){AGM.erro=e.message||String(e)}finally{AGM.busy=false;render()}}
+function agResultados(){if(!AGM.d&&!AGM.busy&&!AGM.erro)setTimeout(agmCarregar,0);
+  const hd=`<div class="tarh"><h3 style="margin:0">📊 Resultados da prospecção</h3><select data-chg="agm-per" style="margin-left:auto;width:auto"><option value="7"${AGM.per==='7'?' selected':''}>Últimos 7 dias</option><option value="30"${AGM.per==='30'?' selected':''}>Últimos 30 dias</option><option value="todos"${AGM.per==='todos'?' selected':''}>Tudo</option></select><button class="btn g s" data-act="agm-atualizar">↻</button></div>`;
+  if(!AGM.d)return `<div class="pn" style="margin-top:14px">${hd}<p class="mu sm">${AGM.erro?esc(AGM.erro):'Carregando…'}</p></div>`;
+  const desde=AGM.per==='todos'?'':new Date(Date.now()-(+AGM.per)*864e5).toISOString();
+  const L=AGM.d.leads.filter(l=>l.etapa!=='erro'&&(!desde||String(l.enviadoEm)>=desde)),err=AGM.d.leads.filter(l=>l.etapa==='erro'&&(!desde||String(l.enviadoEm)>=desde)).length;
+  const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
+  const resp=L.filter(l=>l.respondeu),reun=L.filter(l=>l.reuniao),robo=L.filter(l=>l.auto),tm=resp.map(l=>l.minResposta).filter(x=>x!=null).sort((a,b)=>a-b);
+  const med=tm.length?tm[Math.floor(tm.length/2)]:null,fmtMin=m=>m==null?'—':m<60?m+' min':m<1440?Math.round(m/60)+' h':Math.round(m/1440)+' d';
+  const grp=k=>{const G={};L.forEach(l=>{const g=G[l[k]||'—']=G[l[k]||'—']||{n:0,r:0,m:0,s:0};g.n++;if(l.respondeu)g.r++;if(l.reuniao)g.m++;if(l.etapa==='sem_interesse')g.s++});return Object.entries(G).sort((a,b)=>b[1].n-a[1].n)};
+  const tab=(tit,G)=>`<h4 style="margin:14px 0 6px">${tit}</h4><table class="stack"><thead><tr><th>${tit.replace('Por ','')}</th><th>Enviados</th><th>Responderam</th><th>Reuniões</th><th>Sem interesse</th></tr></thead><tbody>${G.map(([k,g])=>`<tr><td data-l="${esc(tit)}"><b>${esc(k)}</b></td><td data-l="Enviados">${g.n}</td><td data-l="Responderam">${g.r} <span class="mu sm">(${pct(g.r,g.n)})</span></td><td data-l="Reuniões">${g.m} <span class="mu sm">(${pct(g.m,g.n)})</span></td><td data-l="Sem interesse">${g.s}</td></tr>`).join('')||'<tr><td colspan="5" class="mu">Nenhum envio no período.</td></tr>'}</tbody></table>`;
+  const quentes=L.filter(l=>['conversando','precisa_voce'].includes(l.etapa)).slice(0,12);
+  const barra=(n,t,cor)=>`<div class="ciab"><i style="width:${t?Math.min(100,n/t*100).toFixed(1):0}%;background:${cor}"></i></div>`;
+  return `<div class="pn" style="margin-top:14px">${hd}
+   <div class="kp" style="margin-top:10px"><div class="pn hi"><small>Primeiros contatos</small><b>${L.length}</b><small>${err?err+' com erro de envio':'&nbsp;'}</small></div>
+    <div class="pn"><small>Responderam (pessoa)</small><b>${resp.length} · ${pct(resp.length,L.length)}</b>${barra(resp.length,L.length,'var(--pri)')}<small>${robo.length} só resposta automática</small></div>
+    <div class="pn"><small>Reuniões marcadas</small><b>${reun.length} · ${pct(reun.length,L.length)}</b>${barra(reun.length,L.length,'var(--ok)')}<small>${pct(reun.length,resp.length)} de quem respondeu</small></div>
+    <div class="pn"><small>Tempo típico de resposta</small><b>${fmtMin(med)}</b><small>${AGM.d.fila.pronto} na fila · ${AGM.d.fila.aprovar} para aprovar</small></div></div>
+   ${tab('Por nicho',grp('nicho'))}${tab('Por cidade',grp('cidade'))}
+   ${quentes.length?`<h4 style="margin:14px 0 6px">🔥 Conversas em andamento</h4>${quentes.map(l=>`<div class="ciap"><span class="dot ${l.etapa==='precisa_voce'?'av':'ok'}"></span><div style="min-width:0"><b class="sm">${esc(l.nome)}</b> <span class="sm mu">${esc(l.nicho)}${l.cidade?' · '+esc(l.cidade):''}</span>${l.resumo?`<div class="sm mu">${esc(l.resumo)}</div>`:''}</div><button class="btn g s" style="margin-left:auto" data-act="agm-chat" data-c="${esc(l.chatId)}">${l.etapa==='precisa_voce'?'Precisa de você':'Abrir conversa'}</button></div>`).join('')}`:''}
+   <p class="sm mu" style="margin-top:8px">"Responderam" conta só respostas de pessoas; mensagens automáticas (boas-vindas, cardápio, "em breve retornaremos") aparecem separadas.</p></div>`}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
+  if(a==='agm-atualizar'){AGM.d=null;agmCarregar()}
+  if(a==='agm-chat'){wa.atual=el.dataset.c;location.hash='whatsapp'}});
+document.addEventListener('change',e=>{const el=e.target.closest('[data-chg="agm-per"]');if(el){AGM.per=el.value;render()}});
+
+/* ===== Saúde do sistema ===== */
+var SAU={d:null,busy:false,erro:''};
+async function sauCarregar(){if(SAU.busy)return;SAU.busy=true;SAU.erro='';try{SAU.d=await chamarFn('avisos',{acao:'saude'})}catch(e){SAU.erro=e.message||String(e)}finally{SAU.busy=false;render()}}
+function painelSaude(){if(!SAU.d&&!SAU.busy&&!SAU.erro)setTimeout(sauCarregar,0);
+  const cor={ok:'ok',aviso:'av',erro:'er',off:'off'},rot={ok:'Funcionando',aviso:'Atenção',erro:'Com problema',off:'Desligado'};
+  const D=SAU.d,ciclo=D&&D.ciclo?Math.round((Date.now()-new Date(D.ciclo).getTime())/60000):null;
+  const parado=ciclo!=null&&ciclo>15;
+  return `<div class="pn" style="margin-bottom:14px"><div class="tarh"><h3 style="margin:0">🩺 Saúde do sistema</h3><button class="btn g s" style="margin-left:auto" data-act="sau-atualizar"${SAU.busy?' disabled':''}>${SAU.busy?'Verificando…':'↻ Verificar agora'}</button></div>
+   ${!D?`<p class="mu sm">${SAU.erro?esc(SAU.erro):'Verificando…'}</p>`:`${D.itens.map(i=>`<div class="ciap"><span class="dot ${cor[i.status]}"></span><div style="min-width:0"><b class="sm">${esc(i.nome)}</b> <span class="sm mu">· ${esc(rot[i.status])}</span><div class="sm mu">${esc(i.det)}</div>${i.acao&&i.status!=='ok'?`<div class="sm" style="color:var(--pri)">👉 ${esc(i.acao)}</div>`:''}</div></div>`).join('')}
+   <div class="ciap"><span class="dot ${parado?'er':'ok'}"></span><div><b class="sm">Rotina automática (avisos, backup, verificações)</b><div class="sm mu">${ciclo==null?'Ainda não rodou':parado?`Parada há ${ciclo} min — confira os agendamentos (cron) no Supabase`:`Rodou há ${ciclo} min`}</div></div></div>
+   <p class="sm mu" style="margin-top:8px">A cada 3 minutos o CRM confere tudo isso sozinho. Se algo cair, você recebe um aviso no WhatsApp pessoal e no celular, e outro quando voltar ao normal.</p>`}</div>`}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act="sau-atualizar"]');if(el){SAU.d=null;sauCarregar()}});
+
+/* ===== Modo offline: abre sem internet com os dados salvos e envia as alterações quando a conexão voltar ===== */
+const offK=t=>sbUser?'crm-'+t+'-'+sbUser.id:'';
+const offEhRede=e=>!navigator.onLine||/fetch|network|Failed|Load failed|timeout|NetworkError/i.test(String(e&&(e.message||e)));
+function offFila(){try{return JSON.parse(localStorage.getItem(offK('fila'))||'[]')}catch(e){return []}}
+function offGuardar(L){try{localStorage.setItem(offK('fila'),JSON.stringify(L))}catch(e){}offIndicador()}
+function offSalvarCache(){if(!sbUser||sbUser.offline)return;try{const o={em:new Date().toISOString(),config:S.config};COLS.forEach(c=>o[c]=S[c]);localStorage.setItem(offK('cache'),JSON.stringify(o));localStorage.setItem('crm-ultimo-user',JSON.stringify({id:sbUser.id,email:sbUser.email}))}catch(e){}}
+function offCarregarCache(){try{const o=JSON.parse(localStorage.getItem(offK('cache'))||'null');if(!o)return false;COLS.forEach(c=>S[c]=Array.isArray(o[c])?o[c]:[]);Object.assign(S.config,o.config||{});OFFST.cacheEm=o.em;offAplicarFila();render();offIndicador();toast('Sem internet: mostrando os dados salvos neste aparelho.');return true}catch(e){return false}}
+function offAplicarFila(){for(const op of offFila()){if(!S[op.col]&&op.col!=='config')continue;if(op.col==='config'){if(op.op==='set')Object.assign(S.config,op.d);continue}
+  const L=S[op.col];const i=L.findIndex(x=>x.id===op.id);if(op.op==='del'){if(i>=0)L.splice(i,1)}else{const o={...op.d,id:op.id};if(i>=0)L[i]=o;else L.push(o)}}}
+const OFFST={enviando:false,cacheEm:'',avisou:0};
+function offEnfileirar(op){const L=offFila().filter(x=>!(x.col===op.col&&x.id===op.id));L.push({...op,em:new Date().toISOString()});offGuardar(L);
+  if(Date.now()-OFFST.avisou>20000){OFFST.avisou=Date.now();toast('Sem internet: alteração salva no aparelho. Envio automático quando a conexão voltar.')}}
+const sbSetRede=sbSet,sbDelRede=sbDel;
+sbSet=async function(col,id,d){if(sbUser&&sbUser.offline||!navigator.onLine)return offEnfileirar({op:'set',col,id,d});try{await sbSetRede(col,id,d)}catch(e){if(offEhRede(e))return offEnfileirar({op:'set',col,id,d});throw e}};
+sbDel=async function(col,id){if(sbUser&&sbUser.offline||!navigator.onLine)return offEnfileirar({op:'del',col,id});try{await sbDelRede(col,id)}catch(e){if(offEhRede(e))return offEnfileirar({op:'del',col,id});throw e}};
+async function offEnviar(){if(OFFST.enviando||!navigator.onLine||!sb||!sbUser||sbUser.offline)return;let L=offFila();if(!L.length)return offIndicador();
+  OFFST.enviando=true;offIndicador();let ok=0;
+  while(L.length){const op=L[0];try{if(op.op==='del')await sbDelRede(op.col,op.id);else await sbSetRede(op.col,op.id,op.d);ok++}catch(e){if(offEhRede(e))break;console.warn('fila: descartado',op.col,op.id,e)}L=L.slice(1);offGuardar(L)}
+  OFFST.enviando=false;offIndicador();if(ok){toast(`✅ ${ok} alteração(ões) feitas sem internet foram enviadas.`);offSalvarCache()}}
+function offIndicador(){let el=document.getElementById('offPill');const n=sbUser?offFila().length:0,off=!navigator.onLine||(sbUser&&sbUser.offline);
+  if(!off&&!n&&!OFFST.enviando){if(el)el.remove();return}
+  if(!el){el=document.createElement('div');el.id='offPill';el.className='offpill';document.body.appendChild(el)}
+  el.textContent=OFFST.enviando?'⏳ Enviando alterações…':off?`📴 Sem internet${n?' · '+n+' alteração(ões) aguardando':''}${OFFST.cacheEm?' · dados de '+new Date(OFFST.cacheEm).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):''}`:`⏳ ${n} alteração(ões) aguardando envio`}
+let offT;const renderOff=render;render=function(){const r=renderOff.apply(this,arguments);if(modo==='nuvem'&&sbUser&&!sbUser.offline){clearTimeout(offT);offT=setTimeout(offSalvarCache,2500)}return r};
+window.addEventListener('online',()=>{if(sbUser&&sbUser.offline){location.reload();return}offIndicador();offEnviar()});
+window.addEventListener('offline',offIndicador);
+// abriu sem internet: usa o último usuário e os dados salvos no aparelho
+setTimeout(()=>{if(sbUser||navigator.onLine||!sb)return;try{const u=JSON.parse(localStorage.getItem('crm-ultimo-user')||'null');if(!u)return;sbUser={...u,offline:true};modo='nuvem';if(!offCarregarCache()){sbUser=null;modo='login';render()}}catch(e){}},2500);
+setInterval(()=>{if(offFila().length)offEnviar()},60000);
+
+/* ===== Propostas: link com aceite eletrônico + Pix da entrada ===== */
+const PROP_ST={rascunho:['Rascunho','off'],enviada:['Enviada','av'],vista:['Vista pelo cliente','av'],aceita:['Aceita','ok'],recusada:['Recusada','er'],cancelada:['Cancelada','off']};
+const PROP_COND='• O trabalho começa após o pagamento da entrada.\n• Serviços mensais são cobrados todo mês, no mesmo dia do aceite, até cancelamento com 30 dias de aviso.\n• Ajustes inclusos: até 2 rodadas por entrega.\n• Valores válidos até a data indicada nesta proposta.';
+const propTotal=o=>(o.itens||[]).reduce((s,i)=>s+(+i.valor||0),0);
+const propLink=o=>baseSite()+'proposta.html?t='+o.token;
+function vPropostas(){const L=S.propostas.slice().sort((a,b)=>String(b.criado||'').localeCompare(String(a.criado||'')));
+  const tot=k=>L.filter(o=>o.status===k);const ac=tot('aceita'),pend=L.filter(o=>['enviada','vista'].includes(o.status));
+  return `<div class="hd"><div><h2>Propostas</h2><p>Monte a proposta, mande o link e o cliente aceita na hora (nome + CPF/CNPJ) e já recebe o Pix da entrada. Ao aceitar, o CRM cria o trabalho, a cobrança da entrada e move o cliente para “fechado”.</p></div><div class="bar"><button class="btn" data-act="prop-nova">+ Nova proposta</button></div></div>
+  <div class="kp"><div class="pn hi"><small>Aguardando resposta</small><b>${pend.length}</b><small>${esc(money(pend.reduce((s,o)=>s+propTotal(o),0)))}</small></div><div class="pn"><small>Aceitas</small><b>${ac.length}</b><small>${esc(money(ac.reduce((s,o)=>s+propTotal(o),0)))}</small></div><div class="pn"><small>Taxa de aceite</small><b>${L.filter(o=>['aceita','recusada'].includes(o.status)).length?Math.round(ac.length/L.filter(o=>['aceita','recusada'].includes(o.status)).length*100)+'%':'—'}</b><small>das respondidas</small></div></div>
+  <div class="pn">${L.length?`<table class="stack"><thead><tr><th>Proposta</th><th>Cliente</th><th>Valor</th><th>Situação</th><th></th></tr></thead><tbody>${L.map(o=>{const st=PROP_ST[o.status]||PROP_ST.rascunho;return `<tr><td data-l="Proposta"><b>${esc(o.titulo||'Proposta')}</b><div class="sm mu">criada ${esc(fd(o.criado))}${o.validade?' · válida até '+esc(fd(o.validade)):''}</div></td><td data-l="Cliente">${esc(cliNome(o.clienteId))}</td><td data-l="Valor">${esc(money(propTotal(o)))}</td>
+   <td data-l="Situação"><span class="dot ${st[1]}"></span> ${esc(st[0])}${o.vistaEm&&o.status!=='aceita'?`<div class="sm mu">vista ${esc(new Date(o.vistaEm).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))}</div>`:''}${o.aceite?`<div class="sm mu">por ${esc(o.aceite.nome)} · ${esc(new Date(o.aceite.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))}</div>`:''}${o.recusa&&o.recusa.motivo?`<div class="sm mu">motivo: ${esc(o.recusa.motivo)}</div>`:''}</td>
+   <td data-l=""><div class="bar" style="justify-content:flex-end">${o.token&&!['cancelada'].includes(o.status)?`<button class="btn g s" data-act="prop-zap" data-id="${esc(o.id)}">WhatsApp</button><button class="btn g s" data-act="prop-copiar" data-id="${esc(o.id)}">Copiar link</button>`:''}${!['aceita'].includes(o.status)?`<button class="btn g s" data-act="prop-editar" data-id="${esc(o.id)}">Editar</button>`:o.trabalhoId?`<a class="btn g s" href="#kanban">Ver trabalho</a>`:''}${['enviada','vista','rascunho'].includes(o.status)?`<button class="btn g s" data-act="prop-cancelar" data-id="${esc(o.id)}">Cancelar</button>`:''}</div></td></tr>`}).join('')}</tbody></table>`:'<p class="mu">Nenhuma proposta ainda. Clique em “+ Nova proposta”.</p>'}</div>`}
+function propForm(o){o=o||{itens:[{desc:'',valor:'',mensal:false}],entradaTipo:'pct',entrada:50,validade:addDias(hoje(),7),condicoes:PROP_COND};
+  const linha=(i,n)=>`<div class="proprow" data-n="${n}"><input placeholder="Serviço (ex.: Gestão de tráfego pago)" value="${esc(i.desc||'')}" data-f="desc"><input type="number" min="0" step="0.01" placeholder="Valor" value="${esc(i.valor??'')}" data-f="valor"><label class="sm" style="display:flex;align-items:center;gap:6px;white-space:nowrap"><input type="checkbox" data-f="mensal" style="width:auto;min-height:0"${i.mensal?' checked':''}> mensal</label><button type="button" class="btn g s" data-act="prop-rm-item">✕</button></div>`;
+  abrir(`<h2>${o.id?'Editar':'Nova'} proposta</h2><form id="propF" class="fm" style="grid-template-columns:1fr 1fr">
+   <label class="full">Cliente<select name="clienteId" required>${opts(S.clientes.slice().sort((a,b)=>String(a.nome).localeCompare(String(b.nome))).map(c=>[c.id,c.nome]),o.clienteId,'Escolha o cliente')}</select></label>
+   <label class="full">Título<input name="titulo" value="${esc(o.titulo||'')}" placeholder="Ex.: Proposta de marketing digital – Hamburgueria do Zé" required></label>
+   <div class="full"><b class="sm">Serviços</b><div id="propItens">${(o.itens||[]).map(linha).join('')}</div><button type="button" class="btn g s" data-act="prop-add-item" style="margin-top:6px">+ Serviço</button></div>
+   <label>Entrada<select name="entradaTipo">${opts([['pct','% do total'],['valor','Valor fixo (R$)']],o.entradaTipo||'pct')}</select></label><label>&nbsp;<input name="entrada" type="number" min="0" step="0.01" value="${esc(o.entrada??0)}"></label>
+   <label>Prazo de entrega<input name="prazo" value="${esc(o.prazo||'')}" placeholder="Ex.: 15 dias úteis"></label><label>Válida até<input name="validade" type="date" value="${esc(o.validade||'')}"></label>
+   <label class="full">Condições<textarea name="condicoes" rows="5">${esc(o.condicoes||'')}</textarea></label></form>
+   <div class="ft"><button class="btn g" data-act="fechar">Cancelar</button><button class="btn g" data-act="prop-salvar" data-id="${esc(o.id||'')}" data-envia="0">Salvar rascunho</button><button class="btn" data-act="prop-salvar" data-id="${esc(o.id||'')}" data-envia="1">Salvar e gerar link</button></div>`,true);
+  window.__propLinha=linha}
+function propLer(){const f=new FormData($('#propF'));const itens=[...document.querySelectorAll('#propItens .proprow')].map(r=>({desc:r.querySelector('[data-f=desc]').value.trim(),valor:+r.querySelector('[data-f=valor]').value||0,mensal:r.querySelector('[data-f=mensal]').checked})).filter(i=>i.desc);
+  return {clienteId:f.get('clienteId'),titulo:String(f.get('titulo')||'').trim(),itens,entradaTipo:f.get('entradaTipo'),entrada:+f.get('entrada')||0,prazo:String(f.get('prazo')||'').trim(),validade:f.get('validade'),condicoes:String(f.get('condicoes')||'')}}
+async function propCopiar(t){try{await navigator.clipboard.writeText(t);toast('Link copiado.')}catch(e){prompt('Copie o link:',t)}}
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el||!el.dataset.act.startsWith('prop-'))return;const a=el.dataset.act,id=el.dataset.id;const o=S.propostas.find(x=>x.id===id);
+  if(a==='prop-nova')propForm();
+  if(a==='prop-editar'&&o)propForm(o);
+  if(a==='prop-add-item'){$('#propItens').insertAdjacentHTML('beforeend',window.__propLinha({desc:'',valor:'',mensal:false},Date.now()))}
+  if(a==='prop-rm-item'){el.closest('.proprow').remove()}
+  if(a==='prop-salvar'){const d=propLer();if(!d.clienteId){toast('Escolha o cliente.');return}if(!d.titulo){toast('Dê um título.');return}if(!d.itens.length||!d.itens.some(i=>i.valor>0)){toast('Adicione pelo menos um serviço com valor.');return}
+    const ant=S.propostas.find(x=>x.id===id)||{};const envia=el.dataset.envia==='1';
+    const n={...ant,...d,id:ant.id||uid(),criado:ant.criado||new Date().toISOString(),atualizado:new Date().toISOString(),status:envia?(ant.status==='vista'?'vista':'enviada'):(ant.status&&ant.status!=='rascunho'?ant.status:'rascunho')};
+    if(envia&&!n.token)n.token=tok36();
+    await salvar('propostas',n);fechar();toast(envia?'Proposta salva. Link pronto para enviar.':'Rascunho salvo.');if(envia)propCopiar(propLink(n))}
+  if(a==='prop-copiar'&&o)propCopiar(propLink(o));
+  if(a==='prop-zap'&&o){const c=cli(o.clienteId)||{};const tel=String(c.telefone||'').replace(/\D/g,'');const num=tel.length>=10?(tel.startsWith('55')?tel:'55'+tel):'';
+    const msg=`Olá${c.responsavel||c.nome?', '+String(c.responsavel||c.nome).split(' ')[0]:''}! 😊 Segue a proposta “${o.titulo}”:\n${propLink(o)}\n\nPor ali você vê os detalhes e, se estiver tudo certo, já aceita e recebe o Pix da entrada. Qualquer dúvida, me chama!`;
+    window.open('https://wa.me/'+num+'?text='+encodeURIComponent(msg),'_blank')}
+  if(a==='prop-cancelar'&&o){if(!await confirmar('Cancelar esta proposta? O link deixa de funcionar.'))return;const n={...o,status:'cancelada'};delete n.token;await salvar('propostas',n)}
+});
+
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-act="bk-drive"]');if(!el)return;const u=($('#bkDriveUrl')||{}).value.trim();
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)){toast('Cole a URL do app da Web do Apps Script (termina em /exec).');return}
+  try{await sbSet('push_cfg','drive',{url:u,em:new Date().toISOString()});BK.ok=false;toast('Cópia no Google Drive ligada. Fazendo um backup de teste…');await chamarFn('avisos',{acao:'backup'}).catch(()=>{});BK.ok=false;render()}catch(x){toast('Erro: '+(x.message||x))}});
 }
 </script>
 </body>

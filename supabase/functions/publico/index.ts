@@ -66,6 +66,48 @@ Deno.serve(async (req) => {
     const corpo = await req.json();
     const t = String(corpo.t || "");
     if (!/^[a-f0-9]{36}$/.test(t)) return json({ error: "Link inválido." }, 400);
+    // ---------- Proposta comercial (ver, aceitar com aceite eletrônico, recusar) ----------
+    if (corpo.acao === "proposta" || corpo.acao === "aceitar" || corpo.acao === "recusar") {
+      const p = await q1(`select=user_id,id,data&col=eq.propostas&data->>token=eq.${t}`);
+      if (!p) return json({ error: "Proposta não encontrada ou cancelada." }, 404);
+      const d = p.data as Record<string, any>, user = p.user_id as string;
+      const cfg = (await q1(`select=data&user_id=eq.${user}&col=eq.config`))?.data || {};
+      const e = cfg.empresa || {};
+      const cli = d.clienteId ? await q1(`select=id,data&user_id=eq.${user}&col=eq.clientes&id=eq.${encodeURIComponent(d.clienteId)}`) : null;
+      const itens = (Array.isArray(d.itens) ? d.itens : []).map((i: any) => ({ desc: String(i.desc || ""), valor: +i.valor || 0, mensal: !!i.mensal }));
+      const total = itens.reduce((s: number, i: any) => s + i.valor, 0), mensal = itens.filter((i: any) => i.mensal).reduce((s: number, i: any) => s + i.valor, 0);
+      const entrada = Math.round((d.entradaTipo === "valor" ? +d.entrada || 0 : total * (+d.entrada || 0) / 100) * 100) / 100;
+      const hojeS = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+      const vencida = d.validade && d.validade < hojeS && d.status !== "aceita";
+      const pix = e.pix ? { chave: e.pix, nome: e.pixNome || e.razao || "Criar Araujo", cidade: e.pixCidade || "Campinas" } : null;
+      const pub = { titulo: d.titulo || "Proposta", cliente: cli?.data?.nome || d.clienteNome || "", empresa: e.razao || cfg.nome || "Criar Araújo", contato: e.tel || "", itens, total, mensal, entrada, condicoes: String(d.condicoes || ""), prazo: String(d.prazo || ""), validade: d.validade || "", status: vencida ? "vencida" : d.status || "enviada", aceite: d.aceite ? { nome: d.aceite.nome, em: d.aceite.em } : null, pix: d.status === "aceita" && entrada > 0 ? pix : null, txid: "PROP" + p.id.replace(/[^A-Za-z0-9]/g, "").slice(-10) };
+      if (corpo.acao === "proposta") {
+        if (!d.vistaEm) await gravar(user, "propostas", p.id, { ...d, vistaEm: new Date().toISOString(), status: d.status === "enviada" || !d.status ? "vista" : d.status });
+        return json(pub);
+      }
+      if (d.status === "aceita" || d.status === "recusada") return json({ error: "Esta proposta já foi " + (d.status === "aceita" ? "aceita" : "recusada") + "." }, 409);
+      if (vencida) return json({ error: "Esta proposta venceu. Fale com a gente para atualizar." }, 410);
+      const agora = new Date().toISOString();
+      const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "";
+      const ipHash = ip ? Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip + p.id)))).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16) : "";
+      if (corpo.acao === "recusar") {
+        await gravar(user, "propostas", p.id, { ...d, status: "recusada", recusa: { motivo: String(corpo.motivo || "").slice(0, 1000), em: agora } });
+        return json({ ok: true, status: "recusada" });
+      }
+      const nome = String(corpo.nome || "").trim().slice(0, 120), doc = String(corpo.doc || "").replace(/[^\d]/g, "");
+      if (nome.split(/\s+/).length < 2) return json({ error: "Digite seu nome completo." }, 400);
+      if (doc.length !== 11 && doc.length !== 14) return json({ error: "Digite um CPF (11 números) ou CNPJ (14 números) válido." }, 400);
+      if (corpo.concordo !== true) return json({ error: "Marque que você leu e concorda com a proposta." }, 400);
+      const aceite = { nome, doc, em: agora, ipHash, ua: String(req.headers.get("user-agent") || "").slice(0, 160), total, entrada };
+      // cria trabalho e cobrança da entrada no CRM
+      const tid = "tp_" + uid(), cid = d.clienteId || "";
+      await gravar(user, "trabalhos", tid, { clienteId: cid, titulo: d.titulo || "Proposta aceita", servico: itens.map((i: any) => i.desc).join(" + ").slice(0, 200), status: "afazer", prioridade: "alta", valor: total, descricao: `Proposta aceita em ${new Date(agora).toLocaleDateString("pt-BR")} por ${nome}.${d.prazo ? " Prazo: " + d.prazo + "." : ""}`, origem: "proposta", propostaId: p.id, criado: agora });
+      let pagId = "";
+      if (entrada > 0) { pagId = "pp_" + uid(); await gravar(user, "pagamentos", pagId, { clienteId: cid, trabalhoId: tid, descricao: `Entrada – ${d.titulo || "proposta"}`, valor: entrada, vencimento: hojeS, status: "pendente", metodo: "pix", origem: "proposta", propostaId: p.id, criado: agora }); }
+      if (cli && cli.data.etapa !== "fechado") await gravar(user, "clientes", cli.id, { ...cli.data, etapa: "fechado", documento: cli.data.documento || doc });
+      await gravar(user, "propostas", p.id, { ...d, status: "aceita", aceite, trabalhoId: tid, pagamentoId: pagId });
+      return json({ ok: true, status: "aceita", entrada, pix: entrada > 0 ? pix : null, txid: pub.txid });
+    }
     // ---------- Portal do cliente ----------
     if (corpo.acao === "portal") {
       const c = await q1(`select=user_id,id,data&col=eq.clientes&data->>portalToken=eq.${t}`);
