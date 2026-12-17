@@ -119,7 +119,7 @@ function classificar(system: string, msgs: { role: string; content: string }[], 
 type Res = { ok: boolean; text?: string; tokIn?: number; tokOut?: number; usd?: number; status?: number; erro?: string; limites?: Record<string, string> };
 function msgsOpenAI(system: string, msgs: { role: string; content: string }[]) { return [...(system ? [{ role: "system", content: system }] : []), ...msgs.map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content }))]; }
 async function chamar(prov: string, modelo: string, chave: string, cfgP: any, system: string, msgs: { role: string; content: string }[], max: number, json: boolean, tarefa: string): Promise<Res> {
-  const P = PROV[prov]; const ctl = AbortSignal.timeout(tarefa === "complexa" ? 60000 : 35000);
+  const P = PROV[prov]; const ctl = AbortSignal.timeout(tarefa === "complexa" ? 60000 : 20000);
   try {
     if (P.tipo === "gemini") {
       const g: Record<string, unknown> = { maxOutputTokens: max, temperature: 0.7 };
