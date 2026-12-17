@@ -208,10 +208,10 @@ async function buscaMapa(nicho: string, cidade: string, qtd: number) {
   if (!k) return [];
   const cid = cidade.split(",").map((x) => x.trim()).filter(Boolean).pop() || cidade;
   const q = `[out:json][timeout:60];area["name"="${cid.replace(/"/g, "")}"]["boundary"="administrative"]["admin_level"~"^(7|8)$"]->.a;(${OSM_TAGS[k].map((t) => `nwr${t}["name"](area.a);`).join("")});out tags 300;`;
-  const pede = (u: string) => fetch(u + "?data=" + encodeURIComponent(q), { headers: { Accept: "application/json,*/*", "User-Agent": "CriarAraujoCRM/1.0 (+https://criararaujo.com.br)", Referer: "https://criararaujo.com.br/" }, signal: AbortSignal.timeout(75000) })
-    .then(async (x) => { const t = await x.text(); if (!x.ok || !t.trim().startsWith("{")) throw u.split("/")[2] + " " + x.status; return JSON.parse(t); });
-  const r = await Promise.any(["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"].map(pede))
-    .catch((e) => { throw new Error("mapa indisponível (" + String(e?.errors?.join?.(", ") || e) + ")"); }) as { elements?: any[] };
+  const pede = (u: string) => fetch(u, { method: "POST", body: new URLSearchParams({ data: q }), headers: { Accept: "application/json", "User-Agent": "CriarAraujoCRM/1.0 (contato@criararaujo.com.br)" }, signal: AbortSignal.timeout(80000) })
+    .then(async (x) => { const t = await x.text(); if (!x.ok || !t.trim().startsWith("{")) throw u.split("/")[2] + " " + x.status + " " + t.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 80); return JSON.parse(t); });
+  const r = await Promise.any(["https://overpass.private.coffee/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"].map(pede))
+    .catch((e) => { throw new Error("mapa indisponível (" + String(e?.errors?.join?.(" | ") || e) + ")"); }) as { elements?: any[] };
   const L = (r.elements || []).map((e: any) => e.tags || {}).filter((t: any) => t.name && (t.phone || t["contact:phone"] || t["contact:whatsapp"] || t["contact:mobile"] || t.mobile))
     .map((t: any) => ({ nome: t.name, telefone: t["contact:whatsapp"] || t["contact:mobile"] || t.mobile || t.phone || t["contact:phone"], instagram: t["contact:instagram"] || "", site: t.website || t["contact:website"] || "", bairro: t["addr:suburb"] || "", observacao: (t.website || t["contact:website"]) ? "" : "sem site no mapa" }));
   for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
@@ -256,7 +256,7 @@ Responda SÓ com um array JSON: [{"nome":"","telefone":"","instagram":"","site":
 async function buscaAutomatica(cfgRow: Record<string, any>, log: string[]) {
   const cfg = cfgRow.agente || {};
   if (!cfg.autoBusca) return;
-  const nichos = String(cfg.nichos || "").split(",").map((x) => x.trim()).filter(Boolean), cidades = String(cfg.cidades || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const nichos = String(cfg.nichos || "Hamburguerias, Barbearias, Clínicas de estética, Clínicas odontológicas, Imobiliárias, Docerias e confeitarias, Padarias, Lanchonetes").split(",").map((x) => x.trim()).filter(Boolean), cidades = String(cfg.cidades || "").split(",").map((x) => x.trim()).filter(Boolean);
   if (!nichos.length || !cidades.length) return;
   const pend = (await ler("ag_fila")).filter((f) => f.data.status === "pronto" || f.data.status === "aprovar").length;
   if (pend >= Math.max(1, Number(cfg.minFila) || 10)) return;
@@ -281,6 +281,7 @@ Deno.serve(async (req) => {
     const cfg = cfgRow.agente || {}, emp = cfgRow.empresa || {};
     const log: string[] = [];
     const corpo = await req.json().catch(() => ({}));
+    if (corpo.acao === "diag") { try { const L = await buscaMapa(String(corpo.nicho || "Barbearias"), String(corpo.cidade || "Campinas"), 3); return json({ ok: true, n: L.length, ex: L.slice(0, 2) }); } catch (e) { return json({ ok: false, erro: String((e as Error).message) }); } }
     if (corpo.acao === "buscar") {
       const nicho = String(corpo.nicho || "").slice(0, 80), cidade = String(corpo.cidade || "").slice(0, 80);
       if (!nicho || !cidade) return json({ error: "Informe nicho e cidade." }, 400);

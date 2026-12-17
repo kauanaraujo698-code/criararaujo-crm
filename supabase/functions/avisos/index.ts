@@ -275,6 +275,15 @@ async function verificar(log: string[]) {
     const pend = tarefas.filter((t) => !t.data.feita && t.data.data === dia);
     if (pend.length) M.push({ t: `📋 ${pend.length} tarefa(s) ainda pendente(s) hoje`, b: pend.map((t) => t.data.titulo).join(" · ").slice(0, 160), z: pend.map((t) => `• ${t.data.hora ? t.data.hora + " – " : ""}${t.data.titulo}`).join("\n") + "\n\nMe responde “feito: …” para marcar, ou “passa pra amanhã” para adiar.", u: "#hoje", tag: "fim-" + dia });
   }
+  // WhatsApp desconectado: tenta religar; se perdeu o login, avisa para ler o QR de novo
+  try {
+    const w = await waha(`/api/sessions/default`);
+    const stW = w.ok ? String(w.j.status || "") : (w.j && Object.keys(w.j).length ? "NAO_CRIADA" : "ERRO");
+    if (stW === "STOPPED" || stW === "FAILED") await waha(`/api/sessions/default/start`, { method: "POST" });
+    if (stW !== "WORKING" && stW !== "STARTING") {
+      if (!est.waAviso || Date.now() - new Date(est.waAviso).getTime() > 2 * 3600e3) { est.waAviso = agora; M.push({ t: "⚠️ WhatsApp do CRM desconectado", b: "O agente e o assistente pararam. Abra o CRM → WhatsApp → Conectar e leia o QR code.", u: "#whatsapp", tag: "wa-off", soPush: true }); }
+    } else est.waAviso = "";
+  } catch { /* servidor acordando */ }
   // resumo do dia às 8h
   if (hm >= "08:00" && est.resumo !== dia) {
     est.resumo = dia;
@@ -293,8 +302,9 @@ async function verificar(log: string[]) {
   await gravar("push_estado", "estado", est);
   await enviarTodos(M, log);
   const cfg = (await ler("config"))[0]?.data || {};
-  if (cfg.zap?.avisos && M.length) {
-    const Z = M.map((x) => `*${x.t}*\n${x.z || x.b}`);
+  const MZ = M.filter((x) => !x.soPush);
+  if (cfg.zap?.avisos && MZ.length) {
+    const Z = MZ.map((x) => `*${x.t}*\n${x.z || x.b}`);
     try { await zapEnviar(cfg, `🔔 *Avisos do CRM*\n\n${Z.join("\n\n")}`); log.push("avisos no WhatsApp pessoal"); } catch (e) { log.push("whatsapp pessoal: " + (e as Error).message); }
   }
 }
