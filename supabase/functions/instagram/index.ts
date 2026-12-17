@@ -22,7 +22,7 @@ async function apagar(col: string, id: string) { await fetch(`${SB}/rest/v1/regi
 const te = new TextEncoder();
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 async function hmac(seg: string, msg: string | Uint8Array) { const k = await crypto.subtle.importKey("raw", te.encode(seg), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]); return hex(await crypto.subtle.sign("HMAC", k, typeof msg === "string" ? te.encode(msg) : msg)); }
-const verifyToken = async () => (await hmac(APP_SECRET || "sem-segredo", "crm-ig-verify")).slice(0, 32);
+const verifyToken = async () => (await hmac(K, "crm-ig-verify:" + DONO)).slice(0, 32);
 
 // ---------- token guardado cifrado (AES-GCM com chave derivada do App Secret) ----------
 async function chaveCifra() { const d = await crypto.subtle.digest("SHA-256", te.encode("crm-ig-token:" + APP_SECRET)); return crypto.subtle.importKey("raw", d, "AES-GCM", false, ["encrypt", "decrypt"]); }
@@ -225,7 +225,7 @@ Deno.serve(async (req) => {
     if (!u.ok || (await u.json()).id !== DONO) return json({ error: "Não autorizado." }, 401);
     const c = await req.json().catch(() => ({})) as Record<string, any>;
     const acao = String(c.acao || "");
-    if (acao === "config") return json({ configurado: !!APP_SECRET, appId: APP_ID, configId: CONFIG_ID, redirect: REDIRECT, webhook: REDIRECT, verifyToken: APP_SECRET ? await verifyToken() : "", escopos: ESCOPOS.split(",") });
+    if (acao === "config") return json({ configurado: !!APP_SECRET, appId: APP_ID, configId: CONFIG_ID, redirect: REDIRECT, webhook: REDIRECT, verifyToken: await verifyToken(), escopos: ESCOPOS.split(",") });
     if (acao === "login") {
       if (!APP_SECRET) return json({ error: "Falta colocar a Chave Secreta do app (IG_APP_SECRET) nos segredos do Supabase." }, 400);
       const state = crypto.randomUUID().replace(/-/g, "");
