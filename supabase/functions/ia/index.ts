@@ -85,7 +85,7 @@ const META: Record<string, Meta> = {
   "nvidia/moonshotai/kimi-k3.1-pro": { q: 9, v: 4, r: true, ctx: 128000, in: 0, out: 0 },
   "nvidia/qwen/qwen4-35b-a3b": { q: 8, v: 6, ctx: 128000, in: 0, out: 0 },
   "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b": { q: 8, v: 5, ctx: 128000, in: 0, out: 0 },
-  "sambanova/gpt-oss-120b": { q: 7, v: 9, r: true, ctx: 128000, in: 0.22, out: 0.59 },
+  "sambanova/gpt-oss-120b": { q: 7, v: 9, r: true, ctx: 8000, in: 0.22, out: 0.59 },
   "sambanova/GLM-5.3": { q: 8, v: 7, r: true, ctx: 128000, in: 1, out: 3 },
   "cohere/command-a-plus-05-2026": { q: 9, v: 5, ctx: 256000, in: 2.5, out: 10 },
   "cohere/command-r-plus-08-2024": { q: 7, v: 6, ctx: 128000, in: 2.5, out: 10 },
@@ -202,8 +202,10 @@ async function chamar(prov: string, modelo: string, chave: string, cfgP: any, sy
     const j = await r.json().catch(() => ({}));
     const lim: Record<string, string> = {}; for (const k of ["x-ratelimit-remaining-requests", "x-ratelimit-remaining-tokens", "x-ratelimit-limit-requests"]) { const v = r.headers.get(k); if (v) lim[k.replace("x-ratelimit-", "")] = v; }
     if (!r.ok) return { ok: false, status: r.status, erro: j.error?.message || j.message || "HTTP " + r.status, limites: lim };
-    const text = String(j.choices?.[0]?.message?.content || "");
-    return { ok: true, text, tokIn: j.usage?.prompt_tokens || 0, tokOut: j.usage?.completion_tokens || 0, usd: typeof j.usage?.cost === "number" ? j.usage.cost : undefined, limites: lim, erro: text ? "" : "resposta vazia" };
+    const msg = j.choices?.[0]?.message || {};
+    const text = String(typeof msg.content === "string" ? msg.content : Array.isArray(msg.content) ? msg.content.map((c: any) => c.text || "").join("") : "");
+    const vazio = text ? "" : "resposta vazia (" + (j.choices?.[0]?.finish_reason || "") + (msg.refusal ? " recusa" : "") + (j.choices ? "" : " sem choices: " + ocultar(JSON.stringify(j)).slice(0, 120)) + ")";
+    return { ok: true, text, tokIn: j.usage?.prompt_tokens || 0, tokOut: j.usage?.completion_tokens || 0, usd: typeof j.usage?.cost === "number" ? j.usage.cost : undefined, limites: lim, erro: vazio };
   } catch (e) { return { ok: false, status: 0, erro: (e as Error).name === "TimeoutError" ? "tempo esgotado" : String((e as Error).message || e) }; }
 }
 
@@ -242,6 +244,7 @@ async function catalogo(prov: string, chave: string, cfgP: any) {
     return (j.result || []).map((m: any) => ({ id: m.name, ctx: 24000 }));
   }
   const base = baseDe(prov, cfgP);
+  if (prov === "openrouter") { const k = await fetch(`${base}/key`, { headers: { Authorization: "Bearer " + chave }, signal: AbortSignal.timeout(15000) }); if (!k.ok) { const e = await k.json().catch(() => ({})); throw new Error("chave recusada pelo OpenRouter: " + (e.error?.message || "HTTP " + k.status)); } }
   const r = await fetch(`${base}/models`, { headers: { Authorization: "Bearer " + chave }, signal: AbortSignal.timeout(20000) });
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error?.message || "HTTP " + r.status);
   let L = (j.data || []).map((m: any) => {
