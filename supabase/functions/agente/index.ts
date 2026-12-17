@@ -94,9 +94,9 @@ RESPONDA SÓ EM JSON: {"partes":["..."],"acao":"continuar|agendar|humano|encerra
 }
 const PARAR = /\b(par(a|e)r? de (me )?mandar|n[ãa]o (tenho|temos) interesse|sem interesse|n[ãa]o quero|me (tira|remove)|descadastr|spam|stop|sair da lista)\b/i;
 // ---------- respostas ----------
-async function responder(cfg: Record<string, any>, emp: Record<string, any>, chat: Row, agenda: Row[], log: string[], simular = false): Promise<unknown> {
+async function responder(cfg: Record<string, any>, emp: Record<string, any>, chat: Row, agenda: Row[], log: string[], simular: boolean | string = false): Promise<unknown> {
   const c = chat.data, chatId = chat.id;
-  const ms = (await ler("wa_msgs", `&data->>chatId=eq.${encodeURIComponent(chatId)}`)).map((r) => r.data).filter((m) => String(m.texto || "").trim()).sort((a, b) => String(a.em).localeCompare(String(b.em))).slice(-30);
+  const ms = (await ler("wa_msgs", `&data->>chatId=eq.${encodeURIComponent(chatId)}`)).map((r) => r.data).filter((m) => String(m.texto || "").trim()).filter((m) => typeof simular !== "string" || String(m.em) <= simular).sort((a, b) => String(a.em).localeCompare(String(b.em))).slice(-30);
   const ultimaDele = [...ms].reverse().find((m) => m.de !== "eu");
   const marca = { ...c, agVisto: c.ultimaEm };
   let res: Record<string, any>, pedido = "";
@@ -304,7 +304,7 @@ Deno.serve(async (req) => {
     const { hm, util } = agoraBR();
     if (!util || hm < (cfg.hIni || "09:00") || hm >= (cfg.hFim || "18:00")) { await gravar("ag_estado", "ultimo", { em: new Date().toISOString(), log: ["fora do horário (" + (cfg.hIni || "09:00") + "–" + (cfg.hFim || "18:00") + ", dias úteis)"] }); return json({ ok: true, log: ["fora do horário"] }); }
     const agenda = (await ler("agenda")).filter((e) => e.data && e.data.data);
-    if (corpo.acao === "simular" && corpo.chatId) { const ch = (await ler("wa_chats", `&id=eq.${encodeURIComponent(String(corpo.chatId))}`))[0]; if (!ch) return json({ error: "chat não encontrado" }, 404); return json(await responder(cfg, emp, ch, agenda, log, true)); }
+    if (corpo.acao === "simular" && corpo.chatId) { const ch = (await ler("wa_chats", `&id=eq.${encodeURIComponent(String(corpo.chatId))}`))[0]; if (!ch) return json({ error: "chat não encontrado" }, 404); return json(await responder(cfg, emp, ch, agenda, log, corpo.ate ? String(corpo.ate) : true)); }
     // Resposta imediata: acionada pelo webhook assim que o lead escreve (espera ~25s para juntar mensagens seguidas)
     if (corpo.acao === "responder" && corpo.chatId) {
       const id = String(corpo.chatId);
