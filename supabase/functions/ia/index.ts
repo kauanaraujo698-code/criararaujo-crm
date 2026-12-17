@@ -200,7 +200,11 @@ async function chamar(prov: string, modelo: string, chave: string, cfgP: any, sy
     if (prov === "github") { hd.Accept = "application/vnd.github+json"; hd["X-GitHub-Api-Version"] = "2022-11-28"; }
     let r = await fetch(`${base}/chat/completions`, { method: "POST", headers: hd, body: JSON.stringify(body), signal: ctl, redirect: "manual" });
     for (let i = 0; i < 3 && r.status >= 300 && r.status < 400 && r.headers.get("location"); i++) { const loc = new URL(r.headers.get("location")!, `${base}/chat/completions`).toString(); if (!loc.startsWith("https://")) break; r = await fetch(loc, { method: "POST", headers: hd, body: JSON.stringify(body), signal: ctl, redirect: "manual" }); }
-    const raw = await r.text().catch(() => ""); let j: any = {}; try { j = JSON.parse(raw); } catch { j = {}; }
+    let raw = await r.text().catch(() => ""); let j: any = {}; try { j = JSON.parse(raw); } catch { j = {}; }
+    if (prov === "github" && r.ok && !j.choices) { // endpoint novo respondeu sem conteúdo: usa o endpoint oficial antigo (Azure)
+      r = await fetch("https://models.inference.ai.azure.com/chat/completions", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + chave }, body: JSON.stringify({ ...body, model: modelo.split("/").pop() }), signal: ctl });
+      raw = await r.text().catch(() => ""); try { j = JSON.parse(raw); } catch { j = {}; }
+    }
     const lim: Record<string, string> = {}; for (const k of ["x-ratelimit-remaining-requests", "x-ratelimit-remaining-tokens", "x-ratelimit-limit-requests"]) { const v = r.headers.get(k); if (v) lim[k.replace("x-ratelimit-", "")] = v; }
     if (!r.ok) return { ok: false, status: r.status, erro: j.error?.message || j.message || "HTTP " + r.status, limites: lim };
     const msg = j.choices?.[0]?.message || {};
