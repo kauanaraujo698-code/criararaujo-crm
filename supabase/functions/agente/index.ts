@@ -296,6 +296,21 @@ Deno.serve(async (req) => {
     const { hm, util } = agoraBR();
     if (!util || hm < (cfg.hIni || "09:00") || hm >= (cfg.hFim || "18:00")) { await gravar("ag_estado", "ultimo", { em: new Date().toISOString(), log: ["fora do horário (" + (cfg.hIni || "09:00") + "–" + (cfg.hFim || "18:00") + ", dias úteis)"] }); return json({ ok: true, log: ["fora do horário"] }); }
     const agenda = (await ler("agenda")).filter((e) => e.data && e.data.data);
+    // Resposta imediata: acionada pelo webhook assim que o lead escreve (espera ~25s para juntar mensagens seguidas)
+    if (corpo.acao === "responder" && corpo.chatId) {
+      const id = String(corpo.chatId);
+      const pega = async () => (await ler("wa_chats", `&id=eq.${encodeURIComponent(id)}`))[0];
+      let ch = await pega();
+      if (!ch || ch.data.agente !== "ativo" || ch.data.agRasc) return json({ ok: true, log: ["ignorado"] });
+      const falta = 25000 - (Date.now() - new Date(ch.data.ultimaEm).getTime());
+      if (falta > 0) await dorme(Math.min(falta, 30000));
+      const antes = ch.data.ultimaEm; ch = await pega();
+      if (!ch || ch.data.ultimaEm !== antes || ch.data.ultimaDe !== "contato" || String(ch.data.ultimaEm || "") <= String(ch.data.agVisto || "")) return json({ ok: true, log: ["outra mensagem chegou ou já respondido"] });
+      await gravar("wa_chats", id, { ...ch.data, agVisto: ch.data.ultimaEm }); // trava contra resposta duplicada pelo agendador
+      try { await responder(cfg, emp, ch, agenda, log); } catch (e) { log.push("falha " + id + ": " + (e as Error).message); }
+      await gravar("ag_estado", "ultimo", { em: new Date().toISOString(), log: log.slice(0, 6) });
+      return json({ ok: true, log });
+    }
     const chats = (await ler("wa_chats", "&data->>agente=eq.ativo")).filter((c) => c.data.ultimaDe === "contato" && String(c.data.ultimaEm || "") > String(c.data.agVisto || "") && !c.data.agRasc && Date.now() - new Date(c.data.ultimaEm).getTime() > 75000);
     for (const ch of chats.slice(0, 3)) { try { await responder(cfg, emp, ch, agenda, log); } catch (e) { log.push("falha " + ch.id + ": " + (e as Error).message); } }
     await primeiroContato(cfg, log);

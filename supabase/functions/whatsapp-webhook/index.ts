@@ -134,6 +134,15 @@ Deno.serve(async (req) => {
       }
     }
     await gravar(user, "wa_chats", chatId, chat);
+    // Lead conversando com o agente IA → aciona a resposta na hora (sem esperar o agendador de 3 min)
+    if (!fromMe && !assistente && chat.agente === "ativo") {
+      const tok = (await ler(user, "ag_cron", "token"))[0]?.data?.token;
+      if (tok) {
+        const t2 = fetch(`${SB}/functions/v1/agente`, { method: "POST", headers: { "Content-Type": "application/json", "x-agente": String(tok) }, body: JSON.stringify({ acao: "responder", chatId }), signal: AbortSignal.timeout(140000) }).catch((e) => console.error("agente", e));
+        const ER = (globalThis as any).EdgeRuntime;
+        if (ER?.waitUntil) ER.waitUntil(t2);
+      }
+    }
     if (assistente) {
       const tok = (await ler(user, "ag_cron", "token"))[0]?.data?.token;
       if (tok) {
