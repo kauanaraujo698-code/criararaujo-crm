@@ -61,9 +61,10 @@ function horariosLivres(cfg: Record<string, any>, agenda: Row[]) {
   return out.slice(0, 8);
 }
 // ---------- IA ----------
-async function gemini(system: string, user: string, max = 1024) {
+const MODELOS_CONVERSA = [...new Set([...(Deno.env.get("GEMINI_CONVERSA") || "gemini-flash-latest,gemini-2.5-flash").split(",").map((s) => s.trim()).filter(Boolean), ...MODELOS])];
+async function gemini(system: string, user: string, max = 1024, modelos: string[] = MODELOS) {
   const key = Deno.env.get("GEMINI_API_KEY"); if (!key) throw new Error("GEMINI_API_KEY ausente");
-  for (const m of MODELOS) {
+  for (const m of modelos) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, signal: AbortSignal.timeout(30000),
       body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: user }] }], generationConfig: { temperature: 0.8, maxOutputTokens: max, responseMimeType: "application/json" } }) }).catch(() => null);
     if (!r || !r.ok) continue;
@@ -82,6 +83,9 @@ ${cfg.sobre ? "INFORMAÇÕES EXTRAS: " + cfg.sobre + "\n" : ""}ESTILO: portuguê
 CONDUÇÃO: 1) reaja ao que a pessoa disse; 2) faça uma pergunta para entender a situação (como os clientes chegam, o que já tentou, o que quer melhorar); 3) quando houver abertura, proponha a conversa com o ${quem} oferecendo 2 horários da lista. Não passe preço: diga que depende do que ela precisa e que na conversa ele monta algo sob medida.
 HORÁRIOS LIVRES (use só estes, com o texto exato): ${livres.map((l) => `[${l.k}] ${l.txt}`).join("; ") || "nenhum — peça o melhor dia e horário da pessoa e use acao humano"}.
 RESPOSTA AUTOMÁTICA: se a última mensagem do lead for claramente automática (boas-vindas de robô, menu, cardápio, link de pedidos, "em breve retornaremos", horário de funcionamento), NÃO trate como interesse e não repita a apresentação: responda uma mensagem curta e simpática pedindo para falar com o dono ou com quem cuida do marketing/Instagram. Se já pediu isso antes e veio outra automática, use acao "humano" com partes vazias.
+RECEPÇÃO / RESPONSÁVEL AUSENTE: muitas vezes quem responde é atendente ou funcionário. Se disserem que o dono/responsável não está, não pode atender, está ocupado, só vem mais tarde, ou que "vão passar o recado", NÃO aceite passivamente e NÃO encerre: agradeça e peça UMA destas coisas: o melhor horário/dia para falar com ele OU o número/WhatsApp direto dele (e o nome dele, se ainda não souber). Se a pessoa passar um número, agradeça e diga que vai chamar por lá (acao "humano", resumo com o número e o nome). Se passar um horário, confirme que volta a chamar nesse horário (acao "humano", resumo com o horário). Se ela mesma for a responsável, siga a condução normal.
+PRÓXIMO PASSO: toda resposta com acao "continuar" precisa terminar com uma pergunta ou pedido concreto que faça a conversa andar. Nunca mande só "entendi", "sem problemas", "ok" ou "beleza" sozinho.
+NEGÓCIO: use o ramo real do lead (veja SOBRE O LEAD e as mensagens dele, ex.: bar, restaurante, barbearia); não chame de outro tipo de negócio.
 CONTEXTO: leia a conversa inteira antes de responder; responda exatamente ao que a pessoa disse por último, sem se reapresentar e sem perguntar o que já foi respondido. Se a pessoa só agradeceu ou mandou algo curto ("obrigada", "ok", "👍"), puxe a conversa de volta de forma leve com uma pergunta concreta sobre o negócio dela.
 ÁUDIOS: mensagens que começam com 🎤 são áudios do lead já transcritos; responda normalmente por texto.
 HONESTIDADE: nunca diga que é humano nem invente fatos, cases, números ou promessas. Se perguntarem se é robô/IA/automático, diga com naturalidade que é o assistente virtual da equipe do ${quem} e que ele participa pessoalmente da conversa marcada.
@@ -95,14 +99,17 @@ async function responder(cfg: Record<string, any>, emp: Record<string, any>, cha
   const ms = (await ler("wa_msgs", `&data->>chatId=eq.${encodeURIComponent(chatId)}`)).map((r) => r.data).filter((m) => String(m.texto || "").trim()).sort((a, b) => String(a.em).localeCompare(String(b.em))).slice(-30);
   const ultimaDele = [...ms].reverse().find((m) => m.de !== "eu");
   const marca = { ...c, agVisto: c.ultimaEm };
-  let res: Record<string, any>;
+  let res: Record<string, any>, pedido = "";
   const livres = horariosLivres(cfg, agenda);
   if (ultimaDele && PARAR.test(String(ultimaDele.texto))) res = { partes: ["Tranquilo, sem problema! Obrigado pelo retorno e sucesso aí 🙏"], acao: "encerrar", resumo: "Pediu para parar / sem interesse" };
   else {
     const hist = ms.map((m) => `${m.de === "eu" ? "VOCÊ" : "LEAD"}: ${String(m.texto).slice(0, 600)}`).join("\n");
     const lead = (await ler("ag_fila", `&data->>chatId=eq.${encodeURIComponent(chatId)}`))[0]?.data || {};
     const sobre = [lead.nome && "Empresa: " + lead.nome, lead.nicho && "Nicho: " + lead.nicho, lead.cidade && "Cidade: " + lead.cidade, lead.obs && "O que vimos sobre ela: " + lead.obs, lead.instagram && "Instagram: " + lead.instagram, lead.site && "Site: " + lead.site].filter(Boolean).join("\n");
-    res = await gemini(sistema(cfg, emp, livres), `${sobre ? "SOBRE O LEAD (você que iniciou a conversa, prospectando):\n" + sobre + "\n\n" : ""}Nome do contato no WhatsApp: ${c.nome || "—"}\nConversa até agora (VOCÊ = mensagens enviadas por nós; LEAD = a empresa):\n${hist}\n\nEscreva a próxima resposta para a última mensagem do LEAD.`);
+    res = await gemini(sistema(cfg, emp, livres), pedido = `${sobre ? "SOBRE O LEAD (você que iniciou a conversa, prospectando):\n" + sobre + "\n\n" : ""}Nome do contato no WhatsApp: ${c.nome || "—"}\nConversa até agora (VOCÊ = mensagens enviadas por nós; LEAD = a empresa):\n${hist}\n\nEscreva a próxima resposta para a última mensagem do LEAD.`, 1024, MODELOS_CONVERSA);
+  }
+  if (pedido && res.acao === "continuar" && !(Array.isArray(res.partes) ? res.partes : [res.partes]).some((x: unknown) => String(x || "").includes("?"))) {
+    try { const r2 = await gemini(sistema(cfg, emp, livres), pedido + "\n\nATENÇÃO: uma resposta sem pergunta/pedido concreto não faz a conversa andar. Reescreva terminando com UMA pergunta concreta (ex.: se o responsável não está, pergunte o melhor horário para falar com ele ou o WhatsApp direto dele).", 1024, MODELOS_CONVERSA); if (r2 && r2.partes) res = r2; } catch { /* mantém a primeira */ }
   }
   const partes = (Array.isArray(res.partes) ? res.partes : [res.partes]).map((x: unknown) => String(x || "").trim()).filter(Boolean).slice(0, 3);
   let acao = ["continuar", "agendar", "humano", "encerrar"].includes(res.acao) ? res.acao : "continuar";
