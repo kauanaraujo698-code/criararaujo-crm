@@ -80,21 +80,28 @@ const META: Record<string, Meta> = {
   "mistral/mistral-large-latest": { q: 9, v: 5, r: true, ctx: 128000, in: 2, out: 6 },
   "github/openai/gpt-4.1-mini": { q: 8, v: 7, ctx: 128000, in: 0.4, out: 1.6 },
   "github/openai/gpt-4.1": { q: 9, v: 6, ctx: 128000, in: 2, out: 8 },
-  "nvidia/meta/llama-3.3-70b-instruct": { q: 7, v: 6, ctx: 128000, in: 0, out: 0 },
-  "sambanova/Meta-Llama-3.3-70B-Instruct": { q: 7, v: 8, ctx: 128000, in: 0.6, out: 1.2 },
+  "groq/qwen/qwen3.8-27b": { q: 7, v: 8, r: true, ctx: 131072, in: 0.3, out: 0.6 },
+  "mistral/magistral-medium-latest": { q: 9, v: 5, r: true, ctx: 128000, in: 2, out: 5 },
+  "nvidia/moonshotai/kimi-k3.1-pro": { q: 9, v: 4, r: true, ctx: 128000, in: 0, out: 0 },
+  "nvidia/qwen/qwen4-35b-a3b": { q: 8, v: 6, ctx: 128000, in: 0, out: 0 },
+  "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b": { q: 8, v: 5, ctx: 128000, in: 0, out: 0 },
+  "sambanova/gpt-oss-120b": { q: 7, v: 9, r: true, ctx: 128000, in: 0.22, out: 0.59 },
+  "sambanova/GLM-5.3": { q: 8, v: 7, r: true, ctx: 128000, in: 1, out: 3 },
+  "cohere/command-a-plus-05-2026": { q: 9, v: 5, ctx: 256000, in: 2.5, out: 10 },
+  "cohere/command-r-plus-08-2024": { q: 7, v: 6, ctx: 128000, in: 2.5, out: 10 },
   "cohere/command-a-03-2025": { q: 8, v: 6, ctx: 256000, in: 2.5, out: 10 },
   "cloudflare/@cf/meta/llama-3.3-70b-instruct-fp8-fast": { q: 7, v: 7, ctx: 24000, in: 0.29, out: 2.25 },
 };
 const TAREFAS = ["rapida", "conversa", "complexa", "experimentar"] as const;
 const CFG_PADRAO = {
-  versao: 2,
+  versao: 3,
   provedores: { groq: { ativo: true, gratis: true }, gemini: { ativo: true, gratis: true }, openrouter: { ativo: true, gratis: false }, anthropic: { ativo: true, gratis: false }, openai: { ativo: false, gratis: false }, litellm: { ativo: false, gratis: false, base: "" },
     cerebras: { ativo: true, gratis: true }, mistral: { ativo: true, gratis: true }, github: { ativo: true, gratis: true }, nvidia: { ativo: true, gratis: true }, sambanova: { ativo: true, gratis: true }, cohere: { ativo: true, gratis: true }, cloudflare: { ativo: true, gratis: true, conta: "" } } as Record<string, any>,
   regras: {
-    rapida: { modo: "auto", modelos: ["groq/openai/gpt-oss-20b", "cerebras/gpt-oss-120b", "gemini/gemini-flash-lite-latest", "mistral/mistral-small-latest", "groq/openai/gpt-oss-120b", "cloudflare/@cf/meta/llama-3.3-70b-instruct-fp8-fast", "openrouter/openrouter/free", "gemini/gemini-flash-latest"] },
-    conversa: { modo: "auto", modelos: ["gemini/gemini-flash-latest", "mistral/mistral-medium-latest", "github/openai/gpt-4.1-mini", "groq/openai/gpt-oss-120b", "cerebras/gpt-oss-120b", "anthropic/claude-haiku-5-5", "sambanova/Meta-Llama-3.3-70B-Instruct", "gemini/gemini-flash-lite-latest", "openrouter/openrouter/free"] },
-    complexa: { modo: "auto", modelos: ["anthropic/claude-sonnet-5-5", "github/openai/gpt-4.1", "mistral/mistral-large-latest", "gemini/gemini-flash-latest", "cohere/command-a-03-2025", "groq/openai/gpt-oss-120b", "gemini/gemini-pro-latest", "nvidia/meta/llama-3.3-70b-instruct", "gemini/gemini-flash-lite-latest", "openrouter/openrouter/free"] },
-    experimentar: { modo: "ordem", modelos: ["openrouter/openrouter/free", "nvidia/meta/llama-3.3-70b-instruct", "sambanova/Meta-Llama-3.3-70B-Instruct", "cohere/command-a-03-2025", "groq/openai/gpt-oss-20b", "gemini/gemini-flash-lite-latest"] },
+    rapida: { modo: "auto", modelos: ["groq/openai/gpt-oss-20b", "gemini/gemini-flash-lite-latest", "mistral/mistral-small-latest", "groq/openai/gpt-oss-120b", "sambanova/gpt-oss-120b", "github/openai/gpt-4.1-mini", "openrouter/openrouter/free", "gemini/gemini-flash-latest"] },
+    conversa: { modo: "auto", modelos: ["gemini/gemini-flash-latest", "mistral/mistral-medium-latest", "github/openai/gpt-4.1-mini", "groq/openai/gpt-oss-120b", "cohere/command-a-03-2025", "sambanova/gpt-oss-120b", "nvidia/qwen/qwen4-35b-a3b", "anthropic/claude-haiku-5-5", "gemini/gemini-flash-lite-latest", "openrouter/openrouter/free"] },
+    complexa: { modo: "auto", modelos: ["anthropic/claude-sonnet-5-5", "github/openai/gpt-4.1", "mistral/magistral-medium-latest", "cohere/command-a-plus-05-2026", "nvidia/moonshotai/kimi-k3.1-pro", "gemini/gemini-flash-latest", "groq/openai/gpt-oss-120b", "gemini/gemini-pro-latest", "groq/qwen/qwen3.8-27b", "gemini/gemini-flash-lite-latest", "openrouter/openrouter/free"] },
+    experimentar: { modo: "ordem", modelos: ["openrouter/openrouter/free", "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b", "sambanova/GLM-5.3", "cohere/command-r-plus-08-2024", "groq/openai/gpt-oss-20b", "gemini/gemini-flash-lite-latest"] },
   } as Record<string, { modo: string; modelos: string[] }>,
   limites: { diaReq: 1500, mesReq: 30000, diaUSD: 1, mesUSD: 10, alertaPct: 80, bloquear: "pagos", porMinuto: 40 },
   maxTentativas: 3,
@@ -219,7 +226,9 @@ async function catalogo(prov: string, chave: string, cfgP: any) {
     // o catálogo é público; valida o token com uma chamada mínima
     const t = await fetch("https://models.github.ai/inference/chat/completions", { method: "POST", headers: { Authorization: "Bearer " + chave, "Content-Type": "application/json", Accept: "application/vnd.github+json" }, body: JSON.stringify({ model: "openai/gpt-4.1-mini", messages: [{ role: "user", content: "ok" }], max_tokens: 1 }), signal: AbortSignal.timeout(20000) });
     if (t.status === 401 || t.status === 403) throw new Error("token sem permissão (precisa do escopo Models: read)");
-    return (Array.isArray(j) ? j : (j as any).data || []).map((m: any) => ({ id: m.id, ctx: m.limits?.max_input_tokens || 128000 }));
+    const L = Array.isArray(j) ? j : (j as any).data || (j as any).models || (j as any).items || (j as any).value || [];
+    const out = L.map((m: any) => ({ id: String(m.id || m.name || ""), ctx: m.limits?.max_input_tokens || 128000 })).filter((m: any) => m.id.includes("/"));
+    return out.length ? out : ["openai/gpt-4.1", "openai/gpt-4.1-mini", "openai/gpt-4.1-nano", "openai/gpt-4o", "openai/gpt-4o-mini"].map((id) => ({ id, ctx: 128000 }));
   }
   if (prov === "cohere") {
     const r = await fetch("https://api.cohere.ai/v1/models?endpoint=chat", { headers: { Authorization: "Bearer " + chave }, signal: AbortSignal.timeout(20000) });
