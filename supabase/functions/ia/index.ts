@@ -279,7 +279,7 @@ async function registrarUso(user: string, reg: Record<string, any>, est: Record<
   const d = "d_" + hojeBR(), m = "m_" + hojeBR().slice(0, 7);
   const [D, M] = await Promise.all([ler(user, "ia_uso", `&id=eq.${d}`), ler(user, "ia_uso", `&id=eq.${m}`)]);
   const soma = (o: Record<string, any>) => {
-    o.req = (o.req || 0) + 1; o.erros = (o.erros || 0) + (reg.ok ? 0 : 1); o.fallbacks = (o.fallbacks || 0) + (reg.fallback ? 1 : 0);
+    o.req = (o.req || 0) + 1; o.erros = (o.erros || 0) + (reg.ok || reg.origem === "teste" ? 0 : 1); o.errosTeste = (o.errosTeste || 0) + (!reg.ok && reg.origem === "teste" ? 1 : 0); o.fallbacks = (o.fallbacks || 0) + (reg.fallback ? 1 : 0);
     o.tokIn = (o.tokIn || 0) + (reg.tokIn || 0); o.tokOut = (o.tokOut || 0) + (reg.tokOut || 0); o.usd = +((o.usd || 0) + (reg.usd || 0)).toFixed(6);
     o.porModelo = o.porModelo || {}; if (reg.modelo) { const x = o.porModelo[reg.modelo] = o.porModelo[reg.modelo] || { req: 0, tok: 0, usd: 0, ms: 0 }; x.req++; x.tok += (reg.tokIn || 0) + (reg.tokOut || 0); x.usd = +(x.usd + (reg.usd || 0)).toFixed(6); x.ms += reg.ms || 0; }
     o.porProvedor = o.porProvedor || {}; for (const t of reg.tentativas || []) { const p = t.modelo.split("/")[0]; const y = o.porProvedor[p] = o.porProvedor[p] || { req: 0, erros: 0 }; y.req++; if (t.erro) y.erros++; }
