@@ -4,7 +4,7 @@
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const SB = Deno.env.get("SUPABASE_URL")!;
 const DONO = (Deno.env.get("CRM_DONOS") || "3ae26244-1f4c-4b94-998f-bd39fabe914e").split(",")[0].trim();
-const APP_ID = Deno.env.get("IG_APP_ID") || "1683931826609035", APP_SECRET = Deno.env.get("IG_APP_SECRET") || "", CONFIG_ID = Deno.env.get("IG_CONFIG_ID") || "1850901256194313";
+const APP_ID = Deno.env.get("IG_APP_ID") || "1683931826609035", APP_SECRET = Deno.env.get("IG_APP_SECRET") || "", CONFIG_ID = Deno.env.get("IG_CONFIG_ID") || "1826314801753837";
 const GV = "v23.0", G = `https://graph.facebook.com/${GV}`;
 const CRM_URL = "https://kauanaraujo698-code.github.io/criararaujo-crm/";
 const REDIRECT = `${SB}/functions/v1/instagram`;
