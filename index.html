@@ -502,6 +502,12 @@ code.cp{display:inline-block;background:#151517;border:1px solid var(--ln);borde
 .ciakb{font:600 15px/1.3 Oswald,sans-serif;word-break:break-all;margin-top:4px;color:var(--tx,#eee)}.pn.hi .ciakb{color:var(--pri)}
 .tabs button{flex:none}
 .ciagrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.subt a{flex:none}
+.bchips{display:none}
+@media(max-width:760px){.bchips{display:flex;gap:6px;overflow-x:auto;margin:0 -14px 10px;padding:2px 14px 4px;scrollbar-width:none;position:sticky;top:0;z-index:5;background:var(--bg,#0b0b0c)}.bchips::-webkit-scrollbar{display:none}
+.bchips button{flex:none;display:flex;align-items:center;gap:6px;border:1px solid var(--ln);background:var(--zn);color:var(--mu);border-radius:999px;padding:7px 12px;font:600 13px/1 inherit;min-height:36px}
+.bchips button small{background:#26262a;border-radius:999px;padding:2px 7px;font-size:11px;color:var(--tx,#ddd)}
+.bchips button.on{border-color:var(--pri);color:var(--pri)}.board .col{min-height:0}}
 </style>
 <div class="ov-bg" id="ov"><div class="md" id="md" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="tbtn" hidden>Desfazer</button></div>
@@ -1083,10 +1089,10 @@ const lsSet=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}c
 let sampleFn=null,iaFontes=[],iaUltimo=null;
 const iaServidor=()=>!!(sb&&sbUser);
 const iaOk=()=>!!(sampleFn||iaServidor()||lsGet(KEY_LS));
-async function iaChamar(messages,{system='',web=false,max=4000,formato=''}={}){
+async function iaChamar(messages,{system='',web=false,max=4000,formato='',tarefa=''}={}){
   iaFontes=[];
   if(iaServidor()){
-    const {data,error}=await sb.functions.invoke('ia',{body:{system,messages,web,max,formato,origem:'crm'}});
+    const {data,error}=await sb.functions.invoke('ia',{body:{system,messages,web,max,formato,origem:'crm',...(tarefa?{tarefa}:{})}});
     if(error){let msg=error.message||'erro';try{const b=await error.context.json();if(b&&b.error)msg=b.error}catch(e){}throw new Error(msg)}
     if(!data||data.error)throw new Error((data&&data.error)||'sem resposta');
     iaFontes=Array.isArray(data.fontes)?data.fontes:[];iaUltimo=data.modelo?{modelo:data.modelo,ms:data.ms,fallback:data.fallback}:null;return data.text||'';
@@ -1175,6 +1181,28 @@ const ACOES={
   criar_conta:a=>{const cid=resolverCli(a);if(!cid)throw new Error('cliente não encontrado');salvar('contas',{id:uid(),clienteId:cid,...pick(a,['plataforma','usuario','link','email','obs']),criado:new Date().toISOString()});return {txt:'Conta cadastrada: '+(a.plataforma||'')+' – '+cliNome(cid),go:'contas'}},
   gerar_contrato:a=>{const mk=MOD[a.modelo]?a.modelo:MODK.find(k=>norm(MOD[k].nome).includes(norm(a.modelo)));if(!mk)throw new Error('modelo inválido');const cid=resolverCli(a);if(!cid)throw new Error('cliente não encontrado');
     const v={...varsPadrao(mk,cid),...(a.vars||a.variaveis||{})};const o={id:uid(),clienteId:cid,modelo:mk,titulo:MOD[mk].nome,vars:v,html:montarContrato(mk,v,cli(cid)),livre:false,status:'rascunho',criado:new Date().toISOString(),atualizado:new Date().toISOString()};salvar('contratos',o);return {txt:'Contrato de '+MOD[mk].nome+' gerado para '+cliNome(cid),contrato:o.id}},
+  alterar_contrato:async a=>{
+    let o=S.contratos.find(x=>x.id===(a.id||a.contratoId));
+    if(!o&&(a.cliente||a.clienteId)){const cid=resolverCli(a);o=S.contratos.filter(x=>x.clienteId===cid&&(!a.modelo||x.modelo===a.modelo)).sort((x,y)=>String(y.atualizado||'').localeCompare(String(x.atualizado||'')))[0]}
+    if(!o)throw new Error('contrato não encontrado');
+    const agora=new Date().toISOString();
+    // contrato já enviado/assinado: preserva o original e cria uma nova versão
+    const novaVersao=o.status==='assinado'||o.status==='enviado';
+    const n={...o,id:novaVersao?uid():o.id,status:novaVersao?'rascunho':(o.status||'rascunho'),atualizado:agora,criado:novaVersao?agora:o.criado,vars:{...(o.vars||{})}};
+    if(novaVersao)n.titulo=(o.titulo||MOD[o.modelo]?.nome||'Contrato')+' (nova versão)';
+    const nv=a.vars||a.variaveis||a.campos;
+    if(nv&&typeof nv==='object'){Object.assign(n.vars,nv);if(!n.livre)n.html=montarContrato(n.modelo,n.vars,cli(n.clienteId))}
+    if(a.instrucoes||a.alteracoes){
+      const base=n.livre&&n.html?n.html:montarContrato(n.modelo,n.vars,cli(n.clienteId));
+      let novo=await iaChamar([{role:'user',content:'ALTERAÇÕES PEDIDAS:\n'+(a.instrucoes||a.alteracoes)+'\n\nCONTRATO ATUAL (HTML):\n'+base}],{system:'Você é um editor de contratos de uma agência de marketing no Brasil. Aplique SOMENTE as alterações pedidas ao contrato em HTML. Mantenha toda a estrutura, tags, estilos, numeração, cláusulas, dados das partes e assinaturas que não foram pedidos para mudar; se uma cláusula nova for pedida, insira no lugar certo e renumere as seguintes. Escreva em português jurídico claro. Não invente dados pessoais. Responda SOMENTE com o HTML completo do contrato, sem markdown e sem comentários.',max:8000,tarefa:'complexa'});
+      novo=String(novo||'').trim().replace(/^```(?:html)?/i,'').replace(/```\s*$/,'').trim();
+      if(!/<[a-z][\s\S]*>/i.test(novo)||novo.length<base.length*0.6)throw new Error('a IA devolveu o contrato incompleto; nada foi alterado. Tente pedir a mudança de forma mais curta.');
+      n.html=novo;n.livre=true;
+    }
+    if(!nv&&!(a.instrucoes||a.alteracoes))throw new Error('diga o que mudar no contrato');
+    await salvar('contratos',n);
+    return {txt:(novaVersao?'Nova versão criada (o original '+(o.status==='assinado'?'assinado':'enviado')+' foi preservado): ':'Contrato alterado: ')+(n.titulo||MOD[n.modelo]?.nome||'contrato')+' – '+cliNome(n.clienteId),contrato:n.id};
+  },
   gerar_recibo:a=>{const p=S.pagamentos.find(x=>x.id===(a.pagamentoId||a.id));if(!p)throw new Error('pagamento não encontrado');if(p.status!=='pago')throw new Error('o pagamento ainda não está pago');return {txt:'Recibo pronto: '+money(p.valor)+' – '+cliNome(p.clienteId),recibo:p.id}},
   gerar_relatorio:a=>{const cid=a.cliente||a.clienteId?resolverCli(a):'';rel={clienteId:cid,de:a.de||rel.de,ate:a.ate||hoje(),obs:a.obs||'',html:null,editId:null};iniRel();return {txt:'Relatório preparado'+(cid?' para '+cliNome(cid):''),go:'relatorios'}},
   pesquisar_tendencias:a=>{setTimeout(()=>buscarTendencias({nicho:a.nicho||'',regiao:a.regiao||'Campinas/SP, Brasil',publico:a.publico||'',rede:a.rede||'Instagram',objetivo:a.objetivo||'Vender mais',clienteId:resolverCli(a)}),50);return {txt:'Pesquisa de tendências iniciada: '+(a.nicho||''),go:'tendencias'}},
@@ -1186,7 +1214,7 @@ function contextoCRM(){
     clientes:cut(S.clientes,200).map(c=>pick(c,['id','nome','empresa','responsavel','etapa','telefone','email','documento','cidade','valor'])),
     trabalhos:cut(S.trabalhos.filter(t=>t.status!=='concluido').concat(S.trabalhos.filter(t=>t.status==='concluido').slice(-30)),200).map(t=>pick(t,['id','clienteId','titulo','servico','status','prazo','valor','concluidoEm'])),
     pagamentos:cut(S.pagamentos.filter(p=>p.status!=='pago').concat(S.pagamentos.filter(p=>p.status==='pago').slice(-40)),250).map(p=>pick(p,['id','clienteId','descricao','valor','vencimento','status','pagoEm'])),
-    contratos:S.contratos.slice(-40).map(o=>pick(o,['id','clienteId','modelo','status','atualizado'])),
+    contratos:S.contratos.slice(-40).map((o,i,L)=>({...pick(o,['id','clienteId','modelo','titulo','status','atualizado','livre']),cliente:cliNome(o.clienteId),...(i>=L.length-15?{vars:o.vars||{}}:{})})),
     contas:S.contas.map(a=>pick(a,['clienteId','plataforma','usuario'])),
     moeda:S.config.moeda,servicos:servicos()
   });
@@ -1208,6 +1236,7 @@ Ações disponíveis:
 - criar_nota {clienteId ou cliente, texto}
 - criar_conta {clienteId ou cliente, plataforma, usuario?, link?, email?, obs?}  (nunca peça nem guarde senhas por aqui)
 - gerar_contrato {modelo, clienteId ou cliente, vars:{...}}
+- alterar_contrato {id (do contrato) ou cliente, vars?:{...campos a mudar}, instrucoes?:"texto descrevendo mudanças de texto/cláusulas"}  (USE ESTA para mudar um contrato que já existe; nunca gere um novo para isso. Valores, datas, prazos e campos do modelo → vars. Incluir/remover/reescrever cláusulas ou texto → instrucoes. Se houver mais de um contrato do cliente e não ficar claro qual, pergunte.)
 - gerar_recibo {pagamentoId}
 - gerar_relatorio {clienteId ou cliente (vazio = todos), de, ate, obs?}
 - pesquisar_tendencias {nicho, regiao?, publico?, rede?, objetivo?, cliente?}
@@ -1225,7 +1254,7 @@ async function enviarIA(txt){
   try{
     const hist=chat.slice(-12).map(m=>({role:m.role,content:m.role==='assistant'?JSON.stringify({resposta:m.content,acoes:[]}):m.content}));
     while(hist.length&&hist[0].role!=='user')hist.shift();
-    const raw=await iaChamar(hist,{system:sistemaIA(),max:3000,formato:'json'});
+    const raw=await iaChamar(hist,{system:sistemaIA(),max:4000,formato:'json',tarefa:'conversa'});
     const j=lerJSON(raw);
     if(!j){chat.push({role:'assistant',content:raw||'Não entendi, pode repetir?',via:iaUltimo})}
     else{
@@ -1239,7 +1268,7 @@ function rolarChat(){setTimeout(()=>{const b=$('#chatBox');if(b)b.scrollTop=b.sc
 const SUGS=['Cadastre o cliente Padaria Sol, responsável João Lima, telefone (19) 99999-0000','Gere um contrato de social media para a Marina Duarte com gestão de 1500 por mês','Quais pagamentos estão atrasados?','Lance 3 parcelas de 800 para o Ricardo, começando dia 10','Prepare o relatório deste mês de todos os clientes','Pesquise tendências para o nicho de barbearias no Instagram'];
 function vIA(){
   const abasIA=`<div class="tabs" style="margin-top:0;margin-bottom:12px"><button class="${CIA.aba!=='central'?'on':''}" data-act="cia-aba" data-k="assistente">💬 Assistente</button><button class="${CIA.aba==='central'?'on':''}" data-act="cia-aba" data-k="central">🧠 Central de IA</button></div>`;
-  if(CIA.aba==='central')return `<div class="hd"><div><h2>Central de IA</h2><p>Várias IAs conectadas (Groq, Gemini, OpenRouter, Claude, OpenAI, LiteLLM) com um orquestrador que escolhe o melhor modelo para cada pedido, faz fallback e controla custos.</p></div></div>${abasIA}${iaServidor()?vCentral():'<div class="pn"><p>A Central de IA funciona com a conta na nuvem (entre no CRM com seu login).</p></div>'}`;
+  if(CIA.aba==='central')return `<div class="hd"><div><h2>Central de IA</h2><p>Várias IAs conectadas (Groq, Gemini, OpenRouter, Cerebras, Mistral, GitHub Models, NVIDIA, SambaNova, Cohere, Cloudflare, Claude, OpenAI e LiteLLM) com um orquestrador que escolhe o melhor modelo para cada pedido, faz fallback e controla custos.</p></div></div>${abasIA}${iaServidor()?vCentral():'<div class="pn"><p>A Central de IA funciona com a conta na nuvem (entre no CRM com seu login).</p></div>'}`;
   return `<div class="hd"><div><h2>Criar IA</h2><p>Peça em português e ela faz no CRM: cadastra clientes, lança pagamentos, cria trabalhos, gera contratos, recibos, relatórios e pesquisas.</p></div>${chat.length?'<button class="btn g" data-act="chat-limpar">Limpar conversa</button>':''}</div>${abasIA}${avisoIA()}
   <div class="pn chat"><div id="chatBox" class="chatbox">${chat.length?chat.map(m=>`<div class="msg ${m.role}"><div class="bub">${md(m.content)}${m.via?`<div class="sm mu" style="margin-top:6px;font-size:11px">via ${esc(m.via.modelo)} · ${((m.via.ms||0)/1000).toFixed(1)}s${m.via.fallback?' · fallback':''}</div>`:''}${(m.res||[]).length?`<div class="acs">${m.res.map(r=>`<div class="ac${r.erro?' er':''}">${r.erro?'⚠':'✓'} ${esc(r.txt)} ${r.go?`<a href="#${esc(r.go)}">abrir</a>`:''}${r.contrato?`<a href="#" data-act="ct-abrir" data-id="${esc(r.contrato)}">abrir contrato</a> · <a href="#" data-act="ct-pdf-id" data-id="${esc(r.contrato)}">PDF</a>`:''}${r.recibo?`<a href="#" data-act="recibo" data-id="${esc(r.recibo)}">ver recibo</a>`:''}</div>`).join('')}</div>`:''}</div></div>`).join(''):`<div class="mu" style="padding:8px">Experimente:</div><div class="sugs">${SUGS.map(s=>`<button class="btn g s" data-act="chat-sug" data-t="${esc(s)}">${esc(s)}</button>`).join('')}</div>`}${chatBusy?'<div class="msg assistant"><div class="bub mu">Pensando…</div></div>':''}</div>
   <form id="chatForm" class="chatin"><textarea id="chatTxt" data-keep placeholder="Ex.: crie um trabalho de edição de 3 reels para a Marina com prazo sexta e valor 600" rows="2"${iaOk()?'':' disabled'}></textarea><button class="btn" type="submit"${chatBusy||!iaOk()?' disabled':''}>Enviar</button></form></div>
@@ -2715,6 +2744,7 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
 
 /* ===== CENTRAL DE IA (multi-IA com orquestrador) ===== */
 const CIA={aba:'assistente',sub:'geral',d:null,busy:'',erro:'',teste:null,tTxt:'',tForcar:'',tTarefa:'',filtro:''};
+const CIA_DICA={groq:'Grátis. Entre com Google, clique em "Create API Key".',gemini:'Grátis. Já ligado pelo segredo do servidor.',openrouter:'Grátis nos modelos :free. Crie a chave em Keys.',cerebras:'Grátis, sem cartão. Muito rápido. Menu API Keys.',mistral:'Grátis (pede telefone). Escolha o plano Experiment e crie a chave.',github:'Grátis com sua conta GitHub: token fine-grained com a permissão "Models: Read-only".',nvidia:'Grátis para testes. Em build.nvidia.com, "Generate API Key".',sambanova:'Grátis. Em Cloud > APIs, gere a chave.',cohere:'Chave de teste grátis (uso não comercial, com limite mensal).',cloudflare:'Grátis (cota diária). Crie um token com permissão "Workers AI" e cole também o Account ID.',anthropic:'Pago. Use o orçamento em Limites.',openai:'Pago.',litellm:'Opcional: só se você tiver um proxy LiteLLM próprio.'};
 const CIA_TAR={rapida:'Mensagens simples e respostas rápidas',conversa:'Conversas longas e interpretação de contexto',complexa:'Análises complexas e raciocínio',experimentar:'Experimentar modelos (OpenRouter)'};
 async function ciaCarregar(){if(CIA.busy==='load')return;CIA.busy='load';CIA.erro='';render();
   try{CIA.d=await chamarFn('ia',{acao:'painel'})}catch(e){CIA.erro=e.message||String(e)}finally{CIA.busy='';render()}}
@@ -2741,10 +2771,10 @@ function ciaGeral(D){const h=D.uso[D.hoje]||{},m=D.uso[D.mes]||{},L=D.cfg.limite
    <div class="pn"><h3>Modelos mais usados no mês</h3>${pm.length?pm.slice(0,8).map(([k,v])=>`<div class="sm" style="margin:6px 0"><div class="tarh"><span>${esc(k)}</span><span class="mu" style="margin-left:auto">${ciaNum(v.req)} · ${Math.round(v.ms/Math.max(1,v.req))} ms · ${usd(v.usd)}</span></div><div class="ciab"><i style="width:${(v.req/mx*100).toFixed(1)}%;background:var(--pri)"></i></div></div>`).join(''):'<p class="mu sm">Ainda sem uso registrado.</p>'}</div></div>
   <div class="pn" style="margin-top:14px"><h3>Como a central decide</h3><p class="sm mu">Cada pedido é classificado sem gastar tokens (intenção e complexidade) e vira uma tarefa: <b>rápida</b>, <b>conversa</b>, <b>complexa</b> ou <b>experimentar</b>. O orquestrador filtra os modelos da tarefa que estão ativos, com chave, disponíveis na conta, com contexto suficiente e dentro do orçamento, pontua por qualidade, velocidade, custo e gratuidade e chama <b>um</b> modelo por vez. Se falhar (limite, erro, indisponível, JSON inválido) tenta o próximo, até ${D.cfg.maxTentativas} tentativas, e pausa automaticamente o que falhou.</p></div>`}
 function ciaProv(D){return `<div class="ciagrid">${D.provedores.map(p=>`<div class="pn"><div class="tarh"><h3 style="margin:0">${esc(p.nome)}</h3><span class="tag" style="margin-left:auto">${esc(p.status)}</span></div>
-  <p class="sm mu">${p.temChave?`Chave ${esc(p.fim)} · ${esc(p.origem)}`:'Sem chave cadastrada'} · <a href="${esc(urlOk(p.site))}" target="_blank" rel="noopener">obter chave</a></p>
+  <p class="sm mu">${p.temChave?`Chave ${esc(p.fim)} · ${esc(p.origem)}`:'Sem chave cadastrada'} · <a href="${esc(urlOk(p.site))}" target="_blank" rel="noopener">obter chave</a></p>${!p.temChave&&CIA_DICA[p.id]?`<p class="sm mu" style="margin-top:-4px">${esc(CIA_DICA[p.id])}</p>`:''}
   <label class="sm"><input type="checkbox" data-chg="cia-prov-ativo" data-p="${p.id}" style="width:auto;min-height:0;margin-right:6px;vertical-align:middle"${p.ativo?' checked':''}>Ativo</label>
   <label class="sm" style="margin-left:12px"><input type="checkbox" data-chg="cia-prov-gratis" data-p="${p.id}" style="width:auto;min-height:0;margin-right:6px;vertical-align:middle"${p.gratis?' checked':''}>Plano gratuito (custo 0)</label>
-  <div class="fm" style="grid-template-columns:1fr;margin-top:8px">${p.id==='litellm'?`<label>URL do proxy LiteLLM (https)<input id="ciaBase_${p.id}" value="${esc(p.base||'')}" placeholder="https://seu-litellm.onrender.com/v1" autocomplete="off"></label>`:''}
+  <div class="fm" style="grid-template-columns:1fr;margin-top:8px">${(p.campos||[]).map(c=>`<label>${esc(c.rot)}<input id="ciaCampo_${p.id}_${c.k}" value="${esc(c.v||'')}" placeholder="${esc(c.ex)}" autocomplete="off"></label>`).join('')}
    <label>${p.temChave?'Trocar chave':'Colar chave da API'}<input type="password" id="ciaKey_${p.id}" autocomplete="new-password" placeholder="A chave é validada e guardada criptografada no servidor"></label>
    <label>Limite diário de solicitações (0 = sem limite)<input type="number" min="0" id="ciaDia_${p.id}" value="${+p.diaReq||0}"></label></div>
   <div class="ft"><button class="btn s" data-act="cia-chave" data-p="${p.id}"${CIA.busy?' disabled':''}>${CIA.busy==='k'+p.id?'Validando…':'Salvar chave'}</button>${p.temChave&&p.origem==='painel'?`<button class="btn g s" data-act="cia-chave-tirar" data-p="${p.id}">Remover</button>`:''}${p.temChave?`<button class="btn g s" data-act="cia-cat" data-p="${p.id}"${CIA.busy?' disabled':''}>${CIA.busy==='c'+p.id?'Buscando…':'Atualizar modelos'}</button>`:''}<button class="btn g s" data-act="cia-prov-dia" data-p="${p.id}">Salvar limite</button></div>
@@ -2793,8 +2823,8 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
   if(a==='cia-aba'){CIA.aba=el.dataset.k;render();return}
   if(a==='cia-sub'){CIA.sub=el.dataset.k;render();return}
   if(a==='cia-recarregar'){CIA.d=null;ciaCarregar();return}
-  if(a==='cia-chave'){const k=($('#ciaKey_'+p)||{}).value||'',base=($('#ciaBase_'+p)||{}).value||'';if(!k.trim()){toast('Cole a chave da API primeiro.');return}
-    CIA.busy='k'+p;render();try{const r=await chamarFn('ia',{acao:'chave',provedor:p,chave:k.trim(),base});toast('Chave validada e guardada ✅ '+(r.catalogo||''));CIA.d=null;ciaCarregar()}catch(x){toast(x.message||String(x))}finally{CIA.busy='';render()}return}
+  if(a==='cia-chave'){const k=($('#ciaKey_'+p)||{}).value||'';const extra={};((CIA.d.provedores.find(x=>x.id===p)||{}).campos||[]).forEach(c=>{const el=$('#ciaCampo_'+p+'_'+c.k);if(el)extra[c.k]=el.value.trim()});if(!k.trim()){toast('Cole a chave da API primeiro.');return}
+    CIA.busy='k'+p;render();try{const r=await chamarFn('ia',{acao:'chave',provedor:p,chave:k.trim(),extra});toast('Chave validada e guardada ✅ '+(r.catalogo||''));CIA.d=null;ciaCarregar()}catch(x){toast(x.message||String(x))}finally{CIA.busy='';render()}return}
   if(a==='cia-chave-tirar'){if(!await confirmar('Remover a chave deste provedor?'))return;await chamarFn('ia',{acao:'chave',provedor:p,remover:true}).catch(x=>toast(x.message));CIA.d=null;ciaCarregar();return}
   if(a==='cia-cat'){CIA.busy='c'+p;render();try{const r=await chamarFn('ia',{acao:'catalogo',provedor:p});toast((r.res||{})[p]||'ok');CIA.d=null;ciaCarregar()}catch(x){toast(x.message||String(x))}finally{CIA.busy='';render()}return}
   if(a==='cia-prov-dia'){const v=+(($('#ciaDia_'+p)||{}).value)||0;ciaSalvarCfg(c=>{c.provedores[p].diaReq=v});return}
@@ -2814,6 +2844,22 @@ document.addEventListener('change',e=>{const el=e.target.closest('[data-chg]');i
   if(k==='cia-prov-gratis')ciaSalvarCfg(c=>{c.provedores[p].gratis=el.checked});
   if(k==='cia-modo')ciaSalvarCfg(c=>{c.regras[el.dataset.t].modo=el.value});
   if(k==='cia-filtro'){CIA.filtro=el.value;render()}});
+
+/* ===== Quadros (Kanban/Funil) no celular: mantém a coluna ao mover cartões + atalhos de colunas ===== */
+const boardPos={};
+const renderBoard=render;render=function(){const b=document.querySelector('.board');if(b)boardPos[location.hash]=b.scrollLeft;const r=renderBoard.apply(this,arguments);try{ajustarQuadros()}catch(e){}return r};
+function ajustarQuadros(){document.querySelectorAll('.board').forEach(b=>{const k=location.hash;const cols=[...b.children].filter(c=>c.classList.contains('col'));if(!cols.length)return;
+  if(boardPos[k]!=null)b.scrollLeft=boardPos[k];
+  if(!matchMedia('(max-width:760px)').matches||(b.previousElementSibling&&b.previousElementSibling.classList.contains('bchips')))return;
+  const nav=document.createElement('div');nav.className='bchips';
+  nav.innerHTML=cols.map((c,i)=>{const h=c.querySelector('h3'),sp=c.querySelector('header span');return `<button type="button" data-i="${i}">${esc(h?h.textContent:'Coluna '+(i+1))}<small>${esc(sp?sp.textContent.split('·')[0].trim():'')}</small></button>`}).join('');
+  b.before(nav);
+  const x0=()=>cols[0].offsetLeft;
+  const ativa=()=>{const x=b.scrollLeft;let best=0,d=1e9;cols.forEach((c,i)=>{const dd=Math.abs(c.offsetLeft-x0()-x);if(dd<d){d=dd;best=i}});nav.querySelectorAll('button').forEach((t,i)=>t.classList.toggle('on',i===best));const on=nav.children[best];if(on)nav.scrollTo({left:on.offsetLeft-nav.clientWidth/2+on.clientWidth/2,behavior:'smooth'})};
+  nav.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;b.scrollTo({left:cols[+t.dataset.i].offsetLeft-x0(),behavior:'smooth'})});
+  let tm;b.addEventListener('scroll',()=>{boardPos[k]=b.scrollLeft;clearTimeout(tm);tm=setTimeout(ativa,80)},{passive:true});ativa();
+})}
+setTimeout(()=>{try{ajustarQuadros()}catch(e){}},0);
 }
 </script>
 </body>

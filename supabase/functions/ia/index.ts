@@ -41,7 +41,25 @@ const PROV: Record<string, Prov> = {
   anthropic: { nome: "Anthropic Claude", tipo: "anthropic", base: "https://api.anthropic.com/v1", env: "ANTHROPIC_API_KEY", gratis: false, site: "https://console.anthropic.com/settings/keys" },
   openai: { nome: "OpenAI", tipo: "openai", base: "https://api.openai.com/v1", env: "OPENAI_API_KEY", gratis: false, site: "https://platform.openai.com/api-keys" },
   litellm: { nome: "LiteLLM (proxy próprio)", tipo: "openai", env: "LITELLM_API_KEY", gratis: false, site: "https://docs.litellm.ai/docs/simple_proxy" },
+  cerebras: { nome: "Cerebras", tipo: "openai", base: "https://api.cerebras.ai/v1", env: "CEREBRAS_API_KEY", gratis: true, site: "https://cloud.cerebras.ai" },
+  mistral: { nome: "Mistral", tipo: "openai", base: "https://api.mistral.ai/v1", env: "MISTRAL_API_KEY", gratis: true, site: "https://console.mistral.ai/api-keys" },
+  github: { nome: "GitHub Models", tipo: "openai", base: "https://models.github.ai/inference", env: "GITHUB_MODELS_TOKEN", gratis: true, site: "https://github.com/settings/personal-access-tokens/new" },
+  nvidia: { nome: "NVIDIA NIM", tipo: "openai", base: "https://integrate.api.nvidia.com/v1", env: "NVIDIA_API_KEY", gratis: true, site: "https://build.nvidia.com/settings/api-keys" },
+  sambanova: { nome: "SambaNova", tipo: "openai", base: "https://api.sambanova.ai/v1", env: "SAMBANOVA_API_KEY", gratis: true, site: "https://cloud.sambanova.ai/apis" },
+  cohere: { nome: "Cohere", tipo: "openai", base: "https://api.cohere.ai/compatibility/v1", env: "COHERE_API_KEY", gratis: true, site: "https://dashboard.cohere.com/api-keys" },
+  cloudflare: { nome: "Cloudflare Workers AI", tipo: "openai", env: "CLOUDFLARE_API_TOKEN", gratis: true, site: "https://dash.cloudflare.com/profile/api-tokens" },
 };
+// campos extras de configuração por provedor (não secretos)
+const CAMPOS: Record<string, { k: string; rot: string; re: RegExp; ex: string }[]> = {
+  litellm: [{ k: "base", rot: "URL do proxy LiteLLM (https)", re: /^https:\/\/[\w.-]+(:\d+)?(\/[\w./-]*)?$/, ex: "https://seu-litellm.onrender.com/v1" }],
+  cloudflare: [{ k: "conta", rot: "Account ID da Cloudflare (32 caracteres)", re: /^[a-f0-9]{32}$/, ex: "fica no painel da Cloudflare, lado direito" }],
+};
+function baseDe(prov: string, cfgP: any) {
+  if (prov === "litellm") return String(cfgP?.base || "").replace(/\/+$/, "");
+  if (prov === "cloudflare") return /^[a-f0-9]{32}$/.test(String(cfgP?.conta || "")) ? `https://api.cloudflare.com/client/v4/accounts/${cfgP.conta}/ai/v1` : "";
+  return PROV[prov].base || "";
+}
+const SEM_JSON_NATIVO = new Set(["openrouter", "cohere", "nvidia", "sambanova", "cloudflare", "mistral"]);
 // metadados padrão: q=qualidade, v=velocidade (1-10), r=raciocínio, ctx=contexto, in/out=US$ por 1M tokens (estimado)
 type Meta = { q: number; v: number; r?: boolean; ctx: number; in: number; out: number };
 const META: Record<string, Meta> = {
@@ -55,15 +73,28 @@ const META: Record<string, Meta> = {
   "anthropic/claude-haiku-5-5": { q: 8, v: 8, ctx: 200000, in: 1, out: 5 },
   "anthropic/claude-sonnet-5-5": { q: 10, v: 5, r: true, ctx: 200000, in: 3, out: 15 },
   "openai/gpt-5-mini": { q: 8, v: 6, r: true, ctx: 400000, in: 0.25, out: 2 },
+  "cerebras/gpt-oss-120b": { q: 7, v: 10, r: true, ctx: 64000, in: 0.35, out: 0.75 },
+  "cerebras/llama3.1-8b": { q: 5, v: 10, ctx: 8000, in: 0.1, out: 0.1 },
+  "mistral/mistral-small-latest": { q: 7, v: 8, ctx: 128000, in: 0.1, out: 0.3 },
+  "mistral/mistral-medium-latest": { q: 8, v: 7, ctx: 128000, in: 0.4, out: 2 },
+  "mistral/mistral-large-latest": { q: 9, v: 5, r: true, ctx: 128000, in: 2, out: 6 },
+  "github/openai/gpt-4.1-mini": { q: 8, v: 7, ctx: 128000, in: 0.4, out: 1.6 },
+  "github/openai/gpt-4.1": { q: 9, v: 6, ctx: 128000, in: 2, out: 8 },
+  "nvidia/meta/llama-3.3-70b-instruct": { q: 7, v: 6, ctx: 128000, in: 0, out: 0 },
+  "sambanova/Meta-Llama-3.3-70B-Instruct": { q: 7, v: 8, ctx: 128000, in: 0.6, out: 1.2 },
+  "cohere/command-a-03-2025": { q: 8, v: 6, ctx: 256000, in: 2.5, out: 10 },
+  "cloudflare/@cf/meta/llama-3.3-70b-instruct-fp8-fast": { q: 7, v: 7, ctx: 24000, in: 0.29, out: 2.25 },
 };
 const TAREFAS = ["rapida", "conversa", "complexa", "experimentar"] as const;
 const CFG_PADRAO = {
-  provedores: { groq: { ativo: true, gratis: true }, gemini: { ativo: true, gratis: true }, openrouter: { ativo: true, gratis: false }, anthropic: { ativo: true, gratis: false }, openai: { ativo: false, gratis: false }, litellm: { ativo: false, gratis: false, base: "" } } as Record<string, any>,
+  versao: 2,
+  provedores: { groq: { ativo: true, gratis: true }, gemini: { ativo: true, gratis: true }, openrouter: { ativo: true, gratis: false }, anthropic: { ativo: true, gratis: false }, openai: { ativo: false, gratis: false }, litellm: { ativo: false, gratis: false, base: "" },
+    cerebras: { ativo: true, gratis: true }, mistral: { ativo: true, gratis: true }, github: { ativo: true, gratis: true }, nvidia: { ativo: true, gratis: true }, sambanova: { ativo: true, gratis: true }, cohere: { ativo: true, gratis: true }, cloudflare: { ativo: true, gratis: true, conta: "" } } as Record<string, any>,
   regras: {
-    rapida: { modo: "auto", modelos: ["groq/openai/gpt-oss-20b", "gemini/gemini-flash-lite-latest", "groq/openai/gpt-oss-120b", "openrouter/openrouter/free", "gemini/gemini-flash-latest"] },
-    conversa: { modo: "auto", modelos: ["gemini/gemini-flash-latest", "groq/openai/gpt-oss-120b", "anthropic/claude-haiku-5-5", "gemini/gemini-flash-lite-latest", "openrouter/openrouter/free"] },
-    complexa: { modo: "auto", modelos: ["anthropic/claude-sonnet-5-5", "gemini/gemini-flash-latest", "groq/openai/gpt-oss-120b", "gemini/gemini-pro-latest", "gemini/gemini-flash-lite-latest", "openrouter/openrouter/free"] },
-    experimentar: { modo: "ordem", modelos: ["openrouter/openrouter/free", "groq/openai/gpt-oss-20b", "gemini/gemini-flash-lite-latest"] },
+    rapida: { modo: "auto", modelos: ["groq/openai/gpt-oss-20b", "cerebras/gpt-oss-120b", "gemini/gemini-flash-lite-latest", "mistral/mistral-small-latest", "groq/openai/gpt-oss-120b", "cloudflare/@cf/meta/llama-3.3-70b-instruct-fp8-fast", "openrouter/openrouter/free", "gemini/gemini-flash-latest"] },
+    conversa: { modo: "auto", modelos: ["gemini/gemini-flash-latest", "mistral/mistral-medium-latest", "github/openai/gpt-4.1-mini", "groq/openai/gpt-oss-120b", "cerebras/gpt-oss-120b", "anthropic/claude-haiku-5-5", "sambanova/Meta-Llama-3.3-70B-Instruct", "gemini/gemini-flash-lite-latest", "openrouter/openrouter/free"] },
+    complexa: { modo: "auto", modelos: ["anthropic/claude-sonnet-5-5", "github/openai/gpt-4.1", "mistral/mistral-large-latest", "gemini/gemini-flash-latest", "cohere/command-a-03-2025", "groq/openai/gpt-oss-120b", "gemini/gemini-pro-latest", "nvidia/meta/llama-3.3-70b-instruct", "gemini/gemini-flash-lite-latest", "openrouter/openrouter/free"] },
+    experimentar: { modo: "ordem", modelos: ["openrouter/openrouter/free", "nvidia/meta/llama-3.3-70b-instruct", "sambanova/Meta-Llama-3.3-70B-Instruct", "cohere/command-a-03-2025", "groq/openai/gpt-oss-20b", "gemini/gemini-flash-lite-latest"] },
   } as Record<string, { modo: string; modelos: string[] }>,
   limites: { diaReq: 1500, mesReq: 30000, diaUSD: 1, mesUSD: 10, alertaPct: 80, bloquear: "pagos", porMinuto: 40 },
   maxTentativas: 3,
@@ -71,11 +102,17 @@ const CFG_PADRAO = {
 const PESOS: Record<string, { q: number; v: number; c: number; g: number; r: number }> = {
   rapida: { q: 1, v: 3, c: 2, g: 3, r: 0 }, conversa: { q: 3, v: 1.5, c: 1, g: 2, r: 0.5 }, complexa: { q: 4, v: 0.5, c: 0.5, g: 1, r: 2 }, experimentar: { q: 1, v: 1, c: 3, g: 5, r: 0 },
 };
+const OLD_V1 = new Set<string>(); // modelos da versão 1 que o usuário pode ter removido de propósito
+["groq/openai/gpt-oss-20b", "gemini/gemini-flash-lite-latest", "groq/openai/gpt-oss-120b", "openrouter/openrouter/free", "gemini/gemini-flash-latest", "anthropic/claude-haiku-5-5", "anthropic/claude-sonnet-5-5", "gemini/gemini-pro-latest"].forEach((m) => OLD_V1.add(m));
 function mesclar(cfg: any) {
   const c = JSON.parse(JSON.stringify(CFG_PADRAO));
   if (cfg && typeof cfg === "object") {
     for (const p of Object.keys(c.provedores)) Object.assign(c.provedores[p], cfg.provedores?.[p] || {});
-    for (const t of TAREFAS) if (cfg.regras?.[t]?.modelos?.length) c.regras[t] = { modo: cfg.regras[t].modo === "ordem" ? "ordem" : "auto", modelos: cfg.regras[t].modelos.map(String).slice(0, 15) };
+    for (const t of TAREFAS) if (cfg.regras?.[t]?.modelos?.length) {
+      const L = cfg.regras[t].modelos.map(String);
+      if ((Number(cfg.versao) || 1) < CFG_PADRAO.versao) for (const m of CFG_PADRAO.regras[t].modelos) if (!L.includes(m) && !OLD_V1.has(m)) L.push(m);
+      c.regras[t] = { modo: cfg.regras[t].modo === "ordem" ? "ordem" : "auto", modelos: L.slice(0, 20) };
+    }
     Object.assign(c.limites, cfg.limites || {});
     if (cfg.maxTentativas) c.maxTentativas = Math.max(1, Math.min(5, Number(cfg.maxTentativas) || 3));
   }
@@ -144,15 +181,16 @@ async function chamar(prov: string, modelo: string, chave: string, cfgP: any, sy
       return { ok: true, text, tokIn: j.usage?.input_tokens || 0, tokOut: j.usage?.output_tokens || 0, erro: text ? "" : "resposta vazia" };
     }
     // OpenAI-compatível: Groq, OpenRouter, OpenAI, LiteLLM
-    const base = prov === "litellm" ? String(cfgP.base || "").replace(/\/+$/, "") : P.base!;
-    if (!/^https:\/\//.test(base)) return { ok: false, status: 0, erro: "URL do proxy LiteLLM não configurada (precisa ser https)" };
+    const base = baseDe(prov, cfgP);
+    if (!/^https:\/\//.test(base)) return { ok: false, status: 0, erro: prov === "cloudflare" ? "Account ID da Cloudflare não configurado" : "URL do proxy LiteLLM não configurada (precisa ser https)" };
     const body: Record<string, unknown> = { model: modelo, messages: msgsOpenAI(system, msgs) };
     if (prov === "openai") body.max_completion_tokens = max; else { body.max_tokens = max; body.temperature = 0.7; }
-    if (json && prov !== "openrouter") body.response_format = { type: "json_object" };
-    if (prov === "groq" && modelo.includes("gpt-oss")) body.reasoning_effort = tarefa === "complexa" ? "medium" : "low";
+    if (json && !SEM_JSON_NATIVO.has(prov)) body.response_format = { type: "json_object" };
+    if ((prov === "groq" || prov === "cerebras") && modelo.includes("gpt-oss")) body.reasoning_effort = tarefa === "complexa" ? "medium" : "low";
     if (prov === "openrouter") body.usage = { include: true };
     const hd: Record<string, string> = { "Content-Type": "application/json", Authorization: "Bearer " + chave };
     if (prov === "openrouter") { hd["HTTP-Referer"] = "https://kauanaraujo698-code.github.io/criararaujo-crm/"; hd["X-Title"] = "Criar Araujo CRM"; }
+    if (prov === "github") { hd.Accept = "application/vnd.github+json"; hd["X-GitHub-Api-Version"] = "2022-11-28"; }
     const r = await fetch(`${base}/chat/completions`, { method: "POST", headers: hd, body: JSON.stringify(body), signal: ctl });
     const j = await r.json().catch(() => ({}));
     const lim: Record<string, string> = {}; for (const k of ["x-ratelimit-remaining-requests", "x-ratelimit-remaining-tokens", "x-ratelimit-limit-requests"]) { const v = r.headers.get(k); if (v) lim[k.replace("x-ratelimit-", "")] = v; }
@@ -175,7 +213,26 @@ async function catalogo(prov: string, chave: string, cfgP: any) {
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error?.message || "HTTP " + r.status);
     return (j.data || []).map((m: any) => ({ id: m.id, ctx: 200000 }));
   }
-  const base = prov === "litellm" ? String(cfgP.base || "").replace(/\/+$/, "") : P.base!;
+  if (prov === "github") {
+    const r = await fetch("https://models.github.ai/catalog/models", { headers: { Authorization: "Bearer " + chave, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" }, signal: AbortSignal.timeout(20000) });
+    const j = await r.json().catch(() => ([])); if (!r.ok) throw new Error((j as any).message || "HTTP " + r.status);
+    // o catálogo é público; valida o token com uma chamada mínima
+    const t = await fetch("https://models.github.ai/inference/chat/completions", { method: "POST", headers: { Authorization: "Bearer " + chave, "Content-Type": "application/json", Accept: "application/vnd.github+json" }, body: JSON.stringify({ model: "openai/gpt-4.1-mini", messages: [{ role: "user", content: "ok" }], max_tokens: 1 }), signal: AbortSignal.timeout(20000) });
+    if (t.status === 401 || t.status === 403) throw new Error("token sem permissão (precisa do escopo Models: read)");
+    return (Array.isArray(j) ? j : (j as any).data || []).map((m: any) => ({ id: m.id, ctx: m.limits?.max_input_tokens || 128000 }));
+  }
+  if (prov === "cohere") {
+    const r = await fetch("https://api.cohere.ai/v1/models?endpoint=chat", { headers: { Authorization: "Bearer " + chave }, signal: AbortSignal.timeout(20000) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.message || "HTTP " + r.status);
+    return (j.models || []).map((m: any) => ({ id: m.name, ctx: m.context_length || 128000 }));
+  }
+  if (prov === "cloudflare") {
+    const base = baseDe(prov, cfgP); if (!base) throw new Error("informe o Account ID da Cloudflare");
+    const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${cfgP.conta}/ai/models/search?task=Text%20Generation&per_page=100`, { headers: { Authorization: "Bearer " + chave }, signal: AbortSignal.timeout(20000) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.errors?.[0]?.message || "HTTP " + r.status);
+    return (j.result || []).map((m: any) => ({ id: m.name, ctx: 24000 }));
+  }
+  const base = baseDe(prov, cfgP);
   const r = await fetch(`${base}/models`, { headers: { Authorization: "Bearer " + chave }, signal: AbortSignal.timeout(20000) });
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error?.message || "HTTP " + r.status);
   let L = (j.data || []).map((m: any) => {
@@ -354,7 +411,7 @@ async function painel(user: string) {
   const agora = new Date();
   const provedores = Object.entries(PROV).map(([id, P]) => {
     const pausa = est.cooldown?.["prov:" + id]; const pausado = pausa && new Date(pausa.ate) > agora ? pausa : null;
-    return { id, nome: P.nome, site: P.site, ativo: !!cfg.provedores[id]?.ativo, gratis: !!cfg.provedores[id]?.gratis, base: id === "litellm" ? cfg.provedores[id]?.base || "" : undefined, diaReq: cfg.provedores[id]?.diaReq || 0, temChave: !!ch[id], origem: ch[id]?.origem || "", fim: ch[id] ? "…" + ch[id].fim : "", modelos: cat[id]?.modelos || [], totalCatalogo: cat[id]?.total || (cat[id]?.modelos || []).length, catalogoEm: cat[id]?.em || "", status: !ch[id] ? "sem chave" : !cfg.provedores[id]?.ativo ? "desativado" : pausado ? "pausado: " + pausado.erro : cat[id]?.erro ? "erro: " + cat[id].erro : "ok", limites: est.limites?.[id] || null };
+    return { id, nome: P.nome, site: P.site, ativo: !!cfg.provedores[id]?.ativo, gratis: !!cfg.provedores[id]?.gratis, campos: (CAMPOS[id] || []).map((c) => ({ k: c.k, rot: c.rot, ex: c.ex, v: cfg.provedores[id]?.[c.k] || "" })), diaReq: cfg.provedores[id]?.diaReq || 0, temChave: !!ch[id], origem: ch[id]?.origem || "", fim: ch[id] ? "…" + ch[id].fim : "", modelos: cat[id]?.modelos || [], totalCatalogo: cat[id]?.total || (cat[id]?.modelos || []).length, catalogoEm: cat[id]?.em || "", status: !ch[id] ? "sem chave" : !cfg.provedores[id]?.ativo ? "desativado" : pausado ? "pausado: " + pausado.erro : cat[id]?.erro ? "erro: " + cat[id].erro : "ok", limites: est.limites?.[id] || null };
   });
   const cooldown = Object.entries(est.cooldown || {}).filter(([, v]: any) => new Date(v.ate) > agora).map(([k, v]: any) => ({ alvo: k, ...v }));
   return { cfg, provedores, uso: Object.fromEntries(uso.map((u) => [u.id, u.data])), hoje: "d_" + hojeBR(), mes: "m_" + hojeBR().slice(0, 7), logs, alertas: est.alertas || [], cooldown, meta: META, tarefas: TAREFAS };
@@ -378,7 +435,8 @@ async function atualizarCatalogo(user: string, so?: string) {
 function validarCfg(c: any) {
   const out = mesclar(c); const ok = (m: string) => /^[a-z]+\/[\w.:\/-]{2,120}$/.test(m) && !!PROV[m.split("/")[0]];
   for (const t of TAREFAS) out.regras[t].modelos = out.regras[t].modelos.filter(ok);
-  for (const p of Object.keys(out.provedores)) { const x = out.provedores[p]; out.provedores[p] = { ativo: !!x.ativo, gratis: !!x.gratis, diaReq: Math.max(0, Number(x.diaReq) || 0), ...(p === "litellm" ? { base: /^https:\/\/[\w.-]+(:\d+)?(\/[\w./-]*)?$/.test(String(x.base || "")) ? String(x.base) : "" } : {}) }; }
+  for (const p of Object.keys(out.provedores)) { const x = out.provedores[p]; const ext: Record<string, string> = {}; for (const c of CAMPOS[p] || []) ext[c.k] = c.re.test(String(x[c.k] || "")) ? String(x[c.k]) : ""; out.provedores[p] = { ativo: !!x.ativo, gratis: !!x.gratis, diaReq: Math.max(0, Number(x.diaReq) || 0), ...ext }; }
+  out.versao = CFG_PADRAO.versao;
   const L = out.limites; for (const k of ["diaReq", "mesReq", "diaUSD", "mesUSD", "alertaPct", "porMinuto"]) L[k] = Math.max(0, Number(L[k]) || 0);
   L.porMinuto = Math.min(Math.max(L.porMinuto || 40, 1), 300); L.alertaPct = Math.min(L.alertaPct || 80, 100);
   if (!["pagos", "tudo", "nao"].includes(L.bloquear)) L.bloquear = "pagos";
@@ -417,10 +475,11 @@ Deno.serve(async (req) => {
       const v = String(corpo.chave || "").trim();
       if (v.length < 16 || v.length > 400 || /\s/.test(v)) return json({ error: "Chave em formato inválido." }, 400);
       const cfg = mesclar((await ler(user, "ia_cfg", "&id=eq.cfg"))[0]?.data);
-      if (p === "litellm" && corpo.base) cfg.provedores.litellm.base = String(corpo.base);
+      const extra = corpo.extra && typeof corpo.extra === "object" ? corpo.extra : (corpo.base ? { base: corpo.base } : {});
+      for (const c of CAMPOS[p] || []) if (extra[c.k] !== undefined) { const v = String(extra[c.k]).trim(); if (!c.re.test(v)) return json({ error: c.rot + " inválido." }, 400); cfg.provedores[p][c.k] = v; }
       try { await catalogo(p, v, cfg.provedores[p]); } catch (e) { return json({ error: "A chave não funcionou: " + ocultar((e as Error).message).slice(0, 160) }, 400); }
       priv[p] = await cifrar(v); await gravar(user, "ia_priv", "chaves", priv);
-      if (p === "litellm" && corpo.base) await gravar(user, "ia_cfg", "cfg", validarCfg(cfg));
+      if ((CAMPOS[p] || []).some((c) => extra[c.k] !== undefined)) await gravar(user, "ia_cfg", "cfg", validarCfg(cfg));
       const res = await atualizarCatalogo(user, p);
       return json({ ok: true, catalogo: res[p] });
     }
