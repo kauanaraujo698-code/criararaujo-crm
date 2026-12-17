@@ -2265,7 +2265,7 @@ const AG_PAD={autoBusca:false,nichos:'',cidades:'Campinas',minFila:10,ativo:fals
 const agCfg=()=>({...AG_PAD,...(S.config.agente||{})});
 const ag={fila:[],rasc:[],est:{},chats:[],ok:false,busy:false,log:''};
 async function agCarregar(){if(!iaServidor())return;const {data}=await sb.from('registros').select('col,id,data').in('col',['ag_fila','ag_rasc','ag_estado']);
-  const D=(data||[]).map(r=>({...r.data,id:r.id,_c:r.col}));ag.fila=D.filter(x=>x._c==='ag_fila').sort((a,b)=>String(b.criado).localeCompare(String(a.criado)));ag.rasc=D.filter(x=>x._c==='ag_rasc');ag.est=D.find(x=>x._c==='ag_estado')||{};
+  const D=(data||[]).map(r=>({...r.data,id:r.id,_c:r.col}));ag.fila=D.filter(x=>x._c==='ag_fila').sort((a,b)=>String(b.criado).localeCompare(String(a.criado)));ag.rasc=D.filter(x=>x._c==='ag_rasc');ag.est=D.find(x=>x._c==='ag_estado'&&x.id==='estado')||{};ag.ult=D.find(x=>x._c==='ag_estado'&&x.id==='ultimo')||{};ag.busca=D.find(x=>x._c==='ag_estado'&&x.id==='busca')||{};
   await waChats();ag.ok=true;render()}
 const AG_EST={ativo:['Conversando','pri'],agendado:['Agendado','ok'],humano:['Precisa de você','bad'],pausado:['Pausado',''],parado:['Encerrado','']};
 function agTexto(nome,nicho){const n=MODS_NICHO[nicho]?nicho:Object.keys(MODS_NICHO)[0];return modTxt(n,'pros').replace(/\{nome\}/g,pNome(nome)||nome)}
@@ -2278,7 +2278,8 @@ function vAgente(){if(!iaServidor())return `<div class="hd"><div><h2>Agente de p
   return `<div class="hd"><div><h2>Agente de prospecção</h2><p>Chama os leads da fila com intervalo aleatório, conversa e marca ${c.tipo==='ligacao'?'a ligação':'a reunião'} na sua agenda. Se perguntarem, ele diz que é o assistente virtual da sua equipe.</p></div>
    <div class="bar"><button class="btn g" data-act="ag-rodar">Rodar agora</button><button class="btn ${c.ativo?'':'g'}" data-act="ag-onoff">${c.ativo?'● Ligado':'○ Desligado'}</button></div></div>
   <div class="pn"><div class="rtot"><div><small>Primeiros contatos hoje</small><b>${env}/${c.limite}</b></div><div><small>Na fila</small><b>${pronto.length}</b><small class="mu">próximo envio: ${c.ativo?esc(prox):'—'}</small></div><div class="dest"><small>Para você aprovar</small><b>${aprovar.length+ag.rasc.length}</b></div><div><small>Agendados</small><b>${CH.filter(x=>x.agente==='agendado').length}</b></div></div>
-  <p class="sm mu" style="margin:10px 0 0">Modo: <b>${c.modo==='auto'?'automático':'aprovar antes de enviar'}</b> · ${esc(c.hIni)}–${esc(c.hFim)} em dias úteis · intervalo de ${c.dMin} a ${c.dMax} min${ag.log?' · última execução: '+esc(ag.log):''}</p></div>
+  <p class="sm" style="margin:10px 0 0">${ag.ult&&ag.ult.em?`🟢 Última execução às <b>${esc(new Date(ag.ult.em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))}</b>: ${esc((ag.ult.log||[]).join(' · ')||'nada novo')}`:'Aguardando a primeira execução (roda a cada 3 min).'}${ag.busca&&ag.busca.ultima?` · última busca de leads às ${esc(new Date(ag.busca.ultima).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))}`:''}</p>
+  <p class="sm mu" style="margin:6px 0 0">Modo: <b>${c.modo==='auto'?'automático':'aprovar antes de enviar'}</b> · ${esc(c.hIni)}–${esc(c.hFim)} em dias úteis · intervalo de ${c.dMin} a ${c.dMax} min${ag.log?' · última execução: '+esc(ag.log):''}</p></div>
   ${ag.rasc.length?`<div class="pn" style="margin-top:14px"><h3>Respostas para aprovar</h3><div class="bar" style="margin:-4px 0 8px"><button class="btn g s" data-act="ag-selall" data-k="agsr">Selecionar todas</button><button class="btn g s" data-act="ag-rmsel" data-k="r">Remover selecionadas</button><button class="btn g s" data-act="ag-rmall" data-k="r">Remover todas</button></div>${ag.rasc.map(r=>`<div class="agr"><div class="sm mu"><input type="checkbox" class="agsr" value="${esc(r.id)}" style="width:auto;min-height:0;margin-right:6px;vertical-align:middle"><b style="color:var(--ink)">${esc(r.nome||r.chatId)}</b> escreveu: “${esc(r.lead||'')}”</div>
      <textarea id="agr_${esc(r.id)}" style="min-height:90px">${esc((r.partes||[]).join('\n\n'))}</textarea>
      ${r.acao!=='continuar'?`<div class="sm" style="margin-top:4px">Ação ao enviar: <b>${r.acao==='agendar'?'marcar '+esc(r.slotTxt):r.acao==='humano'?'passar para você':'encerrar conversa'}</b></div>`:''}
@@ -2344,7 +2345,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
 });
 
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.chg==='ag-wa'&&wa.atual)waSalvarChat(wa.atual,{agente:e.target.value,agRasc:false})});
-window.addEventListener('hashchange',()=>{if(rota()==='agente')agCarregar()});
+window.addEventListener('hashchange',()=>{if(rota()==='agente')agCarregar()});setInterval(()=>{if(rota()==='agente'&&!document.hidden&&!$('#ov').classList.contains('on')&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)))agCarregar()},60000);
 
 const AG_MAPA={'Hamburguerias':'Hamburguerias e lanchonetes','Lanchonetes':'Hamburguerias e lanchonetes','Imobiliárias':'Imobiliárias','Barbearias':'Barbearias e salões de beleza','Docerias e confeitarias':'Cafés e padarias','Padarias':'Cafés e padarias','Clínicas odontológicas':'Dentistas','Clínicas de estética':'Clínicas de estética'};
 async function agBuscaMapa(nicho,cidade,qtd){const alvo=AG_MAPA[nicho]||(NICHOS.find(n=>semAc(n[0]).toLowerCase().includes(semAc(nicho).toLowerCase().slice(0,6)))||[])[0];

@@ -292,12 +292,13 @@ Deno.serve(async (req) => {
     }
     if (!cfg.ativo) return json({ ok: true, log: ["agente desligado"] });
     const { hm, util } = agoraBR();
-    if (!util || hm < (cfg.hIni || "09:00") || hm >= (cfg.hFim || "18:00")) return json({ ok: true, log: ["fora do horário"] });
+    if (!util || hm < (cfg.hIni || "09:00") || hm >= (cfg.hFim || "18:00")) { await gravar("ag_estado", "ultimo", { em: new Date().toISOString(), log: ["fora do horário (" + (cfg.hIni || "09:00") + "–" + (cfg.hFim || "18:00") + ", dias úteis)"] }); return json({ ok: true, log: ["fora do horário"] }); }
     const agenda = (await ler("agenda")).filter((e) => e.data && e.data.data);
     const chats = (await ler("wa_chats", "&data->>agente=eq.ativo")).filter((c) => c.data.ultimaDe === "contato" && String(c.data.ultimaEm || "") > String(c.data.agVisto || "") && !c.data.agRasc && Date.now() - new Date(c.data.ultimaEm).getTime() > 75000);
     for (const ch of chats.slice(0, 3)) { try { await responder(cfg, emp, ch, agenda, log); } catch (e) { log.push("falha " + ch.id + ": " + (e as Error).message); } }
     await primeiroContato(cfg, log);
     await buscaAutomatica(cfgRow, log);
+    await gravar("ag_estado", "ultimo", { em: new Date().toISOString(), log: log.slice(0, 6) });
     return json({ ok: true, log });
   } catch (e) {
     return json({ error: String((e as Error)?.message || e) }, 500);

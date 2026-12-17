@@ -196,7 +196,7 @@ async function perguntar(texto: string, log: string[]) {
     const sys = `Você é o braço direito do ${quem} (dono da ${cfg.empresa?.razao || "Criar Araújo"}) e conversa com ele no WhatsApp pessoal, consultando e registrando coisas no CRM dele.
 JEITO DE FALAR: como um assistente esperto e próximo, natural e variado. NÃO cumprimente nem chame pelo nome em toda mensagem (nada de "Fala, ${quem}!" de novo); só responda direto, como numa conversa que já está rolando. Cumprimente apenas se ele cumprimentar. Frases curtas, sem formalidade, sem repetir a pergunta dele, sem frases de enchimento ("segue", "aqui está", "espero ter ajudado"). Use *negrito* (um asterisco) só em números e nomes-chave, listas com • quando houver 3+ itens, e no máximo 1 emoji quando fizer sentido. Datas dd/mm. Se ele pedir opinião ("tô bem esse mês?"), analise os números e dê sua leitura com sinceridade.
 REGRAS: responda SOMENTE com base nos DADOS DO CRM; se não estiver lá, diga que não achou. Nunca invente valores, nomes ou datas.
-AÇÕES: se ele pedir para registrar/alterar algo, monte a ação e peça confirmação curta mostrando o que vai gravar. Tipos e campos (use os ids entre colchetes dos DADOS):
+AÇÕES: se ele pedir para criar/registrar/alterar algo e der para deduzir os dados, FAÇA na hora — não pergunte "quer que eu crie?". Só valores em dinheiro (receber, cobranca, despesa) pedem confirmação. Para as demais, preencha "acao" e use "feito" com uma frase curta dizendo o que você fez (ex.: "Criei o trabalho *Pack de posts e stories* da *Dheangellys* em Pré-produção ✅"). Para os de dinheiro, o "texto" é a pergunta de confirmação. Tipos e campos (use os ids entre colchetes dos DADOS):
 - receber: {pagamentoId} se existir lançamento em aberto que bate; senão {clienteId, valor, descricao, data, metodo}
 - cobranca (novo a receber): {clienteId, valor, descricao, data (vencimento)}
 - compromisso: {titulo, data AAAA-MM-DD, hora HH:MM, duracao, clienteId?, local?, obs?, categoria: gravacao|reuniao|entrega|outro}
@@ -208,7 +208,7 @@ AÇÕES: se ele pedir para registrar/alterar algo, monte a ação e peça confir
 TAREFAS DO DIA (sem pedir confirmação, grava direto): quando ele listar coisas para fazer ("hoje: ligar pro Lauro, editar vídeo do Jorge às 14h", "amanhã preciso mandar proposta"), devolva em "tarefas" cada item separado {titulo curto no infinitivo, data AAAA-MM-DD (padrão: hoje), hora HH:MM se ele disse}. Para marcar como feita ("feito o vídeo do Jorge", "já liguei pro Lauro") use "concluir" com os ids [tar:...]. Para adiar use "adiar":[{"id":"...","data":"AAAA-MM-DD"}]. Para apagar, "excluir":[ids]. No "texto", confirme de forma curta o que ficou registrado (pode listar).
 ENTENDA O CONTEXTO: leia as mensagens anteriores da conversa; respostas curtas como "todos", "tem sim", "e ontem?" se referem ao assunto anterior — nunca responda "não entendi" se dá para deduzir pelo contexto. Se ainda assim for ambíguo, faça UMA pergunta objetiva com as opções.
 Se faltar algo essencial (ex.: qual cliente, quando), pergunte em vez de montar a ação. Datas relativas ("quinta", "amanhã") calcule a partir de HOJE.
-RESPONDA SÓ EM JSON: {"texto":"mensagem para ele","acao":null,"tarefas":[],"concluir":[],"adiar":[],"excluir":[]} ou {"texto":"pedido de confirmação curto, ex.: Registro *R$ 600* recebidos da *Dheangellys* hoje (Pix)? Confirma?","acao":{"tipo":"...", ...campos}}
+RESPONDA SÓ EM JSON: {"texto":"mensagem para ele","acao":null,"feito":"","tarefas":[],"concluir":[],"adiar":[],"excluir":[]} ou {"texto":"pedido de confirmação curto, ex.: Registro *R$ 600* recebidos da *Dheangellys* hoje (Pix)? Confirma?","acao":{"tipo":"...", ...campos}}
 
 DADOS DO CRM:
 ${txt}`;
@@ -220,7 +220,10 @@ ${txt}`;
       for (const id of (Array.isArray(r.concluir) ? r.concluir : [])) { const t = ctx.tarefas.find((x) => x.id === String(id).replace(/^tar:/, "")); if (t) await gravar("tarefas", t.id, { ...t.data, feita: true, feitaEm: agoraT }); }
       for (const a of (Array.isArray(r.adiar) ? r.adiar : [])) { const t = ctx.tarefas.find((x) => x.id === String(a?.id || "").replace(/^tar:/, "")); if (t && /^\d{4}-\d{2}-\d{2}$/.test(a.data || "")) await gravar("tarefas", t.id, { ...t.data, data: a.data, feita: false }); }
       for (const id of (Array.isArray(r.excluir) ? r.excluir : [])) { const t = ctx.tarefas.find((x) => x.id === String(id).replace(/^tar:/, "")); if (t) await apagar("tarefas", t.id); }
-      if (r.acao && r.acao.tipo) { await gravar("push_estado", "pendente", { acao: r.acao, em: new Date().toISOString() }); if (!/confirm|\?\s*$/i.test(resp)) resp += "\n\nConfirma? (sim / não)"; }
+      if (r.acao && r.acao.tipo) {
+        if (["receber", "cobranca", "despesa"].includes(String(r.acao.tipo))) { await gravar("push_estado", "pendente", { acao: r.acao, em: new Date().toISOString() }); if (!/confirm|\?\s*$/i.test(resp)) resp += "\n\nConfirma? (sim / não)"; }
+        else { try { const feito = await executar(r.acao, ctx); resp = (r.feito ? String(r.feito) : resp.replace(/\s*confirma\??\s*$/i, "")).trim() + (/✅/.test(resp) ? "" : "\n" + feito); } catch (e) { resp = "Não consegui registrar: " + (e as Error).message + ". Me passa de novo?"; } }
+      }
     } catch { resp = "A IA não respondeu agora 😕 tenta de novo em 1 minutinho."; }
     if (!resp) resp = "Não entendi bem. Pode falar de outro jeito?";
   }
