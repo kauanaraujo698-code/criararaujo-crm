@@ -94,7 +94,7 @@ function classificar(system: string, msgs: { role: string; content: string }[], 
   const tudo = (system + "\n" + msgs.map((m) => m.content).join("\n"));
   const t = ult.toLowerCase();
   const INT: [string, RegExp][] = [
-    ["saudação", /^(oi|olá|ola|bom dia|boa tarde|boa noite|e a[ií]|opa|tudo bem)\b[\s!?.]*$/],
+    ["saudação", /^(oi+|olá|ola|bom dia|boa tarde|boa noite|e a[ií]|opa|eae|tudo bem|tudo bom)([\s,!?.]+(tudo bem|tudo bom|td bem|como vai|como est[aá]))*[\s,!?.]*$/],
     ["agendamento", /\b(agend|marcar|reuni[ãa]o|hor[áa]rio|amanh[ãa]|semana que vem|liga[çc][ãa]o)/],
     ["orçamento", /\b(pre[çc]o|valor|or[çc]amento|quanto custa|proposta|pacote)/],
     ["reclamação", /\b(reclama|insatisfeit|demor|problema|errad|cancel|péssim|pessim)/],
@@ -263,6 +263,7 @@ async function orquestrar(user: string, corpo: Record<string, any>, origem: stri
   const formato = corpo.formato === "json" ? "json" : "";
   const max = Math.max(256, Math.min(Number(corpo.max) || 4000, 8192));
   let system = String(corpo.system || "").slice(0, 120000);
+  const sysOriginal = system;
   // contexto do cliente (somente do mesmo usuário)
   if (corpo.clienteId && /^[\w-]{1,80}$/.test(String(corpo.clienteId))) {
     const c = (await ler(user, "clientes", `&id=eq.${encodeURIComponent(String(corpo.clienteId))}`))[0];
@@ -274,7 +275,7 @@ async function orquestrar(user: string, corpo: Record<string, any>, origem: stri
   if (achados.length) system += `\n\nRESULTADOS DE PESQUISA NA WEB FEITA AGORA (${new Date().toISOString().slice(0, 10)}) — use como base principal, cite quando relevante e não invente o que não estiver aqui:\n` + achados.map((a, i) => `[${i + 1}] ${a.titulo} (${a.fonte}${a.data ? ", " + a.data : ""}) — ${a.resumo} — ${a.url}`).join("\n");
   system += SEGURANCA;
   // classificação
-  const cl = classificar(system, msgs, formato, max);
+  const cl = classificar(sysOriginal, msgs, formato, max);
   let tarefa = TAREFAS.includes(corpo.tarefa) ? corpo.tarefa : cl.tarefa;
   // limites e orçamento
   const lim = cfg.limites;
