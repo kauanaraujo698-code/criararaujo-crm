@@ -133,6 +133,8 @@ main{padding:22px clamp(14px,2.4vw,32px) 60px;max-width:1400px;width:100%}
   <a href="#arquivos" data-v="arquivos"><svg viewBox="0 0 24 24"><path d="M4 4h6l2 2h8v14H4z"/></svg>Arquivos</a>
   <a href="#relatorios" data-v="relatorios"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Relatórios</a>
   <a href="#tendencias" data-v="tendencias"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Tendências IA</a>
+  <a href="#instagram" data-v="instagram"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>Instagram</a>
+  <a href="#radar" data-v="radar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>Radar Viral</a>
   <a href="#ia" data-v="ia"><svg viewBox="0 0 24 24"><path d="M12 3l2.2 5.6L20 11l-5.8 2.4L12 19l-2.2-5.6L4 11l5.8-2.4z"/></svg>Criar IA</a>
   <a href="#ajustes" data-v="ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Ajustes e backup</a>
 </nav>
@@ -487,6 +489,10 @@ td.num,.li .num{font-weight:700;font-size:15px}
 .tchk{width:24px;height:24px;flex:none;border-radius:7px;border:2px solid #3a3a3f;background:none;color:#111;font-weight:800;cursor:pointer;display:grid;place-items:center}.tchk:hover{border-color:var(--ok)}
 .tar.ok .tchk{background:var(--ok);border-color:var(--ok)}.tar.ok .tt b{text-decoration:line-through;color:var(--mu)}
 @media(max-width:600px){.tadd{flex-wrap:wrap}.tadd #tarHora{width:auto}}
+.igprev{border:1px solid var(--ln);border-radius:12px;overflow:hidden;max-width:360px;background:#0f0f10}.igph{display:flex;gap:8px;align-items:center;padding:8px 10px}.igph .wav{width:30px;height:30px;font-size:11px}.igpm{aspect-ratio:4/5;background:#1a1a1d;display:grid;place-items:center;color:var(--mu);font-size:13px;overflow:hidden}
+.watags .tag{cursor:pointer;border:1px solid var(--ln);background:none;color:var(--mu)}.watags .tag.on{background:var(--pri);color:#111;border-color:var(--pri)}
+code.cp{display:inline-block;background:#151517;border:1px solid var(--ln);border-radius:6px;padding:2px 6px;word-break:break-all;user-select:all}
+.rvt{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid #1d1d20;flex-wrap:wrap}.rvr{border-top:1px solid #1d1d20;padding:10px 0}.rvr summary{cursor:pointer}
 </style>
 <div class="ov-bg" id="ov"><div class="md" id="md" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="tbtn" hidden>Desfazer</button></div>
@@ -502,8 +508,8 @@ const pad=n=>String(n).padStart(2,'0');
 const dstr=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const hoje=()=>dstr(new Date());
 const fd=s=>s?String(s).slice(0,10).split('-').reverse().join('/'):'—';
-const COLS=['clientes','trabalhos','pagamentos','notas','arquivos','contratos','relatorios','contas','pesquisas','agenda','posts','briefings','despesas','avaliacoes','tarefas'];
-const S={tarefas:[],despesas:[],avaliacoes:[],agenda:[],posts:[],briefings:[],clientes:[],trabalhos:[],pagamentos:[],notas:[],arquivos:[],contratos:[],relatorios:[],contas:[],pesquisas:[],config:{moeda:'BRL',nome:'Criar Araújo CRM',servicos:'Produção audiovisual, Tráfego pago, Social media, Logotipo e identidade visual, Fotografia, Edição de vídeo'}};
+const COLS=['clientes','trabalhos','pagamentos','notas','arquivos','contratos','relatorios','contas','pesquisas','agenda','posts','briefings','despesas','avaliacoes','tarefas','rv_perfis','rv_pesquisas','rv_roteiros'];
+const S={rv_perfis:[],rv_pesquisas:[],rv_roteiros:[],tarefas:[],despesas:[],avaliacoes:[],agenda:[],posts:[],briefings:[],clientes:[],trabalhos:[],pagamentos:[],notas:[],arquivos:[],contratos:[],relatorios:[],contas:[],pesquisas:[],config:{moeda:'BRL',nome:'Criar Araújo CRM',servicos:'Produção audiovisual, Tráfego pago, Social media, Logotipo e identidade visual, Fotografia, Edição de vídeo'}};
 const ETAPAS=[['lead','Lead'],['contato','Contato feito'],['proposta','Proposta enviada'],['negociacao','Negociação'],['fechado','Cliente ativo'],['perdido','Perdido']];
 const ST_PAD=[['afazer','Pré-produção'],['andamento','Gravação / produção'],['revisao','Edição / revisão'],['concluido','Entregue']];
 const ST=ST_PAD.map(x=>x.slice());
@@ -1446,7 +1452,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='prForm'){e.preventDefau
 ACOES.prospectar=a=>{const n=NICHOS.find(x=>norm(x[0]).includes(norm(a.nicho||'').split(' ')[0]));if(n)prosp.nicho=n[0];else{prosp.nicho=NICHOS[NICHOS.length-1][0];prosp.termo=a.nicho||''}if(a.cidade)prosp.cidade=a.cidade;setTimeout(buscarLeads,50);return {txt:'Prospecção iniciada: '+(a.nicho||prosp.nicho)+' em '+prosp.cidade,go:'prospeccao'}};
 
 /* ================= MENU DO CELULAR ================= */
-const MAIS=[['hoje','Hoje'],['agenda','Agenda'],['posts','Calendário de posts'],['funil','Funil de vendas'],['kanban','Kanban'],['prospeccao','Prospecção'],['pagamentos','Pagamentos'],['lucro','Lucro e despesas'],['agente','Agente IA'],['modelos','Modelos por nicho'],['contratos','Contratos'],['contas','Contas dos clientes'],['relatorios','Relatórios'],['arquivos','Arquivos'],['tendencias','Tendências IA'],['ia','Criar IA'],['ajustes','Ajustes e backup']];
+const MAIS=[['hoje','Hoje'],['instagram','Instagram'],['radar','Radar Viral'],['agenda','Agenda'],['posts','Calendário de posts'],['funil','Funil de vendas'],['kanban','Kanban'],['prospeccao','Prospecção'],['pagamentos','Pagamentos'],['lucro','Lucro e despesas'],['agente','Agente IA'],['modelos','Modelos por nicho'],['contratos','Contratos'],['contas','Contas dos clientes'],['relatorios','Relatórios'],['arquivos','Arquivos'],['tendencias','Tendências IA'],['ia','Criar IA'],['ajustes','Ajustes e backup']];
 function abrirMais(){abrir(`<h2>Menu</h2><div class="maisg">${MAIS.map(([k,l])=>`<a href="#${k}" class="mais" data-act="fechar-nav">${document.querySelector('#nav a[data-v="'+k+'"] svg')?.outerHTML||''}<span>${esc(l)}</span></a>`).join('')}</div><div class="ft"><button class="btn g" data-act="fechar">Fechar</button></div>`)}
 function abrirNovo(){abrir(`<h2>Adicionar</h2><div class="maisg"><button class="mais" data-act="novo-cliente">＋<span>Cliente</span></button><button class="mais" data-act="novo-trab">＋<span>Trabalho</span></button><button class="mais" data-act="novo-pag">＋<span>Pagamento</span></button><a class="mais" href="#contratos" data-act="fechar-nav">＋<span>Contrato</span></a><a class="mais" href="#prospeccao" data-act="fechar-nav">＋<span>Prospectar leads</span></a><button class="mais" data-act="nova-conta">＋<span>Conta de cliente</span></button></div><div class="ft"><button class="btn g" data-act="fechar">Fechar</button></div>`)}
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
@@ -1480,7 +1486,7 @@ function render(){
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.classList.contains('sub')?a.dataset.v===v0:a.dataset.v===v));document.querySelectorAll('#nav a.sub').forEach(a=>a.classList.toggle('vis',a.dataset.g===grp));
   const ae=document.activeElement,aid=ae&&ae.id,sel=ae&&ae.selectionStart,keep={};
   document.querySelectorAll('[data-keep]').forEach(e=>keep[e.id]=e.value);
-  const V={painel:vPainel,clientes:vClientes,funil:vFunil,kanban:vKanban,pagamentos:vPagamentos,arquivos:vArquivos,ajustes:vAjustes,contratos:vContratos,relatorios:vRelatorios,contas:vContas,recibos:()=>{pagAba='recibos';return vPagamentos()},tendencias:vTendencias,ia:vIA,prospeccao:vProspeccao,whatsapp:vWhatsApp,hoje:()=>depoisHd(vHoje(),blocoTarefas()+blocoQuentes()),agenda:vAgenda,posts:vPosts,lucro:vLucro,modelos:vModelos,agente:vAgente};
+  const V={painel:vPainel,clientes:vClientes,funil:vFunil,kanban:vKanban,pagamentos:vPagamentos,arquivos:vArquivos,ajustes:vAjustes,contratos:vContratos,relatorios:vRelatorios,contas:vContas,recibos:()=>{pagAba='recibos';return vPagamentos()},tendencias:vTendencias,ia:vIA,prospeccao:vProspeccao,whatsapp:vWhatsApp,hoje:()=>depoisHd(vHoje(),blocoTarefas()+blocoQuentes()),agenda:vAgenda,posts:vPosts,lucro:vLucro,modelos:vModelos,agente:vAgente,instagram:vInstagram,radar:vRadar};
   const novoMain=(grp&&!r.startsWith('c-')?`<nav class="subt">${GRUPOS[grp].map(([k,l])=>`<a href="#${k}"${k===v0?' class="on"':''}>${l}</a>`).join('')}</nav>`:'')+(r.startsWith('c-')?vCliente(r.slice(2)):(V[r]||vPainel)());
   if(novoMain!==ultMain||mainSujo||!$('#main').firstChild){$('#main').innerHTML=novoMain;ultMain=novoMain;if(!mainObs){mainObs=new MutationObserver(()=>{mainSujo=true});mainObs.observe($('#main'),{subtree:true,childList:true,attributes:true,characterData:true})}mainObs.takeRecords();mainSujo=false}
   for(const k in keep){const e=document.getElementById(k);if(e)e.value=keep[k]}
@@ -2466,6 +2472,170 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
   if(a==='tar-dia'){const k=+el.dataset.k;tarDia=k?(()=>{const d=new Date((tarDia||hoje())+'T12:00');d.setDate(d.getDate()+k);return d.toISOString().slice(0,10)})():'';render()}
 });
 document.addEventListener('submit',e=>{if(e.target.matches('.tadd')){e.preventDefault();document.querySelector('[data-act=tar-add]').click()}});
+
+/* ================= Instagram (API oficial da Meta) ================= */
+const IG={aba:'painel',conta:null,conv:[],msgs:[],coments:[],midias:[],posts:[],eventos:[],cfg:null,atual:'',filtro:'todas',busca:'',cfiltro:'todos',demo:false,ok:false,busy:false};
+const IG_ET=[['lead','Novo lead'],['contato','Primeiro contato'],['negociacao','Em negociação'],['proposta','Proposta enviada'],['fechado','Cliente'],['perdido','Perdido']];
+function igDemo(){const n=Date.now(),h=x=>new Date(n-x*60000).toISOString();
+  return {conta:{username:'sua_empresa_demo',nome:'Empresa Demonstração',seguidores:1840,posts:126,foto:''},
+  conv:[{id:'d1',contato:'d1',nome:'Mariana Souza',username:'mari.souza',ultima:'Vocês fazem vídeo para restaurante?',ultimaEm:h(8),ultimaDe:'contato',ultimaContatoEm:h(8),naoLidas:2,status:'aberta'},{id:'d2',contato:'d2',nome:'Burger do Bairro',username:'burgerdobairro',ultima:'Perfeito, me manda a proposta',ultimaEm:h(90),ultimaDe:'contato',ultimaContatoEm:h(90),naoLidas:0,status:'atendimento'},{id:'d3',contato:'d3',nome:'Clínica Bella',username:'clinicabella',ultima:'Obrigado pelo retorno!',ultimaEm:h(600),ultimaDe:'eu',ultimaContatoEm:h(700),naoLidas:0,status:'respondida'}],
+  msgs:[{id:'m1',conversa:'d1',de:'contato',texto:'Oi! Vi o reels de vocês 😍',em:h(10)},{id:'m2',conversa:'d1',de:'contato',texto:'Vocês fazem vídeo para restaurante?',em:h(8)}],
+  coments:[{id:'c1',username:'joao.lima',texto:'Quanto custa um vídeo assim?',em:h(30),legenda:'Bastidores da gravação 🎬',respondido:false,respostas:[]},{id:'c2',username:'ana.rp',texto:'Ficou incrível!',em:h(200),legenda:'Antes e depois do perfil',respondido:true,respostas:[{texto:'Obrigado, Ana! 💛',username:'você'}]}],
+  posts:[{id:'p1',legenda:'Bastidores de gravação',quando:h(-1440),status:'agendado',tipo:'IMAGE'},{id:'p2',legenda:'Case Burger do Bairro',quando:h(2880),status:'publicado',tipo:'REELS'}],
+  eventos:[{id:'e1',tipo:'webhook',txt:'Nova mensagem de @mari.souza',em:h(8)}]}}
+async function igCarregar(){if(!iaServidor()||IG.busy)return;IG.busy=true;
+  try{const {data}=await sb.from('registros').select('col,id,data').in('col',['ig_conta','ig_conversas','ig_coments','ig_midias','ig_posts','ig_eventos']);
+    const by=c=>(data||[]).filter(r=>r.col===c).map(r=>({...r.data,id:r.id}));
+    IG.conta=by('ig_conta')[0]||null;IG.conv=by('ig_conversas').sort((a,b)=>String(b.ultimaEm).localeCompare(String(a.ultimaEm)));IG.coments=by('ig_coments').sort((a,b)=>String(b.em).localeCompare(String(a.em)));
+    IG.midias=by('ig_midias');IG.posts=by('ig_posts');IG.eventos=by('ig_eventos').sort((a,b)=>String(b.em).localeCompare(String(a.em))).slice(0,30);
+    if(IG.atual)await igMsgs();if(!IG.cfg)IG.cfg=await chamarFn('instagram',{acao:'config'}).catch(()=>null);IG.ok=true}catch(e){IG.ok=true}finally{IG.busy=false}
+  if(rota()==='instagram')render()}
+async function igMsgs(){const {data}=await sb.from('registros').select('id,data').eq('col','ig_msgs').eq('data->>conversa',IG.atual);IG.msgs=(data||[]).map(r=>({...r.data,id:r.id})).sort((a,b)=>String(a.em).localeCompare(String(b.em)))}
+const igD=()=>IG.demo?igDemo():{conta:IG.conta,conv:IG.conv,msgs:IG.msgs,coments:IG.coments,posts:IG.posts,eventos:IG.eventos};
+const igLeads=()=>S.clientes.filter(c=>c.origem==='Instagram'||c.instagram);
+const igHora=s=>s?new Date(s).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+const igAv=(n,u)=>`<span class="wav" style="--c:${AVC[[...String(u||n||'?')].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,0)%AVC.length]}">${esc(String(n||u||'?').replace(/[^\p{L}\p{N} ]/gu,'').trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'@')}</span>`;
+function vInstagram(){if(!IG.ok&&!IG.busy&&!IG.demo)igCarregar();
+  const D=igD(),A=IG.aba,ab=[['painel','Painel'],['direct','Direct'],['comentarios','Comentários'],['publicacoes','Publicações'],['leads','Leads'],['conta','Conta']];
+  const q=new URLSearchParams((location.hash.split('?')[1]||''));if(q.get('ok')){toast('Instagram conectado ✅');history.replaceState(null,'','#instagram');IG.ok=false}if(q.get('erro')){toast('Instagram: '+q.get('erro'));history.replaceState(null,'','#instagram')}
+  return `<div class="hd"><div><h2>Instagram</h2><p>${D.conta?`Conectado como <b>@${esc(D.conta.username)}</b>`:'Nenhuma conta conectada'} · API oficial da Meta</p></div><div class="bar"><label class="sm mu"><input type="checkbox" data-chg="ig-demo" style="width:auto;min-height:0;margin-right:6px;vertical-align:middle"${IG.demo?' checked':''}>Modo demonstração</label>${D.conta&&!IG.demo?`<button class="btn g" data-act="ig-sinc">Sincronizar</button>`:''}</div></div>
+  ${IG.demo?'<div class="pn" style="border-color:#4d4218;margin-bottom:12px"><b style="color:var(--pri)">Modo demonstração</b> <span class="mu sm">— todos os dados abaixo são fictícios, só para ver a interface. Nada é enviado ao Instagram.</span></div>':''}
+  <div class="tabs" style="margin-top:0">${ab.map(([k,l])=>`<button class="${k===A?'on':''}" data-act="ig-aba" data-k="${k}">${l}</button>`).join('')}</div>
+  ${(!D.conta&&A!=='conta')?`<div class="pn"><p>Conecte sua conta profissional do Instagram para usar o Direct, comentários e publicações.</p><button class="btn" data-act="ig-aba" data-k="conta">Conectar conta</button> <button class="btn g" data-act="ig-demo-on">Ver demonstração</button></div>`:
+  A==='painel'?igPainel(D):A==='direct'?igDirect(D):A==='comentarios'?igComents(D):A==='publicacoes'?igPubs(D):A==='leads'?igLeadsV():igConta(D)}`}
+function igPainel(D){const nl=D.conv.reduce((s,c)=>s+(+c.naoLidas||0),0),pend=D.coments.filter(c=>!c.respondido).length,ag=D.posts.filter(p=>p.status==='agendado').length,pub=D.posts.filter(p=>p.status==='publicado').length;
+  return `<div class="pn"><div class="rtot"><div><small>Conversas</small><b>${D.conv.length}</b></div><div class="${nl?'dest':''}"><small>Mensagens não lidas</small><b>${nl}</b></div><div><small>Leads do Instagram</small><b>${IG.demo?3:igLeads().length}</b></div><div class="${pend?'atr':''}"><small>Comentários pendentes</small><b>${pend}</b></div></div>
+  <div class="rtot" style="margin-top:10px"><div><small>Publicações agendadas</small><b>${ag}</b></div><div><small>Publicadas pelo CRM</small><b>${pub}</b></div><div><small>Seguidores</small><b>${(D.conta&&D.conta.seguidores||0).toLocaleString('pt-BR')}</b></div><div><small>Posts no perfil</small><b>${D.conta&&D.conta.posts||0}</b></div></div></div>
+  <div class="pn" style="margin-top:14px"><h3>Atividades recentes</h3>${D.eventos.length?D.eventos.slice(0,12).map(e=>`<div class="li"><div><b class="sm">${esc(e.txt)}</b><div class="sm mu">${esc(igHora(e.em))} · ${esc(e.tipo)}</div></div></div>`).join(''):'<p class="mu sm">Nada ainda.</p>'}</div>`}
+function igDirect(D){const F=[['todas','Todas'],['naolidas','Não lidas'],['atendimento','Em atendimento'],['respondida','Respondidas'],['arquivada','Arquivadas']];
+  let L=D.conv.filter(c=>IG.filtro==='todas'?c.status!=='arquivada':IG.filtro==='naolidas'?c.naoLidas>0:c.status===IG.filtro);
+  if(IG.busca){const b=semAc(IG.busca).toLowerCase();L=L.filter(c=>semAc((c.nome||'')+' '+(c.username||'')+' '+(c.ultima||'')).toLowerCase().includes(b))}
+  const at=D.conv.find(c=>c.contato===IG.atual||c.id===IG.atual),ms=IG.demo?D.msgs.filter(m=>m.conversa===IG.atual):IG.msgs;
+  const janela=at&&at.ultimaContatoEm&&Date.now()-new Date(at.ultimaContatoEm)<864e5;
+  const lead=at&&S.clientes.find(c=>c.igId===at.contato||(at.username&&c.instagram===at.username));
+  return `<div class="wacx${at?' aberta':''}" style="grid-template-columns:300px 1fr"><aside class="wal"><input id="igBusca" placeholder="Pesquisar conversa" value="${esc(IG.busca)}" data-keep><div class="watags">${F.map(([k,l])=>`<button class="tag${IG.filtro===k?' on':''}" data-act="ig-filtro" data-k="${k}">${l}</button>`).join(' ')}</div>
+   ${L.map(c=>`<button class="wac${(c.contato||c.id)===IG.atual?' on':''}${c.naoLidas?' nl':''}" data-act="ig-abrir" data-id="${esc(c.contato||c.id)}">${igAv(c.nome,c.username)}<div class="wacb"><div class="wan"><b>${esc(c.nome||c.username||'Contato')}</b><span>${esc(igHora(c.ultimaEm))}</span></div><div class="wau"><span>${c.ultimaDe==='eu'?'Você: ':''}${esc(String(c.ultima||'').slice(0,60))}</span>${c.naoLidas?`<i>${c.naoLidas}</i>`:''}</div></div></button>`).join('')||'<p class="mu sm" style="padding:14px">Nenhuma conversa.</p>'}</aside>
+   <section class="wach">${at?`<header class="wah"><button class="ic wavolta" data-act="ig-voltar">←</button>${igAv(at.nome,at.username)}<div style="flex:1;min-width:0"><b>${esc(at.nome||at.username)}</b><div class="sm mu">${at.username?'@'+esc(at.username):''}</div></div>
+     <select data-chg="ig-status" style="width:auto">${[['aberta','Aberta'],['atendimento','Em atendimento'],['respondida','Respondida'],['arquivada','Arquivada']].map(([k,l])=>`<option value="${k}"${at.status===k?' selected':''}>${l}</option>`).join('')}</select>
+     ${lead?`<a class="btn g s" href="#c-${esc(lead.id)}">Ver lead</a>`:`<button class="btn s" data-act="ig-lead" data-id="${esc(at.contato||at.id)}">Virar lead</button>`}</header>
+     <div class="wamsgs" id="igMsgs">${ms.length?waBolhas(ms.map(m=>({...m,texto:(m.texto||'')+((m.anexos||[]).length?((m.texto?'\n':'')+m.anexos.map(a=>a.url?`[${a.tipo||'anexo'}](${a.url})`:'['+(a.tipo||'anexo')+']').join(' ')):'')}))):'<p class="mu sm" style="text-align:center">Sem mensagens carregadas. Use Sincronizar.</p>'}</div>
+     <form class="wacomp" data-act="ig-form">${janela||IG.demo?`<textarea id="igTxt" rows="1" placeholder="Escreva uma mensagem"></textarea><button class="btn" type="submit" data-act="ig-env">Enviar</button>`:`<p class="sm mu" style="margin:0;flex:1">⏳ Fora da janela de 24h da Meta: você só pode responder quando a pessoa mandar uma nova mensagem.</p>`}</form>`
+     :'<div class="mu" style="margin:auto;text-align:center;padding:30px">Escolha uma conversa</div>'}</section></div>`}
+function igComents(D){const F=[['todos','Todos'],['pend','Não respondidos'],['resp','Respondidos'],['rec','Recentes (48h)']];
+  const L=D.coments.filter(c=>IG.cfiltro==='pend'?!c.respondido:IG.cfiltro==='resp'?c.respondido:IG.cfiltro==='rec'?Date.now()-new Date(c.em)<1728e5:true);
+  return `<div class="watags" style="margin-bottom:10px">${F.map(([k,l])=>`<button class="tag${IG.cfiltro===k?' on':''}" data-act="ig-cfiltro" data-k="${k}">${l}</button>`).join(' ')}</div>
+  ${L.length?L.map(c=>`<div class="pn" style="margin-bottom:10px"><div style="display:flex;gap:10px;align-items:flex-start">${igAv(c.username,c.username)}<div style="flex:1;min-width:0"><b>@${esc(c.username||'?')}</b> <span class="sm mu">· ${esc(igHora(c.em))}</span> ${c.respondido?'<span class="tag ok">respondido</span>':'<span class="tag bad">pendente</span>'}
+   <div style="margin:4px 0">${esc(c.texto)}</div><div class="sm mu">Na publicação: ${c.link?`<a href="${esc(c.link)}" target="_blank" rel="noopener">${esc(c.legenda||'abrir')}</a>`:esc(c.legenda||'—')}</div>
+   ${(c.respostas||[]).map(r=>`<div class="sm" style="margin-top:6px;padding-left:10px;border-left:2px solid var(--ln)"><b>${esc(r.username||'')}</b> ${esc(r.texto)}</div>`).join('')}
+   <div class="tadd" style="margin-top:8px"><input id="igr_${esc(c.id)}" placeholder="Responder publicamente…"><button class="btn s" data-act="ig-cresp" data-id="${esc(c.id)}">Responder</button><button class="btn g s" data-act="ig-cpriv" data-id="${esc(c.id)}" title="Envia a resposta no Direct da pessoa (1 vez por comentário, até 7 dias)">No Direct</button><button class="btn g s" data-act="ig-clead" data-id="${esc(c.id)}">Virar lead</button></div></div></div></div>`).join(''):'<div class="pn mu">Nenhum comentário aqui. Use Sincronizar para buscar os comentários das últimas publicações.</div>'}`}
+function igPubs(D){const L=[...D.posts].sort((a,b)=>String(b.quando||b.criado).localeCompare(String(a.quando||a.criado)));const st={agendado:['Agendado','pri'],publicando:['Publicando…',''],publicado:['Publicado','ok'],erro:['Erro','bad'],rascunho:['Rascunho','']};
+  const mes={};L.forEach(p=>{const k=String(p.quando||p.criado||'').slice(0,10);(mes[k]=mes[k]||[]).push(p)});
+  return `<div class="g2"><div class="pn"><h3>Nova publicação</h3><form id="igPub" class="fm">
+   <label>Tipo<select name="tipo"><option value="IMAGE">Foto (feed)</option><option value="REELS">Reels / vídeo</option><option value="STORIES">Story</option></select></label>
+   <label>Arquivo (imagem JPG ou vídeo MP4)<input type="file" name="arq" accept="image/jpeg,image/png,video/mp4,video/quicktime" data-chg="ig-prev"></label>
+   <label class="full">Legenda<textarea name="legenda" maxlength="2200" data-chg="ig-prev" placeholder="Escreva a legenda…"></textarea></label>
+   <label class="full">Hashtags<input name="hashtags" placeholder="#marketing #campinas" data-chg="ig-prev"></label>
+   <label>Publicar em (deixe vazio para agora)<input name="quando" type="datetime-local"></label></form>
+   <div class="ft"><button class="btn g" data-act="ig-pub" data-k="rascunho">Salvar rascunho</button><button class="btn" data-act="ig-pub" data-k="ok">Agendar / publicar</button></div>
+   <p class="sm mu">O Instagram exige JPG para fotos e MP4/MOV para vídeos. O status só fica “Publicado” depois que a Meta confirma.</p></div>
+   <div class="pn"><h3>Prévia</h3><div class="igprev"><div class="igph">${igAv(D.conta&&D.conta.nome,D.conta&&D.conta.username)}<b>${esc(D.conta?D.conta.username:'sua_conta')}</b></div><div id="igPrevMidia" class="igpm">Prévia da mídia</div><div id="igPrevTxt" class="sm" style="padding:10px;white-space:pre-wrap"></div></div></div></div>
+  <div class="pn" style="margin-top:14px"><h3>Calendário de conteúdo</h3>${Object.keys(mes).length?Object.keys(mes).sort().reverse().map(d=>`<div class="sm mu" style="margin:10px 0 4px;text-transform:capitalize">${esc(new Date(d+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'}))}</div>${mes[d].map(p=>`<div class="li"><div><b>${esc(String(p.legenda||'(sem legenda)').slice(0,80))}</b><div class="sm mu">${esc(p.tipo||'')} · ${esc(igHora(p.quando||p.criado))}${p.erro?' · <span style="color:var(--bad)">'+esc(p.erro)+'</span>':''}</div></div><div class="bar"><span class="tag ${(st[p.status]||['',''])[1]}">${(st[p.status]||[p.status])[0]}</span>${p.link?`<a class="btn g s" href="${esc(p.link)}" target="_blank" rel="noopener">Ver</a>`:''}${p.status==='erro'||p.status==='rascunho'?`<button class="btn g s" data-act="ig-pubagora" data-id="${esc(p.id)}">Publicar agora</button>`:''}${p.status!=='publicado'&&p.status!=='publicando'?`<button class="ic" data-act="ig-pubdel" data-id="${esc(p.id)}">✕</button>`:''}</div></div>`).join('')}`).join(''):'<p class="mu sm">Nenhuma publicação.</p>'}</div>`}
+let igLf='todos',igLb='';
+function igLeadsV(){let L=igLeads();if(igLf!=='todos')L=L.filter(c=>(c.etapa||'lead')===igLf);if(igLb){const b=semAc(igLb).toLowerCase();L=L.filter(c=>semAc(c.nome+' '+(c.instagram||'')).toLowerCase().includes(b))}
+  return `<div class="bar" style="margin-bottom:10px"><input id="igLb" placeholder="Pesquisar lead" value="${esc(igLb)}" data-keep style="max-width:260px"><select data-chg="ig-lf" style="width:auto"><option value="todos">Todas as etapas</option>${IG_ET.map(([k,l])=>`<option value="${k}"${igLf===k?' selected':''}>${l}</option>`).join('')}</select></div>
+  <div class="pn">${L.length?`<table class="stack"><thead><tr><th>Lead</th><th>Instagram</th><th>Etapa</th><th>Primeiro contato</th><th></th></tr></thead><tbody>${L.map(c=>`<tr><td data-l="Lead"><b>${esc(c.nome)}</b>${c.telefone?`<div class="sm mu">${esc(c.telefone)}</div>`:''}</td><td data-l="Instagram">${c.instagram?'@'+esc(c.instagram):'—'}</td><td data-l="Etapa"><select data-chg="ig-etapa" data-id="${esc(c.id)}" style="width:auto">${IG_ET.map(([k,l])=>`<option value="${k}"${(c.etapa||'lead')===k?' selected':''}>${l}</option>`).join('')}</select></td><td data-l="Primeiro contato">${esc(fd(c.primeiroContato||c.criado))}</td><td><a class="btn g s" href="#c-${esc(c.id)}">Abrir</a> <button class="btn g s" data-act="ig-ldel" data-id="${esc(c.id)}">Excluir</button></td></tr>`).join('')}</tbody></table>`:'<p class="mu sm">Nenhum lead do Instagram ainda. Use “Virar lead” no Direct ou nos comentários.</p>'}</div>`}
+function igConta(D){const c=IG.cfg||{};
+  return `<div class="g2"><div class="pn"><h3>Conta conectada</h3>${D.conta?`<div style="display:flex;gap:12px;align-items:center">${D.conta.foto?`<img src="${esc(D.conta.foto)}" style="width:56px;height:56px;border-radius:50%">`:igAv(D.conta.nome,D.conta.username)}<div><b>@${esc(D.conta.username)}</b><div class="sm mu">${esc(D.conta.nome||'')} · ${(D.conta.seguidores||0).toLocaleString('pt-BR')} seguidores</div><div class="sm mu">Acesso válido até ${esc(fd(D.conta.expira))} (renova sozinho)</div></div></div>
+    <div class="bar" style="margin-top:12px"><button class="btn g" data-act="ig-sinc">Sincronizar agora</button><button class="btn g" data-act="ig-desc">Desconectar</button></div>`:`<p class="mu sm">Conecte uma conta <b>profissional</b> (Comercial ou Criador de conteúdo) do Instagram.</p><button class="btn" data-act="ig-login"${c.configurado?'':' disabled'}>Conectar Instagram</button>${c.configurado?'':'<p class="sm" style="color:var(--bad)">Falta configurar o aplicativo da Meta (passos ao lado).</p>'}`}</div>
+  <div class="pn"><h3>Configuração na Meta (uma vez só)</h3><ol class="sm" style="padding-left:18px;line-height:1.7">
+   <li>Em <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">developers.facebook.com/apps</a> crie um app do tipo <b>Empresa</b> e adicione o produto <b>Instagram</b> → “API setup with Instagram login”.</li>
+   <li>Em “Business login settings”, adicione a URL de redirecionamento:<br><code class="cp">${esc(c.redirect||'')}</code></li>
+   <li>Copie o <b>Instagram App ID</b> e o <b>Instagram App Secret</b> e cole nos segredos do Supabase como <code>IG_APP_ID</code> e <code>IG_APP_SECRET</code>.</li>
+   <li>Em “Configure webhooks”: URL de callback <code class="cp">${esc(c.webhook||'')}</code> · Token de verificação <code class="cp">${esc(c.verifyToken||'(aparece depois do passo 3)')}</code> · assine <b>messages</b> e <b>comments</b>.</li>
+   <li>Em “Roles → Instagram testers”, adicione sua conta e aceite o convite no Instagram (Configurações → Apps e sites). Assim funciona sem precisar da revisão da Meta para a sua própria conta.</li>
+   <li>Volte aqui e clique em <b>Conectar Instagram</b>.</li></ol>
+   <p class="sm mu">Permissões pedidas: ${esc((c.escopos||[]).join(', '))}. Os tokens ficam cifrados no servidor; o navegador nunca vê.</p></div></div>`}
+async function igVirarLead(o){const ja=S.clientes.find(c=>(o.igId&&c.igId===o.igId)||(o.username&&c.instagram===o.username));if(ja){location.hash='c-'+ja.id;toast('Esse contato já é lead.');return}
+  const id=uid();await salvar('clientes',{id,nome:o.nome||('@'+o.username),instagram:o.username||'',igId:o.igId||'',origem:'Instagram',etapa:'lead',primeiroContato:o.em||new Date().toISOString(),obs:o.obs||'',etiquetas:'Instagram',criado:new Date().toISOString()});toast('Lead criado ✅')}
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el||!el.dataset.act.startsWith('ig-'))return;const a=el.dataset.act,id=el.dataset.id;
+  try{
+  if(a==='ig-aba'){IG.aba=el.dataset.k;if(IG.aba==='conta'&&!IG.cfg&&!IG.demo)IG.cfg=await chamarFn('instagram',{acao:'config'}).catch(()=>null);render()}
+  if(a==='ig-demo-on'){IG.demo=true;IG.aba='painel';render()}
+  if(a==='ig-filtro'){IG.filtro=el.dataset.k;render()}
+  if(a==='ig-cfiltro'){IG.cfiltro=el.dataset.k;render()}
+  if(a==='ig-abrir'){IG.atual=id;if(!IG.demo){await igMsgs();const c=IG.conv.find(x=>x.contato===id);if(c&&c.naoLidas){const {id:cid,...d}=c;c.naoLidas=0;await sbSet('ig_conversas',cid,{...d,naoLidas:0})}} render();const b=$('#igMsgs');if(b)b.scrollTop=b.scrollHeight}
+  if(a==='ig-voltar'){IG.atual='';render()}
+  if(a==='ig-env'){e.preventDefault();const t=$('#igTxt').value.trim();if(!t)return;if(IG.demo){toast('Demonstração: nada foi enviado.');return}el.disabled=true;await chamarFn('instagram',{acao:'enviar',contato:IG.atual,texto:t});$('#igTxt').value='';await igMsgs();await igCarregar()}
+  if(a==='ig-sinc'){el.disabled=true;el.textContent='Sincronizando…';const r=await chamarFn('instagram',{acao:'sincronizar'});await igCarregar();toast([r.erroMensagens&&'Direct: '+r.erroMensagens,r.erroComentarios&&'Comentários: '+r.erroComentarios].filter(Boolean).join(' · ')||'Sincronizado ✅')}
+  if(a==='ig-login'){const r=await chamarFn('instagram',{acao:'login'});location.href=r.url}
+  if(a==='ig-desc'){confirmar('Desconectar o Instagram do CRM?',async()=>{await chamarFn('instagram',{acao:'desconectar'});IG.conta=null;IG.ok=false;render()})}
+  if(a==='ig-lead'){const c=igD().conv.find(x=>(x.contato||x.id)===id);if(IG.demo){toast('Demonstração.');return}await igVirarLead({nome:c.nome,username:c.username,igId:c.contato,em:c.primeiroEm,obs:'Veio pelo Direct do Instagram.'})}
+  if(a==='ig-clead'){const c=igD().coments.find(x=>x.id===id);if(IG.demo){toast('Demonstração.');return}await igVirarLead({nome:'@'+c.username,username:c.username,igId:c.deId,em:c.em,obs:'Comentou: “'+c.texto+'”'})}
+  if(a==='ig-cresp'||a==='ig-cpriv'){const t=($('#igr_'+id)||{}).value||'';if(!t.trim()){toast('Escreva a resposta.');return}if(IG.demo){toast('Demonstração: nada foi enviado.');return}el.disabled=true;await chamarFn('instagram',{acao:a==='ig-cresp'?'responderComentario':'privadoComentario',id,texto:t});toast('Resposta enviada ✅');await igCarregar()}
+  if(a==='ig-pub'){const f=$('#igPub');const arq=f.arq.files[0];if(a&&el.dataset.k!=='rascunho'&&!arq){toast('Escolha a imagem ou o vídeo.');return}if(IG.demo){toast('Demonstração: nada foi publicado.');return}
+    el.disabled=true;el.textContent='Enviando arquivo…';let path='';if(arq){const up=await supaAssets.upload(arq);path=up.id}
+    const quando=f.quando.value?new Date(f.quando.value).toISOString():'';const pid=uid();
+    await sbSet('ig_posts',pid,{tipo:f.tipo.value,path,legenda:f.legenda.value,hashtags:f.hashtags.value,quando:quando||new Date().toISOString(),status:el.dataset.k==='rascunho'?'rascunho':'agendado',criado:new Date().toISOString()});
+    if(el.dataset.k!=='rascunho'&&!quando){el.textContent='Publicando…';try{await chamarFn('instagram',{acao:'publicar',id:pid});toast('Publicado no Instagram ✅')}catch(x){toast('Erro ao publicar: '+(x.message||x))}}else toast(el.dataset.k==='rascunho'?'Rascunho salvo.':'Agendado ✅ — o CRM publica no horário, mesmo fechado.');
+    await igCarregar()}
+  if(a==='ig-pubagora'){el.disabled=true;try{await chamarFn('instagram',{acao:'publicar',id});toast('Publicado ✅')}catch(x){toast('Erro: '+(x.message||x))}await igCarregar()}
+  if(a==='ig-pubdel')confirmar('Excluir esta publicação do calendário?',async()=>{await sb.from('registros').delete().eq('col','ig_posts').eq('id',id);await igCarregar()});
+  if(a==='ig-ldel')confirmar('Excluir este lead do CRM?',()=>remover('clientes',id));
+  }catch(err){toast('Erro: '+(err.message||err));el.disabled=false}});
+document.addEventListener('change',async e=>{const el=e.target,k=el.dataset&&el.dataset.chg;if(!k||!k.startsWith('ig-'))return;
+  if(k==='ig-demo'){IG.demo=el.checked;render()}
+  if(k==='ig-status'&&!IG.demo){const c=IG.conv.find(x=>x.contato===IG.atual);if(c){const {id,...d}=c;await sbSet('ig_conversas',id,{...d,status:el.value});await igCarregar()}}
+  if(k==='ig-etapa'){const c=cli(el.dataset.id);if(c)salvar('clientes',{...c,etapa:el.value})}
+  if(k==='ig-lf'){igLf=el.value;render()}
+  if(k==='ig-prev'){const f=$('#igPub');$('#igPrevTxt').textContent=[f.legenda.value,f.hashtags.value].filter(Boolean).join('\n\n');const a=f.arq.files[0];if(a){const u=URL.createObjectURL(a);$('#igPrevMidia').innerHTML=a.type.startsWith('video')?`<video src="${u}" controls muted style="width:100%"></video>`:`<img src="${u}" style="width:100%;display:block">`}}});
+document.addEventListener('input',e=>{if(e.target.id==='igBusca'){IG.busca=e.target.value;clearTimeout(window.__igb);window.__igb=setTimeout(render,250)}if(e.target.id==='igLb'){igLb=e.target.value;clearTimeout(window.__igb);window.__igb=setTimeout(render,250)}});
+document.addEventListener('submit',e=>{if(e.target.matches('[data-act=ig-form]')){e.preventDefault();const b=e.target.querySelector('[data-act=ig-env]');if(b)b.click()}});
+setInterval(()=>{if(rota()==='instagram'&&!IG.demo&&!document.hidden&&!(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName)))igCarregar()},20000);
+
+/* ================= Radar Viral (inteligência de conteúdo multi-cliente) ================= */
+const RV={perfil:'',aba:'pesquisa',busy:false,dur:30};
+const rvPerfis=()=>S.rv_perfis||[];
+const rvAtual=()=>rvPerfis().find(p=>p.id===RV.perfil)||null;
+F.rvperfil={t:'rvperfil',campos:()=>[['empresa','Nome da empresa*','text',1,1],['segmento','Segmento de atuação*','text',1],['nicho','Nicho','text'],['publico','Público-alvo','area',0,1],['local','Localização','text'],['produtos','Produtos e serviços','area',0,1],['tom','Tom de comunicação','text'],['objetivos','Objetivos de marketing','area',0,1],['marca','Características da marca','area',0,1],['clienteId','Vincular a um cliente do CRM (opcional)','sel',0,1,cliOpts(),'—']]};
+const enviarB3=enviar;
+enviar=function(){const {tipo,novo}=fCtx;if(tipo!=='rvperfil')return enviarB3();const o={...fCtx.obj};let erro='';
+  $('#fm').querySelectorAll('[name]').forEach(el=>{const v=el.value.trim();o[el.name]=v;if(el.required&&!v)erro='Preencha os campos com *.'});if(erro){$('#ferr').textContent=erro;return}
+  if(novo){o.id=uid();o.criado=new Date().toISOString()}salvar('rv_perfis',o);RV.perfil=o.id;fechar();toast('Perfil salvo.')};
+const rvCtx=p=>`EMPRESA: ${p.empresa}\nSEGMENTO: ${p.segmento}${p.nicho?'\nNICHO: '+p.nicho:''}${p.local?'\nLOCALIZAÇÃO: '+p.local:''}${p.publico?'\nPÚBLICO-ALVO: '+p.publico:''}${p.produtos?'\nPRODUTOS/SERVIÇOS: '+p.produtos:''}${p.tom?'\nTOM DE COMUNICAÇÃO: '+p.tom:''}${p.objetivos?'\nOBJETIVOS: '+p.objetivos:''}${p.marca?'\nMARCA: '+p.marca:''}`;
+const rvJson=t=>{const a=t.indexOf('{'),b=t.lastIndexOf('}');return JSON.parse(t.slice(a,b+1))};
+function vRadar(){const P=rvPerfis(),p=rvAtual()||P[0];if(p&&!RV.perfil)RV.perfil=p.id;
+  const pesq=(S.rv_pesquisas||[]).filter(x=>p&&x.perfil===p.id).sort((a,b)=>String(b.criado).localeCompare(String(a.criado)));
+  const rots=(S.rv_roteiros||[]).filter(x=>p&&x.perfil===p.id).sort((a,b)=>String(b.criado).localeCompare(String(a.criado)));
+  return `<div class="hd"><div><h2>Radar Viral</h2><p>Inteligência de conteúdo para qualquer nicho: tendências, ganchos e roteiros sob medida para cada cliente.</p></div><div class="bar"><select data-chg="rv-perfil" style="width:auto;min-width:220px">${P.length?P.map(x=>`<option value="${esc(x.id)}"${p&&x.id===p.id?' selected':''}>${esc(x.empresa)} · ${esc(x.segmento)}</option>`).join(''):'<option>Nenhum perfil</option>'}</select><button class="btn g" data-act="rv-novo">+ Perfil de cliente</button>${p?`<button class="btn g" data-act="rv-edit">Editar perfil</button>`:''}</div></div>
+  ${!p?`<div class="pn"><p>Crie o perfil de um cliente (qualquer segmento: advocacia, pet shop, academia, imobiliária, SaaS…). Cada perfil tem pesquisas e roteiros separados.</p><button class="btn" data-act="rv-novo">Criar primeiro perfil</button></div>`:`
+  <div class="pn"><h3>Nova pesquisa para ${esc(p.empresa)}</h3><div class="tadd"><input id="rvTema" placeholder="Digite qualquer tema, produto, profissão ou mercado (ex.: harmonização facial para homens, delivery de marmita fit, advogado trabalhista)" value="${esc(p.nicho||p.segmento)}"><select id="rvRede" style="width:auto"><option>Instagram Reels</option><option>TikTok</option><option>YouTube Shorts</option><option>Todas</option></select><button class="btn" data-act="rv-pesq"${RV.busy?' disabled':''}>${RV.busy?'Pesquisando…':'Pesquisar tendências'}</button></div><p class="sm mu" style="margin:6px 0 0">A IA tenta pesquisar na web; quando a busca não está disponível, usa o conhecimento dela e avisa no resultado.</p></div>
+  ${pesq.map(x=>`<div class="pn" style="margin-top:14px"><div class="tarh"><h3>${esc(x.tema)}</h3><span class="sm mu">${esc(x.rede)} · ${esc(igHora(x.criado))} · ${x.web?'🔎 com pesquisa na web':'🧠 sem busca na web (conhecimento da IA)'}</span><button class="ic" style="margin-left:auto" data-act="rv-pdel" data-id="${esc(x.id)}">✕</button></div>
+   ${x.resumo?`<p class="sm">${esc(x.resumo)}</p>`:''}
+   ${(x.tendencias||[]).map((t,i)=>`<div class="rvt"><div style="flex:1;min-width:0"><b>${esc(t.titulo)}</b> ${t.potencial?`<span class="tag ${t.potencial>=8?'ok':''}">potencial ${esc(t.potencial)}/10</span>`:''}<div class="sm">${esc(t.porque||'')}</div>${t.gancho?`<div class="sm mu">Gancho: “${esc(t.gancho)}”</div>`:''}${t.formato?`<div class="sm mu">Formato: ${esc(t.formato)}</div>`:''}</div>
+     <div class="bar"><select id="rvd_${esc(x.id)}_${i}" style="width:auto">${[15,30,45,60,90].map(d=>`<option${d===30?' selected':''}>${d}</option>`).join('')}</select><button class="btn s" data-act="rv-rot" data-id="${esc(x.id)}" data-k="${i}">Gerar roteiro</button><button class="btn g s" data-act="rv-rot5" data-id="${esc(x.id)}" data-k="${i}" title="Gera 15, 30, 45, 60 e 90s">Todas as durações</button></div></div>`).join('')}
+   ${(x.fontes||[]).length?`<p class="sm mu">Fontes: ${x.fontes.slice(0,5).map(f=>`<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.titulo||'link')}</a>`).join(' · ')}</p>`:''}</div>`).join('')}
+  <div class="pn" style="margin-top:14px"><h3>Roteiros de ${esc(p.empresa)}</h3>${rots.length?rots.map(r=>`<details class="rvr"><summary><b>${esc(r.titulo)}</b> <span class="tag">${esc(r.duracao)}s</span> <span class="sm mu">${esc(igHora(r.criado))}</span></summary><div class="sm" style="white-space:pre-wrap;margin-top:8px">${esc(r.texto)}</div><div class="bar" style="margin-top:8px"><button class="btn g s" data-act="rv-copy" data-id="${esc(r.id)}">Copiar</button><button class="btn g s" data-act="rv-post" data-id="${esc(r.id)}">Levar ao calendário de posts</button><button class="ic" data-act="rv-rdel" data-id="${esc(r.id)}">✕</button></div></details>`).join(''):'<p class="mu sm">Gere roteiros a partir das tendências acima.</p>'}</div>`}`}
+async function rvRoteiro(pesq,i,dur){const p=rvAtual(),t=pesq.tendencias[i];
+  const r=await chamarFn('ia',{system:`Você é roteirista de vídeos curtos para redes sociais. Escreva roteiros ORIGINAIS (nunca copie conteúdo de terceiros) totalmente adaptados à marca abaixo: segmento, público, tom, objetivo comercial e particularidades do mercado. Português do Brasil.\n\n${rvCtx(p)}`,
+    messages:[{role:'user',content:`Tendência: ${t.titulo}\nPor que funciona: ${t.porque||''}\nGancho sugerido: ${t.gancho||''}\nRede: ${pesq.rede}\n\nEscreva um roteiro de ${dur} segundos com: GANCHO (0-3s), CENAS com tempo aproximado, o que aparece na tela, fala/locução, texto na tela, sugestão de áudio/trilha, CTA final alinhado ao objetivo, e LEGENDA pronta com até 5 hashtags. Respeite a duração (cerca de ${Math.round(dur*2.3)} palavras faladas no máximo).`}],max:3000});
+  const id=uid();await salvar('rv_roteiros',{id,perfil:p.id,pesquisa:pesq.id,titulo:t.titulo,duracao:dur,texto:r.text,criado:new Date().toISOString()});return id}
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el||!el.dataset.act.startsWith('rv-'))return;const a=el.dataset.act,id=el.dataset.id;
+  try{
+  if(a==='rv-novo')form('rvperfil',null,{});
+  if(a==='rv-edit')form('rvperfil',rvAtual());
+  if(a==='rv-pesq'){const p=rvAtual(),tema=$('#rvTema').value.trim(),rede=$('#rvRede').value;if(!tema){toast('Digite o tema.');return}RV.busy=true;render();
+    try{const r=await chamarFn('ia',{web:true,max:6000,system:`Você é analista de tendências de conteúdo para redes sociais. Pesquise o que está em alta AGORA e adapte para a marca abaixo. Não invente números, perfis ou dados; quando não tiver certeza, fale em termos de padrão observado. Nunca sugira copiar conteúdo de terceiros.\n\n${rvCtx(p)}`,
+      messages:[{role:'user',content:`Tema pesquisado: ${tema}\nRede: ${rede}\nData de hoje: ${hoje()}\n\nTraga 6 a 8 tendências/formatos de conteúdo que estão performando para esse tema e que façam sentido para essa marca e esse público. Responda SOMENTE em JSON: {"resumo":"2 frases sobre o momento desse mercado nas redes","tendencias":[{"titulo":"","porque":"por que funciona para esse público","gancho":"primeira frase do vídeo","formato":"ex.: POV, antes e depois, bastidores, tutorial rápido","potencial":1-10}]}`}]});
+      const j=rvJson(r.text);await salvar('rv_pesquisas',{id:uid(),perfil:p.id,tema,rede,resumo:j.resumo||'',tendencias:(j.tendencias||[]).slice(0,10),fontes:r.fontes||[],web:!!r.busca,criado:new Date().toISOString()})}
+    catch(x){toast('Erro na pesquisa: '+(x.message||x))}finally{RV.busy=false;render()}}
+  if(a==='rv-rot'||a==='rv-rot5'){const pq=(S.rv_pesquisas||[]).find(x=>x.id===id);const i=+el.dataset.k;el.disabled=true;el.textContent='Escrevendo…';
+    const durs=a==='rv-rot5'?[15,30,45,60,90]:[+$('#rvd_'+id+'_'+i).value];for(const d of durs)await rvRoteiro(pq,i,d);toast(durs.length+' roteiro(s) criado(s) ✅')}
+  if(a==='rv-copy'){const r=(S.rv_roteiros||[]).find(x=>x.id===id);cpTxt(r.texto,'Roteiro copiado.')}
+  if(a==='rv-post'){const r=(S.rv_roteiros||[]).find(x=>x.id===id),p=rvAtual();form('post',null,{titulo:r.titulo,legenda:r.texto,clienteId:p.clienteId||'',data:hoje(),status:'producao'})}
+  if(a==='rv-pdel')confirmar('Excluir esta pesquisa?',()=>remover('rv_pesquisas',id));
+  if(a==='rv-rdel')confirmar('Excluir este roteiro?',()=>remover('rv_roteiros',id));
+  }catch(err){toast('Erro: '+(err.message||err));el.disabled=false}});
+document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.chg==='rv-perfil'){RV.perfil=e.target.value;render()}});
 }
 </script>
 </body>
