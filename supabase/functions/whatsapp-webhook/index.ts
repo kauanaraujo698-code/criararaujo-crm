@@ -118,6 +118,7 @@ Deno.serve(async (req) => {
     if (numero && !chat.numero) chat.numero = numero;
     chat.ultima = texto; chat.ultimaEm = em; chat.ultimaDe = fromMe ? "eu" : "contato";
     chat.naoLidas = fromMe ? 0 : (Number(chat.naoLidas) || 0) + 1;
+    if (!fromMe) { chat.agFu = 0; chat.agFuBase = ""; } // lead respondeu: zera o ciclo de follow-ups do agente
     if (!atual && numero) {
       // Só vincula a um cliente que JÁ existe com o mesmo telefone. Nunca cria cliente nem cartão sozinho.
       const fim = String(numero).slice(-8);
