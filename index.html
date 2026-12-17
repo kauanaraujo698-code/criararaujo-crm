@@ -1979,10 +1979,11 @@ async function gerarMensalidades(){if(mensRodou||modo==='login')return;mensRodou
   if(Object.keys(novas).length){await salvarConfig({mensGeradas:{...feitas,...novas}});toast(Object.keys(novas).length+' mensalidade(s) do mês geradas.')}}
 
 /* ---------- Pix copia e cola ---------- */
+function chavePix(k){k=String(k||'').trim();if(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(k))return k.toLowerCase();if(k.includes('@'))return k.toLowerCase();if(/^\+/.test(k))return '+'+k.replace(/\D/g,'');const d=k.replace(/\D/g,'');if(/[()]/.test(k)||(/\s/.test(k)&&d.length>=10&&d.length<=11))return '+55'+d;if(d.length===11||d.length===14)return d;return k}
 function crc16(s){let c=0xFFFF;for(let i=0;i<s.length;i++){c^=s.charCodeAt(i)<<8;for(let j=0;j<8;j++)c=c&0x8000?(c<<1)^0x1021:c<<1;c&=0xFFFF}return c.toString(16).toUpperCase().padStart(4,'0')}
 function pixCopiaCola(valor,txid){const E=emp();if(!E.pix)return '';
   const f=(id,v)=>id+String(v.length).padStart(2,'0')+v;const tx=semAc(txid||'CRM').replace(/[^A-Za-z0-9]/g,'').slice(0,25)||'CRM';
-  const p=f('00','01')+f('26',f('00','br.gov.bcb.pix')+f('01',E.pix.trim()))+f('52','0000')+f('53','986')+(valor?f('54',(+valor).toFixed(2)):'')+f('58','BR')+f('59',semAc(E.pixNome||E.razao||'Criar Araujo').toUpperCase().slice(0,25))+f('60',semAc(E.pixCidade||'Campinas').toUpperCase().slice(0,15))+f('62',f('05',tx))+'6304';
+  const p=f('00','01')+f('26',f('00','br.gov.bcb.pix')+f('01',chavePix(E.pix)))+f('52','0000')+f('53','986')+(valor?f('54',(+valor).toFixed(2)):'')+f('58','BR')+f('59',semAc(E.pixNome||E.razao||'Criar Araujo').toUpperCase().slice(0,25))+f('60',semAc(E.pixCidade||'Campinas').toUpperCase().slice(0,15))+f('62',f('05',tx))+'6304';
   return p+crc16(p)}
 async function mandarPartes(cid,partes){for(let i=0;i<partes.length;i++){if(i)await new Promise(r=>setTimeout(r,900));const r=await waMandar(cid,partes[i]);if(r==='wa.me')return 'wa.me'}return 'crm'}
 async function cobrar(p){const c=cli(p.clienteId);if(!c)return;

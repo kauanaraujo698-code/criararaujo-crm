@@ -29,10 +29,11 @@ async function api(b){const r=await fetch(URL_F,{method:'POST',headers:{'Content
 const money=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const fd=d=>d?new Date(String(d).slice(0,10)+'T12:00').toLocaleDateString('pt-BR'):'';
 const semAc=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'');
+function chavePix(k){k=String(k||'').trim();if(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(k))return k.toLowerCase();if(k.includes('@'))return k.toLowerCase();if(/^\+/.test(k))return '+'+k.replace(/\D/g,'');const d=k.replace(/\D/g,'');if(/[()]/.test(k)||(/\s/.test(k)&&d.length>=10&&d.length<=11))return '+55'+d;if(d.length===11||d.length===14)return d;return k}
 function crc16(s){let c=0xFFFF;for(let i=0;i<s.length;i++){c^=s.charCodeAt(i)<<8;for(let j=0;j<8;j++)c=c&0x8000?(c<<1)^0x1021:c<<1;c&=0xFFFF}return c.toString(16).toUpperCase().padStart(4,'0')}
 function qrSvg(t){try{if(typeof qrcode!=='function')return '';const q=qrcode(0,'M');q.addData(t);q.make();return q.createSvgTag({cellSize:5,margin:3,scalable:true})}catch(e){return ''}}
 function pix(P,valor,txid){const f=(id,v)=>id+String(v.length).padStart(2,'0')+v;const tx=semAc(txid||'CRM').replace(/[^A-Za-z0-9]/g,'').slice(0,25)||'CRM';
-  const p=f('00','01')+f('26',f('00','br.gov.bcb.pix')+f('01',P.chave.trim()))+f('52','0000')+f('53','986')+(valor?f('54',(+valor).toFixed(2)):'')+f('58','BR')+f('59',semAc(P.nome).toUpperCase().slice(0,25))+f('60',semAc(P.cidade).toUpperCase().slice(0,15))+f('62',f('05',tx))+'6304';return p+crc16(p)}
+  const p=f('00','01')+f('26',f('00','br.gov.bcb.pix')+f('01',chavePix(P.chave)))+f('52','0000')+f('53','986')+(valor?f('54',(+valor).toFixed(2)):'')+f('58','BR')+f('59',semAc(P.nome).toUpperCase().slice(0,25))+f('60',semAc(P.cidade).toUpperCase().slice(0,15))+f('62',f('05',tx))+'6304';return p+crc16(p)}
 let D=null;
 const M=()=>document.getElementById('m');
 function pixBox(P,valor,txid){const code=pix(P,valor,txid);return `<div class="card" style="border-color:var(--pri)"><h2>Pagamento da entrada</h2><p>Valor: <b class="v">${esc(money(valor))}</b></p><p class="mu" style="margin:0">Copie o código abaixo e cole no app do seu banco, em <b>Pix → Copia e cola</b>.</p><div class="qrw">${qrSvg(code)}</div><div class="px" id="pxc" style="display:block">${esc(code)}</div><div class="bar"><button class="ap" id="copiar">Copiar código Pix</button></div><p class="mu" style="font-size:13px;margin-bottom:0">Recebedor: ${esc(P.nome)}. Assim que o pagamento cair, a gente já começa. 🚀</p></div>`}
