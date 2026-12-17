@@ -96,7 +96,19 @@ async function zapEnviar(cfg: Record<string, any>, texto: string) {
   await gravar("wa_msgs", String(id).replace(/@s\.whatsapp\.net/, "@c.us"), { chatId, de: "eu", texto, em: new Date().toISOString(), crm: true });
 }
 const MODELOS = (Deno.env.get("GEMINI_MODEL") || "gemini-flash-lite-latest,gemini-3.5-flash-lite,gemini-3.1-flash-lite").split(",").map((s) => s.trim()).filter(Boolean);
+// ---------- Central de IA (orquestrador multi-IA); se falhar, cai no Gemini direto ----------
+let TOK_CENTRAL = "";
+async function central(system: string, messages: { role: string; content: string }[], opts: Record<string, unknown>): Promise<string> {
+  if (!TOK_CENTRAL) TOK_CENTRAL = String((await ler("ag_cron", "&id=eq.token"))[0]?.data?.token || "");
+  if (!TOK_CENTRAL) throw new Error("sem token");
+  const r = await fetch(`${SB}/functions/v1/ia`, { method: "POST", headers: { "Content-Type": "application/json", "x-agente": TOK_CENTRAL }, body: JSON.stringify({ system, messages, ...opts }), signal: AbortSignal.timeout(80000) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.text) throw new Error(j.error || "central " + r.status);
+  return String(j.text);
+}
+const jsonDe = (t: string) => { const a = t.indexOf("{"), b = t.lastIndexOf("}"); return JSON.parse(t.slice(a, b + 1)); };
 async function gemini(system: string, user: string) {
+  try { return (await central(system, [{ role: "user", content: user }], { max: 2048, origem: "assistente WhatsApp" })).trim(); } catch (e) { console.error("central", (e as Error).message); }
   const key = Deno.env.get("GEMINI_API_KEY"); if (!key) throw new Error("sem IA");
   for (const m of MODELOS) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, signal: AbortSignal.timeout(40000),
@@ -138,6 +150,7 @@ async function retrato() {
 }
 const addD = (d: string, n: number) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 async function geminiJson(system: string, contents: { role: string; parts: { text: string }[] }[]) {
+  try { return jsonDe(await central(system, contents.map((c) => ({ role: c.role === "model" ? "assistant" : "user", content: c.parts.map((p) => p.text).join("\n") })), { formato: "json", max: 2048, tarefa: "conversa", origem: "assistente WhatsApp" })); } catch (e) { console.error("central", (e as Error).message); }
   const key = Deno.env.get("GEMINI_API_KEY"); if (!key) throw new Error("sem IA");
   for (const m of MODELOS) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, signal: AbortSignal.timeout(40000),

@@ -62,7 +62,19 @@ function horariosLivres(cfg: Record<string, any>, agenda: Row[]) {
 }
 // ---------- IA ----------
 const MODELOS_CONVERSA = [...new Set([...(Deno.env.get("GEMINI_CONVERSA") || "gemini-flash-latest,gemini-2.5-flash").split(",").map((s) => s.trim()).filter(Boolean), ...MODELOS])];
+// ---------- Central de IA (orquestrador multi-IA); se falhar, cai no Gemini direto ----------
+let TOK_CENTRAL = "";
+async function central(system: string, messages: { role: string; content: string }[], opts: Record<string, unknown>): Promise<string> {
+  if (!TOK_CENTRAL) TOK_CENTRAL = String((await ler("ag_cron", "&id=eq.token"))[0]?.data?.token || "");
+  if (!TOK_CENTRAL) throw new Error("sem token");
+  const r = await fetch(`${SB}/functions/v1/ia`, { method: "POST", headers: { "Content-Type": "application/json", "x-agente": TOK_CENTRAL }, body: JSON.stringify({ system, messages, ...opts }), signal: AbortSignal.timeout(80000) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.text) throw new Error(j.error || "central " + r.status);
+  return String(j.text);
+}
+const jsonDe = (t: string) => { const a = t.indexOf("{"), b = t.lastIndexOf("}"); return JSON.parse(t.slice(a, b + 1)); };
 async function gemini(system: string, user: string, max = 1024, modelos: string[] = MODELOS) {
+  try { return jsonDe(await central(system, [{ role: "user", content: user }], { formato: "json", max: Math.max(max, 1024), tarefa: modelos === MODELOS_CONVERSA ? "conversa" : "rapida", origem: modelos === MODELOS_CONVERSA ? "agente SDR conversa" : "agente SDR" })); } catch (e) { console.error("central", (e as Error).message); }
   const key = Deno.env.get("GEMINI_API_KEY"); if (!key) throw new Error("GEMINI_API_KEY ausente");
   for (const m of modelos) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, signal: AbortSignal.timeout(30000),

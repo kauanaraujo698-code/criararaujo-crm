@@ -496,6 +496,12 @@ code.cp{display:inline-block;background:#151517;border:1px solid var(--ln);borde
 .igbar{display:flex;align-items:flex-end;gap:2px;height:120px;margin:8px 0 4px}.igbar div{flex:1;height:100%;display:flex;align-items:flex-end}.igbar i{display:block;width:100%;border-radius:3px 3px 0 0;min-height:2px}
 .rvg{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}.rvc{display:block;border:1px solid var(--ln);border-radius:10px;overflow:hidden;color:var(--ink);text-decoration:none;background:#0f0f10}.rvc:hover{border-color:var(--pri)}
 .rvc img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#1a1a1d}.rvci{padding:8px}.rvl{color:var(--mu);margin-top:4px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ciab{height:6px;border-radius:4px;background:#26262a;overflow:hidden;margin-top:6px}.ciab i{display:block;height:100%}
+.ciap{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--ln)}.ciap:first-of-type{border-top:0}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}.dot.ok{background:var(--ok,#3ecf8e)}.dot.av{background:var(--pri)}.dot.off{background:#555}
+.ciakb{font:600 15px/1.3 Oswald,sans-serif;word-break:break-all;margin-top:4px;color:var(--tx,#eee)}.pn.hi .ciakb{color:var(--pri)}
+.tabs button{flex:none}
+.ciagrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
 </style>
 <div class="ov-bg" id="ov"><div class="md" id="md" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="tbtn" hidden>Desfazer</button></div>
@@ -1074,16 +1080,16 @@ function vRelatorios(){
 const KEY_LS='crm-ia-chave',MOD_LS='crm-ia-modelo';
 const lsGet=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
 const lsSet=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}};
-let sampleFn=null,iaFontes=[];
+let sampleFn=null,iaFontes=[],iaUltimo=null;
 const iaServidor=()=>!!(sb&&sbUser);
 const iaOk=()=>!!(sampleFn||iaServidor()||lsGet(KEY_LS));
 async function iaChamar(messages,{system='',web=false,max=4000,formato=''}={}){
   iaFontes=[];
   if(iaServidor()){
-    const {data,error}=await sb.functions.invoke('ia',{body:{system,messages,web,max,formato}});
+    const {data,error}=await sb.functions.invoke('ia',{body:{system,messages,web,max,formato,origem:'crm'}});
     if(error){let msg=error.message||'erro';try{const b=await error.context.json();if(b&&b.error)msg=b.error}catch(e){}throw new Error(msg)}
     if(!data||data.error)throw new Error((data&&data.error)||'sem resposta');
-    iaFontes=Array.isArray(data.fontes)?data.fontes:[];return data.text||'';
+    iaFontes=Array.isArray(data.fontes)?data.fontes:[];iaUltimo=data.modelo?{modelo:data.modelo,ms:data.ms,fallback:data.fallback}:null;return data.text||'';
   }
   if(sampleFn){
     const msgs=messages.map((m,i)=>i===0&&m.role==='user'?{role:'user',content:(system?system+'\n\n---\n\n':'')+m.content}:m);
@@ -1221,10 +1227,10 @@ async function enviarIA(txt){
     while(hist.length&&hist[0].role!=='user')hist.shift();
     const raw=await iaChamar(hist,{system:sistemaIA(),max:3000,formato:'json'});
     const j=lerJSON(raw);
-    if(!j){chat.push({role:'assistant',content:raw||'Não entendi, pode repetir?'})}
+    if(!j){chat.push({role:'assistant',content:raw||'Não entendi, pode repetir?',via:iaUltimo})}
     else{
       const res=[];for(const a of (Array.isArray(j.acoes)?j.acoes:[])){const f=ACOES[a.tipo];if(!f){res.push({txt:'Ação desconhecida: '+a.tipo,erro:1});continue}try{res.push(await f(a))}catch(e){res.push({txt:a.tipo+': '+(e.message||e),erro:1})}}
-      chat.push({role:'assistant',content:j.resposta||'Feito.',res});
+      chat.push({role:'assistant',content:j.resposta||'Feito.',res,via:iaUltimo});
     }
   }catch(e){chat.push({role:'assistant',content:'Não consegui falar com a IA: '+(e.message||e),res:[]})}
   chatBusy=false;salvarChat();render();rolarChat();
@@ -1232,8 +1238,10 @@ async function enviarIA(txt){
 function rolarChat(){setTimeout(()=>{const b=$('#chatBox');if(b)b.scrollTop=b.scrollHeight},30)}
 const SUGS=['Cadastre o cliente Padaria Sol, responsável João Lima, telefone (19) 99999-0000','Gere um contrato de social media para a Marina Duarte com gestão de 1500 por mês','Quais pagamentos estão atrasados?','Lance 3 parcelas de 800 para o Ricardo, começando dia 10','Prepare o relatório deste mês de todos os clientes','Pesquise tendências para o nicho de barbearias no Instagram'];
 function vIA(){
-  return `<div class="hd"><div><h2>Criar IA</h2><p>Peça em português e ela faz no CRM: cadastra clientes, lança pagamentos, cria trabalhos, gera contratos, recibos, relatórios e pesquisas.</p></div>${chat.length?'<button class="btn g" data-act="chat-limpar">Limpar conversa</button>':''}</div>${avisoIA()}
-  <div class="pn chat"><div id="chatBox" class="chatbox">${chat.length?chat.map(m=>`<div class="msg ${m.role}"><div class="bub">${md(m.content)}${(m.res||[]).length?`<div class="acs">${m.res.map(r=>`<div class="ac${r.erro?' er':''}">${r.erro?'⚠':'✓'} ${esc(r.txt)} ${r.go?`<a href="#${esc(r.go)}">abrir</a>`:''}${r.contrato?`<a href="#" data-act="ct-abrir" data-id="${esc(r.contrato)}">abrir contrato</a> · <a href="#" data-act="ct-pdf-id" data-id="${esc(r.contrato)}">PDF</a>`:''}${r.recibo?`<a href="#" data-act="recibo" data-id="${esc(r.recibo)}">ver recibo</a>`:''}</div>`).join('')}</div>`:''}</div></div>`).join(''):`<div class="mu" style="padding:8px">Experimente:</div><div class="sugs">${SUGS.map(s=>`<button class="btn g s" data-act="chat-sug" data-t="${esc(s)}">${esc(s)}</button>`).join('')}</div>`}${chatBusy?'<div class="msg assistant"><div class="bub mu">Pensando…</div></div>':''}</div>
+  const abasIA=`<div class="tabs" style="margin-top:0;margin-bottom:12px"><button class="${CIA.aba!=='central'?'on':''}" data-act="cia-aba" data-k="assistente">💬 Assistente</button><button class="${CIA.aba==='central'?'on':''}" data-act="cia-aba" data-k="central">🧠 Central de IA</button></div>`;
+  if(CIA.aba==='central')return `<div class="hd"><div><h2>Central de IA</h2><p>Várias IAs conectadas (Groq, Gemini, OpenRouter, Claude, OpenAI, LiteLLM) com um orquestrador que escolhe o melhor modelo para cada pedido, faz fallback e controla custos.</p></div></div>${abasIA}${iaServidor()?vCentral():'<div class="pn"><p>A Central de IA funciona com a conta na nuvem (entre no CRM com seu login).</p></div>'}`;
+  return `<div class="hd"><div><h2>Criar IA</h2><p>Peça em português e ela faz no CRM: cadastra clientes, lança pagamentos, cria trabalhos, gera contratos, recibos, relatórios e pesquisas.</p></div>${chat.length?'<button class="btn g" data-act="chat-limpar">Limpar conversa</button>':''}</div>${abasIA}${avisoIA()}
+  <div class="pn chat"><div id="chatBox" class="chatbox">${chat.length?chat.map(m=>`<div class="msg ${m.role}"><div class="bub">${md(m.content)}${m.via?`<div class="sm mu" style="margin-top:6px;font-size:11px">via ${esc(m.via.modelo)} · ${((m.via.ms||0)/1000).toFixed(1)}s${m.via.fallback?' · fallback':''}</div>`:''}${(m.res||[]).length?`<div class="acs">${m.res.map(r=>`<div class="ac${r.erro?' er':''}">${r.erro?'⚠':'✓'} ${esc(r.txt)} ${r.go?`<a href="#${esc(r.go)}">abrir</a>`:''}${r.contrato?`<a href="#" data-act="ct-abrir" data-id="${esc(r.contrato)}">abrir contrato</a> · <a href="#" data-act="ct-pdf-id" data-id="${esc(r.contrato)}">PDF</a>`:''}${r.recibo?`<a href="#" data-act="recibo" data-id="${esc(r.recibo)}">ver recibo</a>`:''}</div>`).join('')}</div>`:''}</div></div>`).join(''):`<div class="mu" style="padding:8px">Experimente:</div><div class="sugs">${SUGS.map(s=>`<button class="btn g s" data-act="chat-sug" data-t="${esc(s)}">${esc(s)}</button>`).join('')}</div>`}${chatBusy?'<div class="msg assistant"><div class="bub mu">Pensando…</div></div>':''}</div>
   <form id="chatForm" class="chatin"><textarea id="chatTxt" data-keep placeholder="Ex.: crie um trabalho de edição de 3 reels para a Marina com prazo sexta e valor 600" rows="2"${iaOk()?'':' disabled'}></textarea><button class="btn" type="submit"${chatBusy||!iaOk()?' disabled':''}>Enviar</button></form></div>
   <p class="sm mu" style="margin-top:8px">A Criar IA só cria e altera registros; ela nunca apaga nada. Confira os itens marcados com ✓.</p>`;
 }
@@ -2704,6 +2712,108 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
 
 /* Segurança: bloqueia links com protocolos perigosos (javascript:, data:, vbscript:) em qualquer lugar do app */
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href]');if(a&&/^\s*(javascript|data|vbscript):/i.test(a.getAttribute('href')||'')){e.preventDefault();e.stopImmediatePropagation();toast('Link bloqueado por segurança.')}},true);
+
+/* ===== CENTRAL DE IA (multi-IA com orquestrador) ===== */
+const CIA={aba:'assistente',sub:'geral',d:null,busy:'',erro:'',teste:null,tTxt:'',tForcar:'',tTarefa:'',filtro:''};
+const CIA_TAR={rapida:'Mensagens simples e respostas rápidas',conversa:'Conversas longas e interpretação de contexto',complexa:'Análises complexas e raciocínio',experimentar:'Experimentar modelos (OpenRouter)'};
+async function ciaCarregar(){if(CIA.busy==='load')return;CIA.busy='load';CIA.erro='';render();
+  try{CIA.d=await chamarFn('ia',{acao:'painel'})}catch(e){CIA.erro=e.message||String(e)}finally{CIA.busy='';render()}}
+const usd=v=>'US$ '+(+v||0).toFixed((+v||0)<1?4:2);
+const ciaNum=v=>nfmt(+v||0);
+function vCentral(){const D=CIA.d;if(!D&&!CIA.busy&&!CIA.erro)setTimeout(ciaCarregar,0);
+  const subs=[['geral','Visão geral'],['provedores','Provedores'],['roteamento','Roteamento'],['limites','Limites e custos'],['historico','Histórico'],['teste','Área de teste']];
+  if(!D)return `<div class="pn">${CIA.erro?`<p style="color:var(--bad)">${esc(CIA.erro)}</p><button class="btn" data-act="cia-recarregar">Tentar de novo</button>`:'<p class="mu">Carregando a Central de IA…</p>'}</div>`;
+  const C={geral:ciaGeral,provedores:ciaProv,roteamento:ciaRotas,limites:ciaLimites,historico:ciaHist,teste:ciaTeste}[CIA.sub]||ciaGeral;
+  return `<div class="tabs" style="margin-top:0">${subs.map(([k,l])=>`<button class="${k===CIA.sub?'on':''}" data-act="cia-sub" data-k="${k}">${l}</button>`).join('')}<button style="margin-left:auto" data-act="cia-recarregar"${CIA.busy?' disabled':''}>↻ Atualizar</button></div>${C(D)}`}
+function ciaGeral(D){const h=D.uso[D.hoje]||{},m=D.uso[D.mes]||{},L=D.cfg.limites;
+  const ativos=D.provedores.filter(p=>p.ativo&&p.temChave);
+  const pm=Object.entries(m.porModelo||{}).sort((a,b)=>b[1].req-a[1].req);const mx=Math.max(1,...pm.map(x=>x[1].req));
+  const barra=(v,max)=>max>0?`<div class="ciab"><i style="width:${Math.min(100,v/max*100).toFixed(1)}%;background:${v>=max*(L.alertaPct||80)/100?'var(--bad)':'var(--pri)'}"></i></div>`:'';
+  return `${D.alertas.length?`<div class="pn" style="border-color:#6b2b2b;margin-bottom:12px"><div class="tarh"><b style="color:var(--bad)">⚠ Alertas</b><button class="btn g s" style="margin-left:auto" data-act="cia-limpar-alertas">Limpar</button></div>${D.alertas.slice(0,6).map(a=>`<div class="sm">${esc(a)}</div>`).join('')}</div>`:''}
+  <div class="kp">
+   <div class="pn hi"><small>Solicitações hoje</small><b>${ciaNum(h.req)}</b><small>${L.diaReq?'limite '+ciaNum(L.diaReq):'sem limite'}</small>${barra(h.req||0,L.diaReq)}</div>
+   <div class="pn"><small>Tokens hoje</small><b>${ciaNum((h.tokIn||0)+(h.tokOut||0))}</b><small>${ciaNum(h.tokIn)} entrada · ${ciaNum(h.tokOut)} saída</small></div>
+   <div class="pn"><small>Custo estimado no mês</small><b>${usd(m.usd)}</b><small>${L.mesUSD?'orçamento '+usd(L.mesUSD):'sem orçamento'}</small>${barra(m.usd||0,L.mesUSD)}</div>
+   <div class="pn"><small>Erros / fallbacks hoje</small><b>${ciaNum(h.erros)} / ${ciaNum(h.fallbacks)}</b><small>${ativos.length} provedor(es) prontos</small></div>
+  </div>
+  <div class="g2"><div class="pn"><h3>Provedores</h3>${D.provedores.map(p=>`<div class="ciap"><span class="dot ${p.status==='ok'?'ok':p.temChave&&p.ativo?'av':'off'}"></span><b>${esc(p.nome)}</b><span class="sm mu" style="margin-left:auto">${esc(p.status)}${p.temChave?' · '+p.modelos.length+' modelos':''}</span></div>`).join('')}
+    ${D.cooldown.length?`<p class="sm mu" style="margin-top:8px">Pausados automaticamente: ${D.cooldown.map(c=>esc(c.alvo.replace('prov:','provedor ')+' ('+c.erro+')')).join(', ')} <a href="#" data-act="cia-limpar-pausas">liberar</a></p>`:''}</div>
+   <div class="pn"><h3>Modelos mais usados no mês</h3>${pm.length?pm.slice(0,8).map(([k,v])=>`<div class="sm" style="margin:6px 0"><div class="tarh"><span>${esc(k)}</span><span class="mu" style="margin-left:auto">${ciaNum(v.req)} · ${Math.round(v.ms/Math.max(1,v.req))} ms · ${usd(v.usd)}</span></div><div class="ciab"><i style="width:${(v.req/mx*100).toFixed(1)}%;background:var(--pri)"></i></div></div>`).join(''):'<p class="mu sm">Ainda sem uso registrado.</p>'}</div></div>
+  <div class="pn" style="margin-top:14px"><h3>Como a central decide</h3><p class="sm mu">Cada pedido é classificado sem gastar tokens (intenção e complexidade) e vira uma tarefa: <b>rápida</b>, <b>conversa</b>, <b>complexa</b> ou <b>experimentar</b>. O orquestrador filtra os modelos da tarefa que estão ativos, com chave, disponíveis na conta, com contexto suficiente e dentro do orçamento, pontua por qualidade, velocidade, custo e gratuidade e chama <b>um</b> modelo por vez. Se falhar (limite, erro, indisponível, JSON inválido) tenta o próximo, até ${D.cfg.maxTentativas} tentativas, e pausa automaticamente o que falhou.</p></div>`}
+function ciaProv(D){return `<div class="ciagrid">${D.provedores.map(p=>`<div class="pn"><div class="tarh"><h3 style="margin:0">${esc(p.nome)}</h3><span class="tag" style="margin-left:auto">${esc(p.status)}</span></div>
+  <p class="sm mu">${p.temChave?`Chave ${esc(p.fim)} · ${esc(p.origem)}`:'Sem chave cadastrada'} · <a href="${esc(urlOk(p.site))}" target="_blank" rel="noopener">obter chave</a></p>
+  <label class="sm"><input type="checkbox" data-chg="cia-prov-ativo" data-p="${p.id}" style="width:auto;min-height:0;margin-right:6px;vertical-align:middle"${p.ativo?' checked':''}>Ativo</label>
+  <label class="sm" style="margin-left:12px"><input type="checkbox" data-chg="cia-prov-gratis" data-p="${p.id}" style="width:auto;min-height:0;margin-right:6px;vertical-align:middle"${p.gratis?' checked':''}>Plano gratuito (custo 0)</label>
+  <div class="fm" style="grid-template-columns:1fr;margin-top:8px">${p.id==='litellm'?`<label>URL do proxy LiteLLM (https)<input id="ciaBase_${p.id}" value="${esc(p.base||'')}" placeholder="https://seu-litellm.onrender.com/v1" autocomplete="off"></label>`:''}
+   <label>${p.temChave?'Trocar chave':'Colar chave da API'}<input type="password" id="ciaKey_${p.id}" autocomplete="new-password" placeholder="A chave é validada e guardada criptografada no servidor"></label>
+   <label>Limite diário de solicitações (0 = sem limite)<input type="number" min="0" id="ciaDia_${p.id}" value="${+p.diaReq||0}"></label></div>
+  <div class="ft"><button class="btn s" data-act="cia-chave" data-p="${p.id}"${CIA.busy?' disabled':''}>${CIA.busy==='k'+p.id?'Validando…':'Salvar chave'}</button>${p.temChave&&p.origem==='painel'?`<button class="btn g s" data-act="cia-chave-tirar" data-p="${p.id}">Remover</button>`:''}${p.temChave?`<button class="btn g s" data-act="cia-cat" data-p="${p.id}"${CIA.busy?' disabled':''}>${CIA.busy==='c'+p.id?'Buscando…':'Atualizar modelos'}</button>`:''}<button class="btn g s" data-act="cia-prov-dia" data-p="${p.id}">Salvar limite</button></div>
+  ${p.limites?`<p class="sm mu">Limite restante informado pela API: ${esc(Object.entries(p.limites).filter(([k])=>k!=='em').map(([k,v])=>k+': '+v).join(' · '))}</p>`:''}
+  ${p.modelos.length?`<details><summary class="sm">${p.modelos.length} modelos disponíveis nesta conta${p.totalCatalogo>p.modelos.length?' (de '+p.totalCatalogo+')':''}</summary><div class="sm mu" style="max-height:160px;overflow:auto">${p.modelos.map(m=>`<div>${esc(p.id+'/'+m.id)}${m.in===0&&m.out===0?' · <b style="color:var(--ok)">grátis</b>':typeof m.in==='number'?` · ${usd(m.in)}/${usd(m.out)} por 1M`:''}</div>`).join('')}</div></details>`:''}
+  </div>`).join('')}</div><p class="sm mu" style="margin-top:10px">As chaves nunca voltam para o navegador: são testadas no servidor, criptografadas (AES-GCM) e usadas só pela função da IA. Chaves já colocadas nos segredos do Supabase aparecem como "segredo do servidor".</p>`}
+function ciaRotas(D){const todos=[...new Set([...Object.keys(D.meta),...D.provedores.flatMap(p=>p.modelos.map(m=>p.id+'/'+m.id))])].sort();
+  return `${D.tarefas.map(t=>{const R=D.cfg.regras[t];return `<div class="pn" style="margin-bottom:12px"><div class="tarh"><h3 style="margin:0">${esc(CIA_TAR[t]||t)}</h3><select data-chg="cia-modo" data-t="${t}" style="margin-left:auto;width:auto"><option value="auto"${R.modo==='auto'?' selected':''}>Automático (pontuação)</option><option value="ordem"${R.modo==='ordem'?' selected':''}>Ordem fixa</option></select></div>
+   <p class="sm mu">${R.modo==='auto'?'O orquestrador pontua estes modelos (qualidade, velocidade, custo, gratuidade) e usa a ordem como desempate.':'Usa exatamente esta ordem; os seguintes viram alternativas.'}</p>
+   ${R.modelos.map((m,i)=>{const p=D.provedores.find(x=>x.id===m.split('/')[0]);const ok=p&&p.ativo&&p.temChave;return `<div class="ciap"><span class="dot ${ok?'ok':'off'}"></span><span class="sm">${i+1}. ${esc(m)}</span><span class="sm mu" style="margin-left:8px">${ok?'':'(sem chave/desativado)'}</span><span style="margin-left:auto"><button class="btn g s" data-act="cia-mv" data-t="${t}" data-i="${i}" data-d="-1"${i?'':' disabled'}>↑</button><button class="btn g s" data-act="cia-mv" data-t="${t}" data-i="${i}" data-d="1"${i<R.modelos.length-1?'':' disabled'}>↓</button><button class="btn g s" data-act="cia-rm" data-t="${t}" data-i="${i}">✕</button></span></div>`}).join('')}
+   <div class="tadd" style="margin-top:8px"><input list="ciaModelos" id="ciaAdd_${t}" placeholder="provedor/modelo — ex.: groq/openai/gpt-oss-120b"><button class="btn s" data-act="cia-add" data-t="${t}">Adicionar</button></div></div>`}).join('')}
+  <datalist id="ciaModelos">${todos.map(m=>`<option value="${esc(m)}">`).join('')}</datalist>
+  <div class="pn"><label class="sm">Máximo de tentativas por pedido (fallback) <input type="number" min="1" max="5" id="ciaMaxT" value="${D.cfg.maxTentativas}" style="width:80px;display:inline-block"></label> <button class="btn s" data-act="cia-maxt">Salvar</button></div>`}
+function ciaLimites(D){const L=D.cfg.limites,h=D.uso[D.hoje]||{},m=D.uso[D.mes]||{};
+  const pp=Object.entries(h.porProvedor||{});
+  return `<div class="g2"><div class="pn"><h3>Limites e orçamento</h3><form id="ciaLimF" class="fm">
+   <label>Solicitações por dia (0 = sem limite)<input type="number" min="0" name="diaReq" value="${L.diaReq}"></label><label>Solicitações por mês<input type="number" min="0" name="mesReq" value="${L.mesReq}"></label>
+   <label>Orçamento diário (US$)<input type="number" min="0" step="0.01" name="diaUSD" value="${L.diaUSD}"></label><label>Orçamento mensal (US$)<input type="number" min="0" step="0.01" name="mesUSD" value="${L.mesUSD}"></label>
+   <label>Alertar ao atingir (%)<input type="number" min="1" max="100" name="alertaPct" value="${L.alertaPct}"></label><label>Máx. solicitações por minuto<input type="number" min="1" max="300" name="porMinuto" value="${L.porMinuto}"></label>
+   <label class="full">Ao atingir o limite<select name="bloquear"><option value="pagos"${L.bloquear==='pagos'?' selected':''}>Usar só modelos gratuitos</option><option value="tudo"${L.bloquear==='tudo'?' selected':''}>Bloquear a IA até o próximo período</option><option value="nao"${L.bloquear==='nao'?' selected':''}>Só alertar (não bloquear)</option></select></label></form>
+   <div class="ft"><button class="btn" data-act="cia-lim">Salvar limites</button></div></div>
+  <div class="pn"><h3>Consumo</h3><table class="stack"><thead><tr><th></th><th>Hoje</th><th>Mês</th></tr></thead><tbody>
+   <tr><td>Solicitações</td><td>${ciaNum(h.req)}</td><td>${ciaNum(m.req)}</td></tr><tr><td>Tokens de entrada</td><td>${ciaNum(h.tokIn)}</td><td>${ciaNum(m.tokIn)}</td></tr><tr><td>Tokens de saída</td><td>${ciaNum(h.tokOut)}</td><td>${ciaNum(m.tokOut)}</td></tr><tr><td>Custo estimado</td><td>${usd(h.usd)}</td><td>${usd(m.usd)}</td></tr><tr><td>Erros</td><td>${ciaNum(h.erros)}</td><td>${ciaNum(m.erros)}</td></tr></tbody></table>
+   <h3 style="margin-top:14px">Por provedor hoje</h3>${pp.length?pp.map(([k,v])=>`<div class="sm">${esc((D.provedores.find(p=>p.id===k)||{}).nome||k)}: ${ciaNum(v.req)} chamadas · ${ciaNum(v.erros)} erro(s)</div>`).join(''):'<p class="mu sm">Sem chamadas hoje.</p>'}
+   <p class="sm mu" style="margin-top:10px">Custos são estimados pela tabela de preços (ou informados pela API, no OpenRouter). Provedores marcados como "plano gratuito" contam custo zero; se a API começar a pedir pagamento ou um modelo gratuito passar a cobrar, aparece um alerta na visão geral.</p></div></div>`}
+function ciaHist(D){const f=CIA.filtro;const L=D.logs.filter(l=>!f||(f==='erro'?!l.ok:f==='fallback'?l.fallback:l.modelo.startsWith(f+'/')));
+  return `<div class="pn"><div class="tarh"><h3 style="margin:0">Últimas ${L.length} solicitações</h3><select data-chg="cia-filtro" style="margin-left:auto;width:auto"><option value="">Todas</option><option value="erro"${f==='erro'?' selected':''}>Com erro</option><option value="fallback"${f==='fallback'?' selected':''}>Com fallback</option>${D.provedores.map(p=>`<option value="${p.id}"${f===p.id?' selected':''}>${esc(p.nome)}</option>`).join('')}</select></div>
+  <table class="stack" style="margin-top:8px"><thead><tr><th>Quando</th><th>Origem</th><th>Tarefa</th><th>Modelo</th><th>Tempo</th><th>Tokens</th><th>Custo</th><th>Pedido</th></tr></thead><tbody>
+  ${L.map(l=>`<tr><td data-l="Quando">${esc(new Date(l.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))}</td><td data-l="Origem">${esc(l.origem)}</td><td data-l="Tarefa" title="${esc(l.motivo)}">${esc(l.tarefa)}<div class="sm mu">${esc(l.intencao)}</div></td>
+   <td data-l="Modelo">${l.ok?esc(l.modelo):'<b style="color:var(--bad)">falhou</b>'}${l.fallback?`<div class="sm" style="color:var(--pri)">fallback: ${esc(l.tentativas.map(t=>t.modelo.split('/').slice(1).join('/')+(t.erro?' ✗':' ✓')).join(' → '))}</div>`:''}${!l.ok?`<div class="sm mu">${esc(l.tentativas.map(t=>t.erro).filter(Boolean).join('; ').slice(0,160))}</div>`:''}</td>
+   <td data-l="Tempo">${(l.ms/1000).toFixed(1)}s</td><td data-l="Tokens">${ciaNum(l.tokIn+l.tokOut)}</td><td data-l="Custo">${usd(l.usd)}${l.estimado?'*':''}</td><td data-l="Pedido" class="sm mu">${esc(l.previa)}</td></tr>`).join('')||'<tr><td colspan="8" class="mu">Nada por aqui ainda.</td></tr>'}</tbody></table><p class="sm mu">* custo estimado pela tabela de preços.</p></div>`}
+function ciaTeste(D){const R=CIA.teste;const todos=[...new Set(D.tarefas.flatMap(t=>D.cfg.regras[t].modelos))];
+  return `<div class="g2"><div class="pn"><h3>Enviar mensagem de teste</h3><textarea id="ciaTxt" data-keep rows="5" placeholder="Ex.: Analise por que meus posts de barbearia não engajam e sugira 3 mudanças">${esc(CIA.tTxt)}</textarea>
+   <div class="fm" style="margin-top:8px"><label>Tarefa<select id="ciaTar"><option value="">Automática (orquestrador decide)</option>${D.tarefas.map(t=>`<option value="${t}"${CIA.tTarefa===t?' selected':''}>${esc(CIA_TAR[t])}</option>`).join('')}</select></label>
+   <label>Forçar modelo (opcional)<select id="ciaFor"><option value="">— não forçar —</option>${todos.map(m=>`<option${CIA.tForcar===m?' selected':''}>${esc(m)}</option>`).join('')}</select></label></div>
+   <div class="ft"><button class="btn" data-act="cia-testar"${CIA.busy?' disabled':''}>${CIA.busy==='t'?'Enviando…':'Enviar'}</button></div></div>
+  <div class="pn"><h3>Resultado</h3>${!R?'<p class="mu sm">Envie uma mensagem para ver qual IA foi escolhida, quanto demorou e se houve fallback.</p>':R.error?`<p style="color:var(--bad)">${esc(R.error)}</p>${(R.tentativas||[]).map(t=>`<div class="sm mu">${esc(t.modelo)} ✗ ${esc(t.erro||'')}</div>`).join('')}`:`
+   <div class="kp" style="grid-template-columns:repeat(2,1fr)"><div class="pn hi"><small>Modelo escolhido</small><div class="ciakb">${esc(R.modelo)}</div><small>${esc(R.provedor)}</small></div><div class="pn"><small>Tempo total</small><b>${(R.ms/1000).toFixed(2)}s</b><small>${R.fallback?'com fallback':'sem fallback'}</small></div>
+   <div class="pn"><small>Classificação</small><div class="ciakb">${esc(R.tarefa)}</div><small>${esc(R.intencao)} · complexidade ${esc(R.complexidade)}</small></div><div class="pn"><small>Tokens · custo</small><div class="ciakb">${ciaNum(R.tokens.entrada+R.tokens.saida)}</div><small>${usd(R.usd)}${R.estimado?' (estimado)':''}</small></div></div>
+   <div class="sm"><b>Tentativas:</b> ${R.tentativas.map(t=>`${esc(t.modelo)} ${t.erro?'✗ '+esc(t.erro):'✓'} (${t.ms} ms)`).join(' → ')}</div>
+   ${R.descartados&&R.descartados.length?`<details class="sm"><summary>Modelos descartados (${R.descartados.length})</summary>${R.descartados.map(x=>`<div class="mu">${esc(x)}</div>`).join('')}</details>`:''}
+   <div class="pn" style="margin-top:10px;white-space:pre-wrap">${md(R.text)}</div>`}</div></div>`}
+async function ciaSalvarCfg(mut){const c=JSON.parse(JSON.stringify(CIA.d.cfg));mut(c);CIA.busy='cfg';render();
+  try{const r=await chamarFn('ia',{acao:'cfg',cfg:c});CIA.d.cfg=r.cfg;toast('Central de IA atualizada ✅')}catch(e){toast('Erro: '+(e.message||e))}finally{CIA.busy='';render()}}
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el||!el.dataset.act.startsWith('cia-'))return;const a=el.dataset.act,p=el.dataset.p,t=el.dataset.t;e.preventDefault();
+  if(a==='cia-aba'){CIA.aba=el.dataset.k;render();return}
+  if(a==='cia-sub'){CIA.sub=el.dataset.k;render();return}
+  if(a==='cia-recarregar'){CIA.d=null;ciaCarregar();return}
+  if(a==='cia-chave'){const k=($('#ciaKey_'+p)||{}).value||'',base=($('#ciaBase_'+p)||{}).value||'';if(!k.trim()){toast('Cole a chave da API primeiro.');return}
+    CIA.busy='k'+p;render();try{const r=await chamarFn('ia',{acao:'chave',provedor:p,chave:k.trim(),base});toast('Chave validada e guardada ✅ '+(r.catalogo||''));CIA.d=null;ciaCarregar()}catch(x){toast(x.message||String(x))}finally{CIA.busy='';render()}return}
+  if(a==='cia-chave-tirar'){if(!await confirmar('Remover a chave deste provedor?'))return;await chamarFn('ia',{acao:'chave',provedor:p,remover:true}).catch(x=>toast(x.message));CIA.d=null;ciaCarregar();return}
+  if(a==='cia-cat'){CIA.busy='c'+p;render();try{const r=await chamarFn('ia',{acao:'catalogo',provedor:p});toast((r.res||{})[p]||'ok');CIA.d=null;ciaCarregar()}catch(x){toast(x.message||String(x))}finally{CIA.busy='';render()}return}
+  if(a==='cia-prov-dia'){const v=+(($('#ciaDia_'+p)||{}).value)||0;ciaSalvarCfg(c=>{c.provedores[p].diaReq=v});return}
+  if(a==='cia-mv'){const i=+el.dataset.i,d=+el.dataset.d;ciaSalvarCfg(c=>{const L=c.regras[t].modelos;[L[i],L[i+d]]=[L[i+d],L[i]]});return}
+  if(a==='cia-rm'){const i=+el.dataset.i;ciaSalvarCfg(c=>{c.regras[t].modelos.splice(i,1)});return}
+  if(a==='cia-add'){const v=(($('#ciaAdd_'+t)||{}).value||'').trim();if(!/^[a-z]+\/\S{2,}$/.test(v)){toast('Use o formato provedor/modelo.');return}ciaSalvarCfg(c=>{if(!c.regras[t].modelos.includes(v))c.regras[t].modelos.push(v)});return}
+  if(a==='cia-maxt'){const v=+(($('#ciaMaxT')||{}).value)||3;ciaSalvarCfg(c=>{c.maxTentativas=v});return}
+  if(a==='cia-lim'){const f=new FormData($('#ciaLimF'));ciaSalvarCfg(c=>{for(const [k,v] of f.entries())c.limites[k]=k==='bloquear'?v:+v||0});return}
+  if(a==='cia-limpar-pausas'||a==='cia-limpar-alertas'){await chamarFn('ia',{acao:'limparPausas',alertas:a==='cia-limpar-alertas'}).catch(x=>toast(x.message));CIA.d=null;ciaCarregar();return}
+  if(a==='cia-testar'){CIA.tTxt=$('#ciaTxt').value;CIA.tTarefa=$('#ciaTar').value;CIA.tForcar=$('#ciaFor').value;if(!CIA.tTxt.trim()){toast('Escreva uma mensagem.');return}
+    CIA.busy='t';CIA.teste=null;render();
+    try{CIA.teste=await chamarFn('ia',{acao:'teste',texto:CIA.tTxt,tarefa:CIA.tTarefa||undefined,forcar:CIA.tForcar||undefined})}catch(x){CIA.teste={error:x.message||String(x)}}
+    finally{CIA.busy='';chamarFn('ia',{acao:'painel'}).then(d=>{CIA.d=d;render()}).catch(()=>{});render()}return}
+});
+document.addEventListener('change',e=>{const el=e.target.closest('[data-chg]');if(!el||!el.dataset.chg.startsWith('cia-'))return;const k=el.dataset.chg,p=el.dataset.p;
+  if(k==='cia-prov-ativo')ciaSalvarCfg(c=>{c.provedores[p].ativo=el.checked});
+  if(k==='cia-prov-gratis')ciaSalvarCfg(c=>{c.provedores[p].gratis=el.checked});
+  if(k==='cia-modo')ciaSalvarCfg(c=>{c.regras[el.dataset.t].modo=el.value});
+  if(k==='cia-filtro'){CIA.filtro=el.value;render()}});
 }
 </script>
 </body>
