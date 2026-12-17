@@ -1,14 +1,14 @@
-// Edge Function "instagram" – integração oficial (Instagram API with Instagram Login, Meta).
-// Publique com "Verify JWT" DESLIGADO. Segredos: IG_APP_ID e IG_APP_SECRET (do produto Instagram no Meta for Developers).
+// Edge Function "instagram" – integração oficial da Meta (API do Instagram com login unificado / Login do Facebook para Empresas).
+// Publique com "Verify JWT" DESLIGADO. Segredo obrigatório: IG_APP_SECRET (Configurações do app → Básico → Chave secreta). IG_APP_ID e IG_CONFIG_ID têm valor padrão.
 // A mesma URL serve para: retorno do login (OAuth), Webhook (verificação + eventos), ações do CRM (dono logado) e rotina do cron.
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const SB = Deno.env.get("SUPABASE_URL")!;
 const DONO = (Deno.env.get("CRM_DONOS") || "3ae26244-1f4c-4b94-998f-bd39fabe914e").split(",")[0].trim();
-const APP_ID = Deno.env.get("IG_APP_ID") || "", APP_SECRET = Deno.env.get("IG_APP_SECRET") || "";
-const GV = "v23.0", G = `https://graph.instagram.com/${GV}`;
+const APP_ID = Deno.env.get("IG_APP_ID") || "1683931826609035", APP_SECRET = Deno.env.get("IG_APP_SECRET") || "", CONFIG_ID = Deno.env.get("IG_CONFIG_ID") || "1850901256194313";
+const GV = "v23.0", G = `https://graph.facebook.com/${GV}`;
 const CRM_URL = "https://kauanaraujo698-code.github.io/criararaujo-crm/";
 const REDIRECT = `${SB}/functions/v1/instagram`;
-const ESCOPOS = "instagram_business_basic,instagram_business_manage_messages,instagram_business_manage_comments,instagram_business_content_publishing";
+const ESCOPOS = "instagram_basic,instagram_manage_messages,instagram_manage_comments,instagram_content_publish,pages_show_list,pages_manage_metadata,business_management";
 function chave(): string {
   try { const v = Object.values(JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}")).find((x) => typeof x === "string" && x); if (v) return v as string; } catch { /* antiga */ }
   return Deno.env.get("SUPABASE_" + "SERVICE_ROLE_KEY") || "";
@@ -29,10 +29,12 @@ async function chaveCifra() { const d = await crypto.subtle.digest("SHA-256", te
 const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u)), deb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 async function cifrar(t: string) { const iv = crypto.getRandomValues(new Uint8Array(12)); const c = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await chaveCifra(), te.encode(t))); return b64(iv) + "." + b64(c); }
 async function decifrar(s: string) { const [iv, c] = s.split("."); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: deb64(iv) }, await chaveCifra(), deb64(c))); }
-async function token(): Promise<{ t: string; uid: string } | null> {
+type Tk = { t: string; uid: string; page: string; pt: string };
+async function token(): Promise<Tk | null> {
   const p = (await ler("ig_priv", "&id=eq.conta"))[0]?.data; if (!p?.tok) return null;
-  try { return { t: await decifrar(p.tok), uid: p.uid }; } catch { return null; }
+  try { const t = await decifrar(p.tok); return { t, uid: p.uid, page: p.page || "", pt: p.ptok ? await decifrar(p.ptok) : t }; } catch { return null; }
 }
+const caixa = (k: Tk) => k.page || k.uid; // onde ficam as conversas do Direct
 async function ig(path: string, t: string, init: RequestInit = {}) {
   const r = await fetch((path.startsWith("http") ? path : G + path), { ...init, headers: { Authorization: "Bearer " + t, "Content-Type": "application/json", ...(init.headers || {}) }, signal: AbortSignal.timeout(30000) });
   const j = await r.json().catch(() => ({})) as Record<string, any>;
@@ -63,8 +65,9 @@ async function salvarMsg(conta: string, m: { mid: string; de: string; texto: str
   if (!c.primeiroEm) c.primeiroEm = m.em;
   await gravar("ig_conversas", m.contato, c);
 }
-async function sincronizar(t: string, uid: string) {
-  const r = await ig(`/me/conversations?platform=instagram&fields=participants,updated_time,messages.limit(25){id,message,from,to,created_time,attachments}&limit=25`, t);
+async function sincronizar(k: Tk) {
+  const t = k.pt, uid = k.uid;
+  const r = await ig(`/${caixa(k)}/conversations?platform=instagram&fields=participants,updated_time,messages.limit(25){id,message,from,to,created_time,attachments}&limit=25`, t);
   let n = 0;
   for (const conv of r.data || []) {
     const outro = (conv.participants?.data || []).find((p: any) => String(p.id) !== String(uid));
@@ -79,8 +82,9 @@ async function sincronizar(t: string, uid: string) {
   }
   return n;
 }
-async function sincComentarios(t: string) {
-  const media = await ig(`/me/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,comments_count,like_count&limit=12`, t);
+async function sincComentarios(k: Tk) {
+  const t = k.t;
+  const media = await ig(`/${k.uid}/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,comments_count,like_count&limit=12`, t);
   let n = 0;
   for (const md of media.data || []) {
     await gravar("ig_midias", md.id, { legenda: md.caption || "", tipo: md.media_type, url: md.thumbnail_url || md.media_url || "", link: md.permalink, em: md.timestamp, comentarios: md.comments_count || 0, curtidas: md.like_count || 0 });
@@ -103,7 +107,8 @@ async function urlPublica(p: Record<string, any>) {
   const j = await s.json().catch(() => ({})); if (!s.ok || !j.signedURL) throw new Error("Não consegui gerar o link do arquivo.");
   return SB + "/storage/v1" + j.signedURL;
 }
-async function publicar(id: string, t: string) {
+async function publicar(id: string, k: Tk) {
+  const t = k.t;
   const row = (await ler("ig_posts", `&id=eq.${id}`))[0]; if (!row) throw new Error("Publicação não encontrada.");
   const p = row.data;
   await gravar("ig_posts", id, { ...p, status: "publicando", erro: "" });
@@ -112,14 +117,14 @@ async function publicar(id: string, t: string) {
     const legenda = [p.legenda || "", p.hashtags || ""].filter(Boolean).join("\n\n").slice(0, 2200);
     const body: Record<string, unknown> = video ? { media_type: "REELS", video_url: url, caption: legenda, share_to_feed: true } : { image_url: url, caption: legenda };
     if (p.tipo === "STORIES") { body.media_type = "STORIES"; delete body.caption; }
-    const c = await ig(`/me/media`, t, { method: "POST", body: JSON.stringify(body) });
+    const c = await ig(`/${k.uid}/media`, t, { method: "POST", body: JSON.stringify(body) });
     for (let i = 0; i < (video ? 24 : 6); i++) {
       const st = await ig(`/${c.id}?fields=status_code,status`, t);
       if (st.status_code === "FINISHED") break;
       if (st.status_code === "ERROR" || st.status_code === "EXPIRED") throw new Error("O Instagram não aceitou o arquivo: " + (st.status || st.status_code));
       await new Promise((r) => setTimeout(r, 5000));
     }
-    const pub = await ig(`/me/media_publish`, t, { method: "POST", body: JSON.stringify({ creation_id: c.id }) });
+    const pub = await ig(`/${k.uid}/media_publish`, t, { method: "POST", body: JSON.stringify({ creation_id: c.id }) });
     const info = await ig(`/${pub.id}?fields=permalink,timestamp`, t).catch(() => ({} as Record<string, any>));
     await gravar("ig_posts", id, { ...p, status: "publicado", igId: pub.id, link: info.permalink || "", publicadoEm: new Date().toISOString(), erro: "" });
     await log("publicacao", "Publicado: " + (p.legenda || "").slice(0, 60));
@@ -147,18 +152,31 @@ Deno.serve(async (req) => {
       const st = (await ler("ig_priv", "&id=eq.state"))[0]?.data;
       if (!st || st.state !== url.searchParams.get("state") || Date.now() - new Date(st.em).getTime() > 15 * 60000) return volta("erro=" + encodeURIComponent("link de conexão expirado, tente de novo"));
       await apagar("ig_priv", "state");
-      const f = new URLSearchParams({ client_id: APP_ID, client_secret: APP_SECRET, grant_type: "authorization_code", redirect_uri: REDIRECT, code: String(url.searchParams.get("code")).replace(/#_$/, "") });
-      const r1 = await fetch("https://api.instagram.com/oauth/access_token", { method: "POST", body: f });
+      const r1 = await fetch(`${G}/oauth/access_token?client_id=${APP_ID}&client_secret=${APP_SECRET}&redirect_uri=${encodeURIComponent(REDIRECT)}&code=${encodeURIComponent(String(url.searchParams.get("code")))}`);
       const j1 = await r1.json().catch(() => ({})) as Record<string, any>;
-      const curto = j1.access_token || j1.data?.[0]?.access_token;
-      if (!curto) return volta("erro=" + encodeURIComponent(j1.error_message || j1.error?.message || "falha ao trocar o código"));
-      const r2 = await fetch(`https://graph.instagram.com/access_token?grant_type=ig_exchange_token&client_secret=${APP_SECRET}&access_token=${curto}`);
+      let tok = j1.access_token as string;
+      if (!tok) return volta("erro=" + encodeURIComponent(j1.error?.message || "falha ao trocar o código"));
+      const r2 = await fetch(`${G}/oauth/access_token?grant_type=fb_exchange_token&client_id=${APP_ID}&client_secret=${APP_SECRET}&fb_exchange_token=${tok}`);
       const j2 = await r2.json().catch(() => ({})) as Record<string, any>;
-      const longo = j2.access_token || curto, exp = new Date(Date.now() + (Number(j2.expires_in) || 3600) * 1000).toISOString();
-      const me = await ig(`/me?fields=user_id,username,name,account_type,profile_picture_url,followers_count,follows_count,media_count`, longo);
-      await gravar("ig_priv", "conta", { tok: await cifrar(longo), uid: String(me.user_id || me.id), expira: exp });
-      await gravar("ig_conta", "conta", { uid: String(me.user_id || me.id), username: me.username, nome: me.name || "", tipo: me.account_type || "", foto: me.profile_picture_url || "", seguidores: me.followers_count || 0, seguindo: me.follows_count || 0, posts: me.media_count || 0, conectadoEm: new Date().toISOString(), expira: exp });
-      await fetch(`${G}/me/subscribed_apps?subscribed_fields=messages,comments,message_reactions,messaging_seen`, { method: "POST", headers: { Authorization: "Bearer " + longo } }).catch(() => null);
+      if (j2.access_token) tok = j2.access_token;
+      const exp = j2.expires_in ? new Date(Date.now() + Number(j2.expires_in) * 1000).toISOString() : "";
+      // Descobre a conta do Instagram e a Página ligada a ela
+      let igId = "", page = "", ptok = "";
+      const contas = await ig(`/me/accounts?fields=id,name,access_token,instagram_business_account&limit=50`, tok).catch(() => ({ data: [] }));
+      const comIg = (contas.data || []).find((p: any) => p.instagram_business_account?.id);
+      if (comIg) { igId = comIg.instagram_business_account.id; page = comIg.id; ptok = comIg.access_token || ""; }
+      if (!igId) {
+        const dbg = await fetch(`${G}/debug_token?input_token=${tok}&access_token=${APP_ID}|${APP_SECRET}`).then((r) => r.json()).catch(() => ({})) as Record<string, any>;
+        const esc = (n: string) => (dbg.data?.granular_scopes || []).find((g: any) => g.scope === n)?.target_ids || [];
+        igId = String(esc("instagram_basic")[0] || esc("instagram_manage_messages")[0] || "");
+        page = String(esc("pages_show_list")[0] || esc("pages_manage_metadata")[0] || "");
+        if (page) { const pg = await ig(`/${page}?fields=access_token,instagram_business_account`, tok).catch(() => ({} as Record<string, any>)); ptok = pg.access_token || ""; if (!igId) igId = pg.instagram_business_account?.id || ""; }
+      }
+      if (!igId) return volta("erro=" + encodeURIComponent("não encontrei uma conta profissional do Instagram nas permissões concedidas"));
+      const me = await ig(`/${igId}?fields=id,username,name,profile_picture_url,followers_count,follows_count,media_count`, tok);
+      await gravar("ig_priv", "conta", { tok: await cifrar(tok), ptok: ptok ? await cifrar(ptok) : "", uid: igId, page, expira: exp });
+      await gravar("ig_conta", "conta", { uid: igId, page, username: me.username, nome: me.name || "", foto: me.profile_picture_url || "", seguidores: me.followers_count || 0, seguindo: me.follows_count || 0, posts: me.media_count || 0, conectadoEm: new Date().toISOString(), expira: exp });
+      if (page && ptok) await fetch(`${G}/${page}/subscribed_apps?subscribed_fields=messages,messaging_postbacks,message_reactions,message_echoes`, { method: "POST", headers: { Authorization: "Bearer " + ptok } }).catch(() => null);
       await log("conexao", "Conta @" + me.username + " conectada");
       return volta("ok=1");
     }
@@ -175,7 +193,7 @@ Deno.serve(async (req) => {
           if (!m.message || m.message.is_deleted) continue;
           const eu = String(m.sender?.id) === conta || m.message.is_echo;
           const contato = String(eu ? m.recipient?.id : m.sender?.id);
-          await salvarMsg(conta, { mid: m.message.mid, de: eu ? "eu" : "contato", texto: m.message.text || "", anexos: (m.message.attachments || []).map((a: any) => ({ tipo: a.type, url: a.payload?.url || "" })), em: new Date(Number(m.timestamp) || Date.now()).toISOString(), contato }, tk?.t || null);
+          await salvarMsg(conta, { mid: m.message.mid, de: eu ? "eu" : "contato", texto: m.message.text || "", anexos: (m.message.attachments || []).map((a: any) => ({ tipo: a.type, url: a.payload?.url || "" })), em: new Date(Number(m.timestamp) || Date.now()).toISOString(), contato }, tk?.pt || null);
         }
         for (const ch of e.changes || []) {
           if (ch.field !== "comments" && ch.field !== "live_comments") continue;
@@ -195,11 +213,11 @@ Deno.serve(async (req) => {
       const saida: string[] = [];
       const priv = (await ler("ig_priv", "&id=eq.conta"))[0]?.data || {};
       if (priv.expira && new Date(priv.expira).getTime() - Date.now() < 10 * 864e5) {
-        const r = await fetch(`https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=${tk.t}`); const j = await r.json().catch(() => ({})) as Record<string, any>;
+        const r = await fetch(`${G}/oauth/access_token?grant_type=fb_exchange_token&client_id=${APP_ID}&client_secret=${APP_SECRET}&fb_exchange_token=${tk.t}`); const j = await r.json().catch(() => ({})) as Record<string, any>;
         if (j.access_token) { const exp = new Date(Date.now() + (Number(j.expires_in) || 5184000) * 1000).toISOString(); await gravar("ig_priv", "conta", { ...priv, tok: await cifrar(j.access_token), expira: exp }); const c = (await ler("ig_conta", "&id=eq.conta"))[0]; if (c) await gravar("ig_conta", "conta", { ...c.data, expira: exp }); saida.push("token renovado"); }
       }
       const ag = (await ler("ig_posts", "&data->>status=eq.agendado")).filter((p) => p.data.quando && new Date(p.data.quando) <= new Date());
-      for (const p of ag.slice(0, 2)) { try { await publicar(p.id, tk.t); saida.push("publicado " + p.id); } catch (e) { saida.push("erro " + (e as Error).message); } }
+      for (const p of ag.slice(0, 2)) { try { await publicar(p.id, tk); saida.push("publicado " + p.id); } catch (e) { saida.push("erro " + (e as Error).message); } }
       return json({ ok: true, log: saida });
     }
     // 5) Ações do CRM (somente o dono logado)
@@ -207,20 +225,20 @@ Deno.serve(async (req) => {
     if (!u.ok || (await u.json()).id !== DONO) return json({ error: "Não autorizado." }, 401);
     const c = await req.json().catch(() => ({})) as Record<string, any>;
     const acao = String(c.acao || "");
-    if (acao === "config") return json({ configurado: !!(APP_ID && APP_SECRET), redirect: REDIRECT, webhook: REDIRECT, verifyToken: APP_SECRET ? await verifyToken() : "", escopos: ESCOPOS.split(",") });
+    if (acao === "config") return json({ configurado: !!APP_SECRET, appId: APP_ID, configId: CONFIG_ID, redirect: REDIRECT, webhook: REDIRECT, verifyToken: APP_SECRET ? await verifyToken() : "", escopos: ESCOPOS.split(",") });
     if (acao === "login") {
-      if (!APP_ID || !APP_SECRET) return json({ error: "Configure IG_APP_ID e IG_APP_SECRET nos segredos do Supabase primeiro." }, 400);
+      if (!APP_SECRET) return json({ error: "Falta colocar a Chave Secreta do app (IG_APP_SECRET) nos segredos do Supabase." }, 400);
       const state = crypto.randomUUID().replace(/-/g, "");
       await gravar("ig_priv", "state", { state, em: new Date().toISOString() });
-      return json({ url: `https://www.instagram.com/oauth/authorize?enable_fb_login=0&force_authentication=1&client_id=${APP_ID}&redirect_uri=${encodeURIComponent(REDIRECT)}&response_type=code&scope=${ESCOPOS}&state=${state}` });
+      return json({ url: `https://www.facebook.com/${GV}/dialog/oauth?client_id=${APP_ID}&config_id=${CONFIG_ID}&redirect_uri=${encodeURIComponent(REDIRECT)}&response_type=code&override_default_response_type=true&state=${state}` });
     }
     if (acao === "desconectar") { await apagar("ig_priv", "conta"); await apagar("ig_conta", "conta"); await log("conexao", "Conta desconectada"); return json({ ok: true }); }
     const tk = await token(); if (!tk) return json({ error: "Nenhuma conta do Instagram conectada." }, 400);
     if (acao === "sincronizar") {
       const r: Record<string, unknown> = {};
-      try { r.mensagens = await sincronizar(tk.t, tk.uid); } catch (e) { r.erroMensagens = (e as Error).message; }
-      try { r.comentarios = await sincComentarios(tk.t); } catch (e) { r.erroComentarios = (e as Error).message; }
-      const me = await ig(`/me?fields=username,name,profile_picture_url,followers_count,follows_count,media_count`, tk.t).catch(() => null);
+      try { r.mensagens = await sincronizar(tk); } catch (e) { r.erroMensagens = (e as Error).message; }
+      try { r.comentarios = await sincComentarios(tk); } catch (e) { r.erroComentarios = (e as Error).message; }
+      const me = await ig(`/${tk.uid}?fields=username,name,profile_picture_url,followers_count,follows_count,media_count`, tk.t).catch(() => null);
       if (me) { const ca = (await ler("ig_conta", "&id=eq.conta"))[0]?.data || {}; await gravar("ig_conta", "conta", { ...ca, username: me.username, nome: me.name || ca.nome, foto: me.profile_picture_url || ca.foto, seguidores: me.followers_count || 0, seguindo: me.follows_count || 0, posts: me.media_count || 0, sincEm: new Date().toISOString() }); }
       return json({ ok: true, ...r });
     }
@@ -229,7 +247,7 @@ Deno.serve(async (req) => {
       if (!conv) return json({ error: "Conversa não encontrada." }, 404);
       if (!conv.ultimaContatoEm || Date.now() - new Date(conv.ultimaContatoEm).getTime() > 24 * 3600e3) return json({ error: "Fora da janela de 24h: pelas regras da Meta, só dá para responder até 24h depois da última mensagem da pessoa." }, 400);
       const texto = String(c.texto || "").trim().slice(0, 1000); if (!texto) return json({ error: "Mensagem vazia." }, 400);
-      const r = await ig(`/me/messages`, tk.t, { method: "POST", body: JSON.stringify({ recipient: { id: c.contato }, message: { text: texto } }) });
+      const r = await ig(`/${caixa(tk)}/messages`, tk.pt, { method: "POST", body: JSON.stringify({ recipient: { id: c.contato }, message: { text: texto } }) });
       await salvarMsg(tk.uid, { mid: r.message_id || "crm_" + Date.now(), de: "eu", texto, em: new Date().toISOString(), contato: c.contato }, null);
       return json({ ok: true });
     }
@@ -242,10 +260,10 @@ Deno.serve(async (req) => {
     }
     if (acao === "privadoComentario") {
       const texto = String(c.texto || "").trim().slice(0, 1000);
-      await ig(`/me/messages`, tk.t, { method: "POST", body: JSON.stringify({ recipient: { comment_id: c.id }, message: { text: texto } }) });
+      await ig(`/${caixa(tk)}/messages`, tk.pt, { method: "POST", body: JSON.stringify({ recipient: { comment_id: c.id }, message: { text: texto } }) });
       return json({ ok: true });
     }
-    if (acao === "publicar") { const link = await publicar(String(c.id), tk.t); return json({ ok: true, link }); }
+    if (acao === "publicar") { const link = await publicar(String(c.id), tk); return json({ ok: true, link }); }
     return json({ error: "Ação desconhecida." }, 400);
   } catch (e) {
     return json({ error: String((e as Error)?.message || e) }, 500);
