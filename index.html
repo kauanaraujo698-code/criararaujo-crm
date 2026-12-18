@@ -512,6 +512,7 @@ code.cp{display:inline-block;background:#151517;border:1px solid var(--ln);borde
 .dot.er{background:var(--bad,#e5484d)}
 .offpill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));z-index:90;background:#2a2410;color:var(--pri);border:1px solid #4d4218;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;box-shadow:0 6px 20px #0008;max-width:92vw;text-align:center}@media(min-width:761px){.offpill{bottom:18px}}
 .proprow{display:grid;grid-template-columns:1fr 110px auto auto;gap:6px;align-items:center;margin-top:6px}@media(max-width:760px){.proprow{grid-template-columns:1fr 90px;}.proprow label,.proprow button{grid-column:auto}}
+@media(max-width:600px){.tmb{min-height:32px;padding-top:4px;padding-bottom:4px}}
 </style>
 <div class="ov-bg" id="ov"><div class="md" id="md" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="tbtn" hidden>Desfazer</button></div>
@@ -529,7 +530,10 @@ const hoje=()=>dstr(new Date());
 const fd=s=>s?String(s).slice(0,10).split('-').reverse().join('/'):'—';
 const COLS=['propostas','clientes','trabalhos','pagamentos','notas','arquivos','contratos','relatorios','contas','pesquisas','agenda','posts','briefings','despesas','avaliacoes','tarefas','rv_perfis','rv_pesquisas','rv_roteiros'];
 const S={propostas:[],rv_perfis:[],rv_pesquisas:[],rv_roteiros:[],tarefas:[],despesas:[],avaliacoes:[],agenda:[],posts:[],briefings:[],clientes:[],trabalhos:[],pagamentos:[],notas:[],arquivos:[],contratos:[],relatorios:[],contas:[],pesquisas:[],config:{moeda:'BRL',nome:'Criar Araújo CRM',servicos:'Produção audiovisual, Tráfego pago, Social media, Logotipo e identidade visual, Fotografia, Edição de vídeo'}};
-const ETAPAS=[['lead','Lead'],['contato','Contato feito'],['proposta','Proposta enviada'],['negociacao','Negociação'],['fechado','Cliente ativo'],['perdido','Perdido']];
+const ETAPAS_PAD=[['lead','Lead'],['contato','Contato feito'],['proposta','Proposta enviada'],['negociacao','Negociação'],['fechado','Cliente ativo'],['perdido','Perdido']];
+const ETAPAS=ETAPAS_PAD.map(x=>x.slice());
+const ETAPAS_FIXAS=new Set(['lead','fechado','perdido']); // usadas pelo sistema (novo lead, fechamento, perda)
+const etapaDe=c=>{const e=(c&&c.etapa)||'lead';return ETAPAS.some(x=>x[0]===e)?e:ETAPAS[0][0]};
 const ST_PAD=[['afazer','Pré-produção'],['andamento','Gravação / produção'],['revisao','Edição / revisão'],['concluido','Entregue']];
 const ST=ST_PAD.map(x=>x.slice());
 const stDe=t=>ST.some(s=>s[0]===t.status)?t.status:ST[0][0];
@@ -702,7 +706,7 @@ function vPainel(){
    <div class="pn"><h3>Receita recebida — últimos 6 meses</h3><div class="rows">${meses.map(m=>`<div class="r"><span class="mu">${esc(m[1])}</span><span class="t"><i style="width:${(m[2]/mx*100).toFixed(1)}%"></i></span><span class="num">${esc(money(m[2]))}</span></div>`).join('')}</div></div>
    <div class="pn"><h3>Próximos recebimentos <a href="#pagamentos" class="sm">ver todos</a></h3>${venc.length?venc.map(p=>`<div class="li"><div><b>${esc(cliNome(p.clienteId))}</b><div class="sm mu">${esc(p.descricao||'—')} · vence ${esc(fd(p.vencimento))}</div></div><div class="num">${esc(money(p.valor))}<br>${tagPag(p)}</div></div>`).join(''):'<p class="mu">Nada pendente. </p>'}</div>
    <div class="pn"><h3>Prazos dos trabalhos <a href="#kanban" class="sm">abrir kanban</a></h3>${praz.length?praz.map(t=>`<div class="li"><div><b>${esc(t.titulo)}</b><div class="sm mu">${esc(cliNome(t.clienteId))} · ${esc(lab(ST,t.status))}</div></div><span class="tag${t.prazo<h?' bad':''}">${esc(fd(t.prazo))}</span></div>`).join(''):'<p class="mu">Nenhum trabalho com prazo definido.</p>'}</div>
-   <div class="pn"><h3>Funil de vendas <a href="#funil" class="sm">abrir funil</a></h3><div class="rows">${ETAPAS.map(([k,l])=>{const n=S.clientes.filter(c=>(c.etapa||'lead')===k).length;return `<div class="r" style="grid-template-columns:120px minmax(0,1fr) 40px"><span class="mu">${esc(l)}</span><span class="t"><i style="width:${(n/Math.max(1,S.clientes.length)*100).toFixed(1)}%;${k==='perdido'?'background:var(--mu)':''}"></i></span><span class="num">${n}</span></div>`}).join('')}</div></div>
+   <div class="pn"><h3>Funil de vendas <a href="#funil" class="sm">abrir funil</a></h3><div class="rows">${ETAPAS.map(([k,l])=>{const n=S.clientes.filter(c=>etapaDe(c)===k).length;return `<div class="r" style="grid-template-columns:120px minmax(0,1fr) 40px"><span class="mu">${esc(l)}</span><span class="t"><i style="width:${(n/Math.max(1,S.clientes.length)*100).toFixed(1)}%;${k==='perdido'?'background:var(--mu)':''}"></i></span><span class="num">${n}</span></div>`}).join('')}</div></div>
   </div>`;
 }
 
@@ -733,8 +737,8 @@ function vKanban(){
 function vFunil(){
   const tot=S.clientes.length,fech=S.clientes.filter(c=>c.etapa==='fechado').length,perd=S.clientes.filter(c=>c.etapa==='perdido').length;
   const conv=fech+perd?Math.round(fech/(fech+perd)*100):0;
-  return `<div class="hd"><div><h2>Funil de vendas</h2><p>${tot} contatos · taxa de fechamento ${conv}% (fechados ÷ decididos)</p></div><button class="btn" data-act="novo-cliente">+ Novo lead</button></div>
-  ${!tot?vazio('Nenhum lead no funil ainda.','novo-cliente','+ Adicionar lead'):`<div class="board">${ETAPAS.map(([k,l],i)=>{const C=S.clientes.filter(c=>(c.etapa||'lead')===k);return `<section class="col" data-drop="cli" data-k="${k}"><header><h3>${esc(l)}</h3><span>${C.length} · ${esc(money(C.reduce((s,c)=>s+(+c.valor||0),0)))}</span></header>${C.map(c=>`<div class="cd" draggable="true" data-drag="cli" data-id="${esc(c.id)}" data-go="c-${esc(c.id)}"><b>${esc(c.nome)}</b>${c.empresa?`<div class="sm mu">${esc(c.empresa)}</div>`:''}<div class="meta">${c.valor?`<span>${esc(money(c.valor))}</span>`:''}${c.origem?`<span class="tag">${esc(c.origem)}</span>`:''}</div><div class="mv"><button class="ic" data-act="mov-cli" data-d="-1" data-id="${esc(c.id)}" aria-label="Etapa anterior" ${i===0?'disabled':''}>←</button><button class="ic" data-act="mov-cli" data-d="1" data-id="${esc(c.id)}" aria-label="Próxima etapa" ${i===ETAPAS.length-1?'disabled':''}>→</button></div></div>`).join('')}</section>`}).join('')}</div>`}`;
+  return `<div class="hd"><div><h2>Funil de vendas</h2><p>${tot} contatos · taxa de fechamento ${conv}% (fechados ÷ decididos)</p></div><div class="bar"><button class="btn g" data-act="fn-cols">⚙ Colunas</button><button class="btn" data-act="novo-cliente">+ Novo lead</button></div></div>
+  ${!tot?vazio('Nenhum lead no funil ainda.','novo-cliente','+ Adicionar lead'):`<div class="board">${ETAPAS.map(([k,l],i)=>{const C=S.clientes.filter(c=>etapaDe(c)===k);return `<section class="col" data-drop="cli" data-k="${k}"><header><h3>${esc(l)}</h3><span>${C.length} · ${esc(money(C.reduce((s,c)=>s+(+c.valor||0),0)))}</span></header>${C.map(c=>`<div class="cd" draggable="true" data-drag="cli" data-id="${esc(c.id)}" data-go="c-${esc(c.id)}"><b>${esc(c.nome)}</b>${c.empresa?`<div class="sm mu">${esc(c.empresa)}</div>`:''}<div class="meta">${c.valor?`<span>${esc(money(c.valor))}</span>`:''}${c.origem?`<span class="tag">${esc(c.origem)}</span>`:''}</div><div class="mv"><button class="ic" data-act="mov-cli" data-d="-1" data-id="${esc(c.id)}" aria-label="Etapa anterior" ${i===0?'disabled':''}>←</button><button class="ic" data-act="mov-cli" data-d="1" data-id="${esc(c.id)}" aria-label="Próxima etapa" ${i===ETAPAS.length-1?'disabled':''}>→</button></div></div>`).join('')}</section>`}).join('')}</div>`}`;
 }
 
 function tabelaPag(L,mostrarCli){
@@ -1525,6 +1529,7 @@ let ultMain='',renderPend=false,mainSujo=false,mainObs=null;document.addEventLis
 function render(){
   if(document.hidden&&modo==='nuvem'){renderPend=true;return}
   {const cc=S.config&&Array.isArray(S.config.colunas)&&S.config.colunas.length?S.config.colunas:ST_PAD;ST.splice(0,ST.length,...cc.map(x=>x.slice()))}
+  {const ee=S.config&&Array.isArray(S.config.etapas)&&S.config.etapas.length?S.config.etapas:ETAPAS_PAD;ETAPAS.splice(0,ETAPAS.length,...ee.map(x=>x.slice()))}
   if(modo==='carregando')return;
   if(modo==='login'){$('#modo').textContent='';if(!$('#login'))$('#main').innerHTML=vLogin();return}
   const li=$('#logoImg');if(!li.dataset.pad)li.dataset.pad=li.src;const lg=logoSrc();if(li.getAttribute('src')!==lg)li.src=lg;
@@ -1603,7 +1608,7 @@ document.addEventListener('click',e=>{
   if(a==='edit-trab')form('trabalho',trab(id));
   if(a==='del-trabalho')excluirSimples('trabalhos',id,'Trabalho');
   if(a==='mov-trab'){const t=trab(id),i=ST.findIndex(s=>s[0]===t.status)+(+el.dataset.d);if(ST[i])moverTrab(id,ST[i][0])}
-  if(a==='mov-cli'){const c=cli(id),i=ETAPAS.findIndex(s=>s[0]===(c.etapa||'lead'))+(+el.dataset.d);if(ETAPAS[i])moverCli(id,ETAPAS[i][0])}
+  if(a==='mov-cli'){const c=cli(id),i=ETAPAS.findIndex(s=>s[0]===etapaDe(c))+(+el.dataset.d);if(ETAPAS[i])moverCli(id,ETAPAS[i][0])}
   if(a==='novo-pag'){if(!S.clientes.length){toast('Cadastre um cliente primeiro.');return}form('pagamento',null,{clienteId:el.dataset.cli||(rota().startsWith('c-')?rota().slice(2):''),status:'pendente',vencimento:hoje()})}
   if(a==='cobrar'){const t=trab(id);form('pagamento',null,{clienteId:t.clienteId,trabalhoId:t.id,descricao:t.titulo,valor:t.valor||'',status:'pendente',vencimento:hoje()})}
   if(a==='edit-pag')form('pagamento',S.pagamentos.find(p=>p.id===id));
@@ -3903,6 +3908,29 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
   if(a==='px-copiar'){cpTxt(window.__pxCode||'');toast('Código Pix copiado.');return}
   if(a==='px-png'){const svg=$('#pxQr svg');if(!svg){toast('QR indisponível.');return}const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=c.height=600;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,600,600);g.drawImage(img,0,0,600,600);const l=document.createElement('a');l.download='pix-'+(($('#pxV')||{}).value||'valor-livre')+'.png';l.href=c.toDataURL('image/png');l.click()};img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));return}
 });
+
+/* ===== Colunas do funil de vendas (adicionar, renomear, reordenar, remover) ===== */
+let fnEd=null;
+function fnModal(){if(!fnEd)fnEd=ETAPAS.map(x=>x.slice());
+  abrir(`<h2>Colunas do funil</h2><p class="sm mu" style="margin-top:-6px">Renomeie, reordene, adicione ou remova etapas. Leads de uma coluna removida vão para a primeira coluna. As etapas marcadas com 🔒 são usadas pelo sistema (novo lead, cliente fechado e perdido): dá para renomear e mover, mas não remover.</p>
+  <div id="fnL">${fnEd.map(([k,l],i)=>{const n=S.clientes.filter(c=>etapaDe(c)===k).length;return `<div class="bar" style="margin-bottom:6px;flex-wrap:nowrap"><input data-fnn="${i}" value="${esc(l)}" style="flex:1" maxlength="40"><span class="sm mu" style="min-width:52px;text-align:right">${n} lead${n===1?'':'s'}</span><button class="ic" data-act="fn-up" data-i="${i}" aria-label="Subir" ${i?'':'disabled'}>↑</button><button class="ic" data-act="fn-dn" data-i="${i}" aria-label="Descer" ${i<fnEd.length-1?'':'disabled'}>↓</button>${ETAPAS_FIXAS.has(k)?`<span class="ic" title="Usada pelo sistema" style="display:inline-grid;place-items:center">🔒</span>`:`<button class="ic" data-act="fn-rm" data-i="${i}" aria-label="Remover etapa">✕</button>`}</div>`}).join('')}</div>
+  <div class="bar" style="margin-top:8px;flex-wrap:nowrap"><input id="fnNova" placeholder="Nova etapa (ex.: Reunião marcada)" style="flex:1" maxlength="40"><button class="btn g" data-act="fn-add">+ Adicionar</button></div>
+  <div class="ft"><button class="btn g" data-act="fn-pad">Restaurar padrão</button><button class="btn g" data-act="fechar">Cancelar</button><button class="btn" data-act="fn-salvar">Salvar</button></div>`)}
+const fnLer=()=>document.querySelectorAll('[data-fnn]').forEach(x=>{const v=x.value.trim();if(v)fnEd[+x.dataset.fnn][1]=v});
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,i=+el.dataset.i;
+  if(a==='fn-cols'){fnEd=null;fnModal();return}
+  if(!/^fn-/.test(a)||!fnEd)return;fnLer();
+  if(a==='fn-up'&&i>0){[fnEd[i-1],fnEd[i]]=[fnEd[i],fnEd[i-1]];fnModal()}
+  if(a==='fn-dn'&&i<fnEd.length-1){[fnEd[i+1],fnEd[i]]=[fnEd[i],fnEd[i+1]];fnModal()}
+  if(a==='fn-rm'&&!ETAPAS_FIXAS.has(fnEd[i][0])){const n=S.clientes.filter(c=>etapaDe(c)===fnEd[i][0]).length;fnEd.splice(i,1);fnModal();if(n)toast(n+' lead(s) irão para "'+fnEd[0][1]+'" ao salvar.')}
+  if(a==='fn-add'){const v=$('#fnNova').value.trim();if(!v){$('#fnNova').focus();return}if(fnEd.some(x=>x[1].toLowerCase()===v.toLowerCase())){toast('Já existe uma etapa com esse nome.');return}if(fnEd.length>=12){toast('Máximo de 12 etapas.');return}fnEd.push(['e'+Date.now().toString(36),v]);fnModal();setTimeout(()=>$('#fnNova')?.focus(),0)}
+  if(a==='fn-pad'){fnEd=ETAPAS_PAD.map(x=>x.slice());fnModal()}
+  if(a==='fn-salvar'){for(const k of ETAPAS_FIXAS)if(!fnEd.some(x=>x[0]===k))fnEd.push(ETAPAS_PAD.find(x=>x[0]===k).slice());
+    const ks=new Set(fnEd.map(x=>x[0]));const mover=S.clientes.filter(c=>c.etapa&&!ks.has(c.etapa));
+    for(const c of mover)await salvar('clientes',{...c,etapa:fnEd[0][0]});
+    await salvarConfig({etapas:fnEd});fnEd=null;fechar();render();toast('Etapas do funil salvas.'+(mover.length?' '+mover.length+' lead(s) movido(s).':''))}
+});
+document.addEventListener('keydown',e=>{if(e.target.id==='fnNova'&&e.key==='Enter'){e.preventDefault();document.querySelector('[data-act=fn-add]')?.click()}});
 }
 </script>
 </body>

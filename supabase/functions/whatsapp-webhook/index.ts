@@ -111,7 +111,10 @@ Deno.serve(async (req) => {
       const r = await fetch(q, { headers: H });
       repetida = r.ok && ((await r.json()) as unknown[]).length > 0;
     }
-    if (!repetida) await gravar(user, "wa_msgs", String(p.id || uid()), { chatId, de: fromMe ? "eu" : "contato", texto, em, midia: !!p.hasMedia }, true);
+    // id padronizado (mesma chave usada pelo CRM/agente ao enviar): evita a mesma mensagem duas vezes quando o eco vem com @lid
+    const chave = String(p.id || "").split("_").pop() || "";
+    const idMsg = chave && chave.length >= 8 ? `${fromMe ? "true" : "false"}_${chatId}_${chave}` : String(p.id || uid());
+    if (!repetida) await gravar(user, "wa_msgs", idMsg, { chatId, de: fromMe ? "eu" : "contato", texto, em, midia: !!p.hasMedia }, true);
     const atual = (await ler(user, "wa_chats", chatId))[0]?.data;
     const chat: Record<string, unknown> = atual ? { ...atual } : { chatId, nome: nomeContato || numero || chatId, numero, etiquetas: [], naoLidas: 0, criado: em };
     if (nomeContato && (!atual || !atual.nomeEditado)) chat.nome = nomeContato;
