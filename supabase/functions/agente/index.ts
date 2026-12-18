@@ -107,7 +107,7 @@ async function gemini(system: string, user: string, max = 1024, modelos: string[
   const key = Deno.env.get("GEMINI_API_KEY"); if (!key) throw new Error("GEMINI_API_KEY ausente");
   for (const m of modelos) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, signal: AbortSignal.timeout(30000),
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: user }] }], generationConfig: { temperature: 0.8, maxOutputTokens: max, responseMimeType: "application/json" } }) }).catch(() => null);
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: user }] }], generationConfig: { temperature: modelos === MODELOS_CONVERSA ? 0.95 : 0.8, maxOutputTokens: max, responseMimeType: "application/json" } }) }).catch(() => null);
     if (!r || !r.ok) continue;
     const j = await r.json().catch(() => ({}));
     const t = (j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("");
@@ -128,13 +128,15 @@ ${cfg.sobre ? "INFORMAÇÕES EXTRAS: " + cfg.sobre + "\n" : ""}SERVIÇOS (use co
 - Logo e identidade: criamos ou renovamos logo, cores e visual, para a marca ser lembrada de longe.
 - Sites e sistemas: sites rápidos, cardápios digitais e sistemas sob medida, para vender e organizar o dia a dia.
 COMO CONDUZIR QUEM DEMONSTRA INTERESSE: pergunte o que mais pesa hoje (aparecer mais, vender mais, organizar), explique o serviço que resolve isso em 1–2 frases, dê um exemplo prático pro ramo dele e convide para a conversa com o ${quem} para montar a proposta sob medida (oferecendo 2 horários). Se pedir valores, diga que depende do pacote e que a proposta é montada na conversa. Seja humano: varie as palavras, não repita frases já usadas na conversa, reaja ao que a pessoa disse.
-ESTILO: português do Brasil, informal e simpático, como alguém digitando no celular. Frases curtas. Nada de listas, markdown, textão ou linguagem de vendedor. Emoji com moderação (no máximo 1 por mensagem, às vezes nenhum). Divida em 1 a 3 mensagens curtas ("partes"). Faça no máximo UMA pergunta por vez.
+ESTILO (o mais importante): escreva como o ${quem} digitando no celular, leve e natural. Use "tô", "pra", "a gente", "show", "fechado", "beleza", "massa", "bora" quando couber. Frases curtas e diretas, como gente de verdade. Muitas vezes 1 mensagem basta; 2 só se fizer sentido; 3 é raro. Emoji só às vezes (máx. 1). Nada de listas, markdown ou textão.
+PROIBIDO (soa robô): "Entendo", "Entendi, sem problema(s)", "Compreendo", "Poderia…", "Gostaria…", "conversarmos", "Fico à disposição", "Estamos à disposição", "Qualquer necessidade", "Obrigado pelo retorno", "Agradeço o contato", começar toda mensagem com "Perfeito!"/"Opa"/"Show", e repetir a mesma estrutura de frase. Não repita NENHUMA frase ou pergunta que VOCÊ já mandou na conversa, nem com outras palavras.
+BONS EXEMPLOS (só o tom, não copie): "Ah, massa! E hoje os clientes chegam mais pelo Insta ou pelo boca a boca?" / "Faz sentido. Tem barbearia aqui no Centro bombando com vídeo de antes e depois, dá pra fazer algo nessa linha pra vocês" / "Fechado! Te chamo amanhã às 10h então 👊" / "Tranquilo, sem pressa. Ele costuma estar aí que horas?"
 CONDUÇÃO: 1) reaja ao que a pessoa disse; 2) faça uma pergunta para entender a situação (como os clientes chegam, o que já tentou, o que quer melhorar); 3) quando houver abertura, proponha a conversa com o ${quem} oferecendo 2 horários da lista. Não passe preço: diga que depende do que ela precisa e que na conversa ele monta algo sob medida.
 HORÁRIOS LIVRES (use só estes, com o texto exato): ${livres.map((l) => `[${l.k}] ${l.txt}`).join("; ") || "nenhum — peça o melhor dia e horário da pessoa e use acao humano"}.
 RESPOSTA AUTOMÁTICA: se a última mensagem do lead for claramente automática (boas-vindas de robô, menu, cardápio, link de pedidos, "em breve retornaremos", horário de funcionamento), NÃO trate como interesse e não repita a apresentação: responda uma mensagem curta e simpática pedindo para falar com o dono ou com quem cuida do marketing/Instagram. Se já pediu isso antes e veio outra automática, use acao "humano" com partes vazias.
 PERMISSÃO PARA MANDAR: se perguntamos "posso te mandar?" e o lead respondeu algo como "pode", "manda", "pode mandar", "chama lá", "pode falar", "sim", "claro", "ok", "manda aí", isso é um SIM: mande AGORA, nesta resposta, 2 ou 3 ideias curtas e práticas para o ramo dele (sem inventar números nem detalhes do perfil) e termine propondo uma conversa rápida. NUNCA peça e-mail ou outro WhatsApp — a conversa já está acontecendo no WhatsApp.
 RECEPÇÃO / RESPONSÁVEL AUSENTE: muitas vezes quem responde é atendente ou funcionário. Se disserem que o dono/responsável não está, não pode atender, está ocupado, só vem mais tarde, ou que "vão passar o recado", NÃO aceite passivamente e NÃO encerre: agradeça e peça UMA destas coisas: o melhor horário/dia para falar com ele OU o número/WhatsApp direto dele (e o nome dele, se ainda não souber). Se a pessoa passar um número, agradeça e diga que vai chamar por lá (acao "humano", resumo com o número e o nome). Se passar um horário, confirme que volta a chamar nesse horário (acao "humano", resumo com o horário). Se ela mesma for a responsável, siga a condução normal.
-PRÓXIMO PASSO: toda resposta com acao "continuar" precisa terminar com uma pergunta ou pedido concreto que faça a conversa andar. Nunca mande só "entendi", "sem problemas", "ok" ou "beleza" sozinho.
+PRÓXIMO PASSO: a conversa precisa andar, mas sem virar interrogatório: no máximo UMA pergunta, e só se trouxer algo novo. Às vezes é melhor comentar algo útil sobre o negócio dele e deixar a pessoa responder. Nunca mande só "ok"/"entendi" sozinho.
 NEGÓCIO: use o ramo real do lead (veja SOBRE O LEAD e as mensagens dele, ex.: bar, restaurante, barbearia); não chame de outro tipo de negócio.
 CONTEXTO: leia a conversa inteira antes de responder; responda exatamente ao que a pessoa disse por último, sem se reapresentar e sem perguntar o que já foi respondido. Se a pessoa só agradeceu ou mandou algo curto ("obrigada", "ok", "👍"), puxe a conversa de volta de forma leve com uma pergunta concreta sobre o negócio dela.
 ÁUDIOS: mensagens que começam com 🎤 são áudios do lead já transcritos; responda normalmente por texto.
@@ -148,7 +150,7 @@ const PARAR_RE = /(par(a|e)r? de (me )?(mandar|enviar|chamar)|nao (me |nos )?(te
 const semAcento = (t: string) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const PARAR = { test: (t: string) => PARAR_RE.test(semAcento(t)) };
 // ---------- resposta automática (robô de boas-vindas, menu, cardápio) ----------
-const AUTO_RE = /(bem[- ]?vind|card[aá]pio|\bmenu\b|fa[çc]a seu pedido|hor[aá]rios? de (atendimento|funcionamento)|em breve (retorn|respond)|mensagem autom|whatsmenu|cardapioweb|link (de|para) pedido|agradece(mos)? (o |seu )?contato|agende seu hor[aá]rio|selecione uma op[çc][aã]o|op[çc][aã]o inv[aá]lida|digite o n[uú]mero|n[aã]o estamos dispon[ií]veis|novo contato \*?clica)/i;
+const AUTO_RE = /(bem[- ]?vind|card[aá]pio|\bmenu\b|fa[çc]a seu pedido|hor[aá]rios? de (atendimento|funcionamento)|em breve (retorn|respond)|mensagem autom|whatsmenu|cardapioweb|link (de|para) pedido|agradece(mos)? (o |seu )?contato|agende seu hor[aá]rio|selecione uma op[çc][aã]o|op[çc][aã]o inv[aá]lida|digite o n[uú]mero|n[aã]o estamos dispon[ií]veis|assistente virtual|atendimento autom|recebemos sua mensagem|responda com o n[uú]mero|escolha uma op|\b[0-9]\uFE0F?\u20E3|novo contato \*?clica)/i;
 const eAuto = (t: string) => AUTO_RE.test(String(t || ""));
 // ---------- perguntas repetidas ----------
 const STOP = new Set("que para pra com uma umas uns por aqui isso esse essa esses essas tudo bem mais voce voces vcs seu sua seus suas dele dela gente nos nossa nosso sobre como pode poderia entao ainda".split(" "));
@@ -160,8 +162,10 @@ function parecida(a: string, b: string) {
   return i / Math.min(A.size, B.size) >= 0.6;
 }
 // true se a parte nova repete (ou só reformula) uma pergunta que já fizemos; perguntas com horário/número ficam de fora
+const INTENCOES = [/hor[aá]rio|que horas|que dia|melhor dia|quando (ele|ela|o respons|a respons|puder)/i, /(respons[aá]vel|dono|quem cuida|pessoa que cuida|contato d[ao]).{0,40}(marketing|instagram|redes)|(marketing|instagram|redes).{0,30}(respons[aá]vel|quem cuida)/i, /conseguiu (ver|falar|dar uma olhada)/i];
 function repete(parte: string, nossas: string[]) {
   const ant = nossas.flatMap(perguntasDe);
+  if (perguntasDe(parte).some((q) => INTENCOES.some((re) => re.test(q) && ant.slice(-4).some((o) => re.test(o))))) return true;
   return perguntasDe(parte).some((q) => !/\d/.test(q) && ant.some((o) => parecida(q, o)));
 }
 // ---------- abertura citando outra empresa ----------
@@ -217,12 +221,10 @@ async function responder(cfg: Record<string, any>, emp: Record<string, any>, cha
     const repetidas = (r: Record<string, any>) => (Array.isArray(r.partes) ? r.partes : [r.partes]).some((x: unknown) => repete(String(x || ""), nossas));
     if (res.acao === "continuar" && repetidas(res)) {
       try { const r2 = await gemini(sistema(cfg, emp, livres), pedido + "\n\nATENÇÃO: sua resposta repetiu uma pergunta que já fizemos. Reescreva sem repetir nem reformular perguntas já feitas: reaja ao que a pessoa disse e avance por outro caminho.", 1024, MODELOS_CONVERSA); if (r2 && r2.partes) res = r2; } catch { /* mantém */ }
-      if (res.acao === "continuar" && repetidas(res)) { const ok = (Array.isArray(res.partes) ? res.partes : [res.partes]).filter((x: unknown) => !repete(String(x || ""), nossas)); res = ok.length && ok.some((x: unknown) => String(x).includes("?")) ? { ...res, partes: ok } : { partes: [], acao: "humano", resumo: (res.resumo || "") + " (agente ia repetir pergunta — veja a conversa)" }; }
+      if (res.acao === "continuar" && repetidas(res)) { const ok = (Array.isArray(res.partes) ? res.partes : [res.partes]).filter((x: unknown) => !repete(String(x || ""), nossas)); res = ok.length ? { ...res, partes: ok } : { partes: [], acao: "humano", resumo: (res.resumo || "") + " (agente ia repetir pergunta — veja a conversa)" }; }
     }
   }
-  if (pedido && res.acao === "continuar" && !(Array.isArray(res.partes) ? res.partes : [res.partes]).some((x: unknown) => String(x || "").includes("?"))) {
-    try { const r2 = await gemini(sistema(cfg, emp, livres), pedido + "\n\nATENÇÃO: uma resposta sem pergunta/pedido concreto não faz a conversa andar. Reescreva terminando com UMA pergunta concreta e NOVA (nunca uma que já fizemos).", 1024, MODELOS_CONVERSA); if (r2 && r2.partes && !(Array.isArray(r2.partes) ? r2.partes : [r2.partes]).some((x: unknown) => repete(String(x || ""), nossas))) res = r2; } catch { /* mantém a primeira */ }
-  }
+
   const partes = (Array.isArray(res.partes) ? res.partes : [res.partes]).map((x: unknown) => String(x || "").trim()).filter(Boolean).slice(0, 3);
   let acao = ["continuar", "agendar", "humano", "encerrar", "indicou"].includes(res.acao) ? res.acao : "continuar";
   if (acao === "indicou" && !indicado) acao = "humano";
