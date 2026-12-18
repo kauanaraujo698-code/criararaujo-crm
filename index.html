@@ -513,6 +513,17 @@ code.cp{display:inline-block;background:#151517;border:1px solid var(--ln);borde
 .offpill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));z-index:90;background:#2a2410;color:var(--pri);border:1px solid #4d4218;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;box-shadow:0 6px 20px #0008;max-width:92vw;text-align:center}@media(min-width:761px){.offpill{bottom:18px}}
 .proprow{display:grid;grid-template-columns:1fr 110px auto auto;gap:6px;align-items:center;margin-top:6px}@media(max-width:760px){.proprow{grid-template-columns:1fr 90px;}.proprow label,.proprow button{grid-column:auto}}
 @media(max-width:600px){.tmb{min-height:32px;padding-top:4px;padding-bottom:4px}}
+@media(max-width:700px){
+.pv .paper.fluido{width:auto;font-size:13.5px;line-height:1.6}
+.pv .paper.fluido .ph{padding:14px 16px}.pv .paper.fluido .ph img{height:38px}.pv .paper.fluido .ph span{font-size:11px;text-align:right}
+.pv .paper.fluido .pb{padding:18px 16px 24px}
+.pv .paper.fluido p{text-align:left!important;word-break:break-word}
+.pv .paper.fluido [style*="grid-template-columns"]{grid-template-columns:1fr!important}
+.pv .paper.fluido table{display:block;overflow-x:auto}
+.ctg+*,.hd .bar:has([data-act=ct-pdf]){}
+.hd .bar:has([data-act=ct-pdf]){display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.hd .bar:has([data-act=ct-pdf]) .btn{width:100%;white-space:normal;min-height:44px;line-height:1.2}
+}
 </style>
 <div class="ov-bg" id="ov"><div class="md" id="md" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="tbtn" hidden>Desfazer</button></div>
@@ -1519,7 +1530,7 @@ function processarAssinatura(file){return new Promise((ok,er)=>{const img=new Im
     x.putImageData(d,0,0);const pd=8;x0=Math.max(0,x0-pd);y0=Math.max(0,y0-pd);x1=Math.min(W-1,x1+pd);y1=Math.min(H-1,y1+pd);
     const h2=140,w2=Math.max(1,Math.round((x1-x0)*h2/(y1-y0))),o=document.createElement('canvas');o.width=w2;o.height=h2;o.getContext('2d').drawImage(cv,x0,y0,x1-x0,y1-y0,0,0,w2,h2);ok(o.toDataURL('image/png'))};
   img.onerror=()=>{URL.revokeObjectURL(u);er(new Error('Imagem inválida.'))};img.src=u})}
-function ajustarPapel(){document.querySelectorAll('.pv .paper').forEach(p=>{const w=p.parentElement.clientWidth;p.style.zoom=w&&w<794?(w/794).toFixed(4):''})}
+function ajustarPapel(){const cel=innerWidth<=700;document.querySelectorAll('.pv .paper').forEach(p=>{p.classList.toggle('fluido',cel);const w=p.parentElement.clientWidth;p.style.zoom=!cel&&w&&w<794?(w/794).toFixed(4):''})}
 let rzT;window.addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(ajustarPapel,120)});
 
 /* ---------- render ---------- */
