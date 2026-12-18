@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self' https:">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -2066,7 +2067,7 @@ function vPosts(){if(!pcMes)pcMes=hoje().slice(0,7);
   <div class="pcg">${['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(x=>`<div class="pch">${x}</div>`).join('')}${cel.join('')}</div>`}
 async function linkAprovacao(){const c=cli(pcCli);if(!c)return '';let t=c.aprovToken;
   if(!t){const a=new Uint8Array(18);crypto.getRandomValues(a);t=[...a].map(b=>b.toString(16).padStart(2,'0')).join('');await salvar('clientes',{...c,aprovToken:t})}
-  return 'https://kauanaraujo698-code.github.io/criararaujo-crm/'+'aprovar.html?t='+t}
+  return 'https://crm.criararaujo.com.br/'+'aprovar.html?t='+t}
 
 /* ---------- Briefing (base: perguntas definidas em Ajustes) ---------- */
 let pergBriefing=()=>String(S.config.briefingPerguntas||'').split('\n').map(x=>x.trim()).filter(Boolean);
@@ -2151,7 +2152,7 @@ pergBriefing=()=>formBrief().perguntas.map(p=>p.q);
 const briefTxt=f=>f.perguntas.map(p=>p.q+(p.ops?'\n'+p.ops.map(o=>'* '+o).join('\n'):'')).join('\n');
 const briefParse=t=>{const P=[];String(t).split('\n').map(x=>x.trim()).filter(Boolean).forEach(l=>{if(/^[*•-]\s*/.test(l)&&P.length){(P[P.length-1].ops=P[P.length-1].ops||[]).push(l.replace(/^[*•-]\s*/,''))}else P.push({q:l.replace(/^\d+[.)]\s*/,'')})});return P};
 const tok36=()=>{const a=new Uint8Array(18);crypto.getRandomValues(a);return [...a].map(b=>b.toString(16).padStart(2,'0')).join('')};
-const baseSite=()=>'https://kauanaraujo698-code.github.io/criararaujo-crm/';
+const baseSite=()=>'https://crm.criararaujo.com.br/';
 async function linkBriefCli(cid){const c=cli(cid);if(!c)return '';let t=c.briefToken;if(!t){t=tok36();await salvar('clientes',{...c,briefToken:t})}return baseSite()+'briefing.html?t='+t}
 async function linkBriefGeral(){let t=S.config.briefToken;if(!t){t=tok36();await salvarConfig({briefToken:t})}return baseSite()+'briefing.html?t='+t}
 abaBriefing=function(id){const Q=pergBriefing();const b=S.briefings.find(x=>x.clienteId===id)||{};const R=b.respostas||{};
@@ -2252,7 +2253,7 @@ async function cpTxt(l,ok){let feito=false;
   try{const ta=document.createElement('textarea');ta.value=l;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:-1000px;opacity:0';document.body.appendChild(ta);ta.select();feito=document.execCommand('copy');ta.remove()}catch(x){}
   if(!feito&&navigator.clipboard)feito=await Promise.race([navigator.clipboard.writeText(l).then(()=>true,()=>false),new Promise(r=>setTimeout(()=>r(false),1500))]);
   if(feito)toast(ok);else abrir(`<h2>Copie o link</h2><textarea id="cpBox" style="min-height:120px" readonly>${esc(l)}</textarea><div class="ft"><button class="btn g" data-act="fechar">Fechar</button><a class="btn" href="${esc(/^https:/.test(l)?l:'#')}" target="_blank" rel="noopener">Abrir</a></div>`)}
-const urlPub=p=>'https://kauanaraujo698-code.github.io/criararaujo-crm/'+p;
+const urlPub=p=>'https://crm.criararaujo.com.br/'+p;
 async function tokenCli(c,k){if(c[k])return c[k];const t=tok36();await salvar('clientes',{...cli(c.id),[k]:t});return t}
 const linkPortal=async c=>urlPub('portal.html?t='+await tokenCli(c,'portalToken'));
 const linkAval=async c=>urlPub('avaliar.html?t='+await tokenCli(c,'avalToken'));
