@@ -461,6 +461,42 @@ function validarCfg(c: any) {
   return out;
 }
 
+
+// Transcrição de voz: Groq Whisper (rápido/grátis) com fallback no Gemini
+async function transcrever(user: string, b64: string, mime: string): Promise<Record<string, unknown>> {
+  if (!b64 || b64.length > 14_000_000) return { error: "Áudio vazio ou longo demais (máx. ~1 min)." };
+  const ks = await chaves(user);
+  const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const tipo = (mime || "audio/webm").split(";")[0];
+  const ext = tipo.includes("mp4") || tipo.includes("m4a") ? "m4a" : tipo.includes("ogg") ? "ogg" : tipo.includes("wav") ? "wav" : "webm";
+  const erros: string[] = [];
+  if (ks.groq) {
+    for (const modelo of ["whisper-large-v3-turbo", "whisper-large-v3"]) {
+      try {
+        const fd = new FormData();
+        fd.append("file", new Blob([bin], { type: tipo }), "voz." + ext);
+        fd.append("model", modelo); fd.append("language", "pt"); fd.append("response_format", "json"); fd.append("temperature", "0");
+        const r = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: "Bearer " + ks.groq.valor }, body: fd, signal: AbortSignal.timeout(25000) });
+        const t = await r.text();
+        if (r.ok) { const txt = String(JSON.parse(t).text || "").trim(); return { ok: true, texto: txt, via: "groq/" + modelo }; }
+        erros.push("groq " + r.status + ": " + t.slice(0, 120));
+      } catch (e) { erros.push("groq: " + String((e as Error).message || e).slice(0, 120)); }
+    }
+  }
+  if (ks.gemini) {
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${ks.gemini.valor}`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(30000),
+        body: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: tipo, data: b64 } }, { text: "Transcreva exatamente o que foi dito neste áudio, em português do Brasil. Responda só com a transcrição, sem comentários." }] }], generationConfig: { temperature: 0 } }),
+      });
+      const j = await r.json();
+      if (r.ok) { const txt = String(j?.candidates?.[0]?.content?.parts?.map((x: any) => x.text || "").join("") || "").trim(); return { ok: true, texto: txt, via: "gemini" }; }
+      erros.push("gemini " + r.status + ": " + JSON.stringify(j).slice(0, 120));
+    } catch (e) { erros.push("gemini: " + String((e as Error).message || e).slice(0, 120)); }
+  }
+  return { error: erros.length ? "Não consegui transcrever: " + erros.join(" | ") : "Nenhuma IA com transcrição conectada (Groq ou Gemini)." };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
@@ -483,6 +519,7 @@ Deno.serve(async (req) => {
     if (typeof corpo.origem === "string" && /^[\w -]{2,30}$/.test(corpo.origem)) origem = (origem === "agente" ? "servidor: " : "") + corpo.origem;
     const acao = String(corpo.acao || "");
     if (acao && !admin) return json({ error: "Ação administrativa restrita ao dono do CRM." }, 403);
+    if (acao === "transcrever") return json(await transcrever(user, String(corpo.audio || ""), String(corpo.mime || "")));
     if (acao === "painel") return json(await painel(user));
     if (acao === "cfg") { const c = validarCfg(corpo.cfg); await gravar(user, "ia_cfg", "cfg", c); return json({ ok: true, cfg: c }); }
     if (acao === "catalogo") return json({ ok: true, res: await atualizarCatalogo(user, corpo.provedor ? String(corpo.provedor) : undefined) });

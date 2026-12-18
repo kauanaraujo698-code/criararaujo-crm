@@ -524,7 +524,7 @@ code.cp{display:inline-block;background:#151517;border:1px solid var(--ln);borde
 .hd .bar:has([data-act=ct-pdf]){display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
 .hd .bar:has([data-act=ct-pdf]) .btn{width:100%;white-space:normal;min-height:44px;line-height:1.2}
 }
-.mic{flex:none;align-self:center;font-size:18px}.mic.on{background:#e5484d;color:#fff;animation:micp 1s infinite}@keyframes micp{50%{box-shadow:0 0 0 6px rgba(229,72,77,.25)}}
+.mic{flex:none;align-self:center;font-size:16px;min-width:44px;min-height:40px;width:auto;padding:0 8px;white-space:nowrap}.mic.on{background:#e5484d;color:#fff;animation:micp 1s infinite}@keyframes micp{50%{box-shadow:0 0 0 6px rgba(229,72,77,.25)}}
 .sugs button,.sugs a{height:auto;min-height:32px;white-space:normal;line-height:1.35;padding:7px 12px;text-align:left}
 </style>
 <div class="ov-bg" id="ov"><div class="md" id="md" role="dialog" aria-modal="true"></div></div>
@@ -3945,22 +3945,41 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
 });
 document.addEventListener('keydown',e=>{if(e.target.id==='fnNova'&&e.key==='Enter'){e.preventDefault();document.querySelector('[data-act=fn-add]')?.click()}});
 
-/* ===== Comando de voz (ditado pt-BR) ===== */
-let vozRec=null;
-function vozParar(){try{vozRec&&vozRec.stop()}catch(e){}}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-act=voz]');if(!b)return;e.preventDefault();
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){toast('Este navegador não tem reconhecimento de voz. Use o Chrome (no celular, o teclado do Google também tem o 🎤).');return}
-  if(vozRec){vozParar();return}
+/* ===== Comando de voz: grava o áudio e transcreve no servidor (Groq Whisper / Gemini) — funciona no celular ===== */
+let voz=null;
+function vozBtns(on,txt){document.querySelectorAll('[data-act=voz]').forEach(x=>{const ativo=voz&&x.dataset.alvo===voz.alvoId;x.classList.toggle('on',!!(on&&ativo));x.textContent=ativo&&txt?txt:'🎤'})}
+async function vozIniciar(b){
   const alvo=document.getElementById(b.dataset.alvo);if(!alvo||alvo.disabled)return;
-  const base=alvo.value?alvo.value.replace(/\s*$/,' '):'';let final='';
-  const r=new SR();r.lang='pt-BR';r.interimResults=true;r.continuous=false;vozRec=r;b.classList.add('on');
-  r.onresult=ev=>{let tmp='';for(let i=ev.resultIndex;i<ev.results.length;i++){const t=ev.results[i][0].transcript;if(ev.results[i].isFinal)final+=t;else tmp+=t}alvo.value=base+final+tmp;alvo.dispatchEvent(new Event('input',{bubbles:true}))};
-  r.onerror=ev=>{if(ev.error==='not-allowed'||ev.error==='service-not-allowed')toast('Permita o uso do microfone para este site.');else if(ev.error!=='no-speech'&&ev.error!=='aborted')toast('Não consegui ouvir: '+ev.error)};
-  r.onend=()=>{vozRec=null;document.querySelectorAll('[data-act=voz].on').forEach(x=>x.classList.remove('on'));
-    const txt=alvo.value.trim();if(final.trim()&&b.dataset.auto&&txt){const f=alvo.closest('form');f&&f.requestSubmit?f.requestSubmit():f?.dispatchEvent(new Event('submit',{cancelable:true,bubbles:true}))}else alvo.focus()};
-  try{r.start();toast('Pode falar…')}catch(err){vozRec=null;b.classList.remove('on')}
-});
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast('Este navegador não grava áudio. Use o 🎤 do teclado do celular.');return}
+  let st;try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}
+  catch(e){toast(e&&e.name==='NotAllowedError'?'Microfone bloqueado. Libere o microfone para este site nas permissões do navegador.':'Não consegui abrir o microfone ('+(e&&e.name||'erro')+'). Se estiver dentro do Claude, abra o CRM pelo link do site.');return}
+  const tipos=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];const mime=tipos.find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
+  const rec=new MediaRecorder(st,mime?{mimeType:mime}:undefined);const partes=[];
+  voz={rec,st,alvoId:b.dataset.alvo,auto:!!b.dataset.auto,t0:Date.now(),tm:null};
+  rec.ondataavailable=e=>{if(e.data&&e.data.size)partes.push(e.data)};
+  rec.onstop=()=>vozFim(partes,rec.mimeType||mime||'audio/webm');
+  rec.start(500);vozBtns(true,'⏹ 0s');toast('Gravando… toque em ⏹ para parar.');
+  voz.tm=setInterval(()=>{if(!voz)return;const s=Math.round((Date.now()-voz.t0)/1000);vozBtns(true,'⏹ '+s+'s');if(s>=60)vozParar()},1000);
+}
+function vozParar(){if(!voz)return;clearInterval(voz.tm);try{voz.rec.state!=='inactive'&&voz.rec.stop()}catch(e){}try{voz.st.getTracks().forEach(t=>t.stop())}catch(e){}}
+async function vozFim(partes,mime){const v=voz;if(!v)return;const curto=Date.now()-v.t0<700;
+  vozBtns(false,'…');
+  try{
+    const blob=new Blob(partes,{type:mime});if(curto||blob.size<1500){toast('Áudio muito curto. Toque no 🎤, fale e depois toque em ⏹.');return}
+    const b64=await new Promise((ok,er)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]||'');fr.onerror=er;fr.readAsDataURL(blob)});
+    toast('Transcrevendo…');
+    const r=await chamarFn('ia',{acao:'transcrever',audio:b64,mime});
+    const txt=String(r&&r.texto||'').trim();
+    if(!txt){toast(r&&r.error?r.error:'Não entendi o áudio. Tente de novo.');return}
+    const alvo=document.getElementById(v.alvoId);if(!alvo){toast('Texto: '+txt);return}
+    alvo.value=(alvo.value?alvo.value.replace(/\s*$/,' '):'')+txt;alvo.dispatchEvent(new Event('input',{bubbles:true}));
+    if(v.auto){const f=alvo.closest('form');if(f){f.requestSubmit?f.requestSubmit():f.dispatchEvent(new Event('submit',{cancelable:true,bubbles:true}))}}else alvo.focus();
+  }catch(e){toast('Falha ao transcrever: '+(e&&e.message||e))}
+  finally{voz=null;vozBtns(false)}
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act=voz]');if(!b)return;e.preventDefault();e.stopPropagation();
+  if(voz){if(voz.rec&&voz.rec.state==='recording')vozParar();return}
+  vozIniciar(b)});
 }
 </script>
 </body>
