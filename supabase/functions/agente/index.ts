@@ -103,9 +103,12 @@ CONTEXTO: leia a conversa inteira antes de responder; responda exatamente ao que
 ÁUDIOS: mensagens que começam com 🎤 são áudios do lead já transcritos; responda normalmente por texto.
 HONESTIDADE: nunca diga que é humano nem invente fatos, cases, números ou promessas. Se perguntarem se é robô/IA/automático, diga com naturalidade que é o assistente virtual da equipe do ${quem} e que ele participa pessoalmente da conversa marcada.
 AÇÕES: "continuar" (segue a conversa); "agendar" (SÓ quando a pessoa confirmou claramente um horário da lista; preencha slot com o código entre colchetes e confirme na mensagem); "humano" (pessoa irritada, pede preço fechado com insistência, quer fechar negócio, faz pergunta técnica que você não sabe, manda áudio/imagem que você não entende, ou pede para falar com uma pessoa — escreva uma mensagem curta dizendo que o ${quem} vai responder pessoalmente); "encerrar" (sem interesse ou pede para parar — agradeça em uma mensagem curta, sem insistir).
+RECUSA = ENCERRAR SEMPRE: se a pessoa disser de QUALQUER forma que não tem interesse ("não me interessa", "agradeço mas não", "já temos esse serviço", "já temos agência", "no momento não", "não precisamos"), use acao "encerrar" na hora. NUNCA faça pergunta, não tente contornar a objeção, não pergunte como captam clientes nem ofereça outra coisa. Uma mensagem curta de agradecimento e pronto.
 RESPONDA SÓ EM JSON: {"partes":["..."],"acao":"continuar|agendar|humano|encerrar","slot":"","resumo":"resumo de 1 linha da conversa para o CRM"}`;
 }
-const PARAR = /\b(par(a|e)r? de (me )?mandar|n[ãa]o (tenho|temos) interesse|sem interesse|n[ãa]o quero|me (tira|remove)|descadastr|spam|stop|sair da lista)\b/i;
+const PARAR_RE = /(par(a|e)r? de (me )?(mandar|enviar|chamar)|nao (me |nos )?(tenho|temos|tem|ha)? ?interess|sem interess|nao (estou|estamos|to|tou) interess|desinteress|nao (quero|queremos|preciso|precisamos)|nao (temos|tenho) necessidade|nao (e|eh) (do nosso|o nosso|meu|nosso) interesse|ja (temos|tenho|possuimos|contamos com|trabalhamos com|fazemos|usamos)|ja (e|eh) feito|nao obrigad|nao,? obrigad|obrigad[oa]?,? mas nao|agradec[oe]\w*,? mas|dispenso|dispensamos|no momento nao|agora nao|por enquanto nao|nao no momento|me (tira|remove|exclui)|descadastr|spam|\bstop\b|sair da lista|nao me (chame|mande|ligue|procure))/;
+const semAcento = (t: string) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const PARAR = { test: (t: string) => PARAR_RE.test(semAcento(t)) };
 // ---------- respostas ----------
 async function responder(cfg: Record<string, any>, emp: Record<string, any>, chat: Row, agenda: Row[], log: string[], simular: boolean | string = false): Promise<unknown> {
   const c = chat.data, chatId = chat.id;
