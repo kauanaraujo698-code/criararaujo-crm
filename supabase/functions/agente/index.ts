@@ -149,6 +149,19 @@ RESPONDA SÓ EM JSON: {"partes":["..."],"acao":"continuar|agendar|humano|encerra
 const PARAR_RE = /(par(a|e)r? de (me )?(mandar|enviar|chamar)|nao (me |nos )?(tenho|temos|tem|ha)? ?interess|sem interess|nao (estou|estamos|to|tou) interess|desinteress|nao (quero|queremos|preciso|precisamos)|nao (temos|tenho) necessidade|nao (e|eh) (do nosso|o nosso|meu|nosso) interesse|ja (temos|tenho|possuimos|contamos com|trabalhamos com|fazemos|usamos)|ja (e|eh) feito|nao obrigad|nao,? obrigad|obrigad[oa]?,? mas nao|agradec[oe]\w*,? mas|dispenso|dispensamos|no momento nao|agora nao|por enquanto nao|nao no momento|me (tira|remove|exclui)|descadastr|spam|\bstop\b|sair da lista|nao me (chame|mande|ligue|procure))/;
 const semAcento = (t: string) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const PARAR = { test: (t: string) => PARAR_RE.test(semAcento(t)) };
+// tira vícios de robô que escapam da IA
+function humanizar(t: string) {
+  let x = t
+    .replace(/^(bom dia|boa tarde|boa noite|oi|ol[aá])?[!,.\s]*(entendo|compreendo|entendi|certo|ok)[,.!]?\s*(sem problemas?|tudo bem)?[.!,]?\s*/i, (m, g) => g ? g[0].toUpperCase() + g.slice(1) + "! " : "")
+    .replace(/(^|[.!?]\s+)sem problemas?[.!,]\s*/gi, "$1")
+    .replace(/\bqual seria (um|o) (bom|melhor) hor[aá]rio\b/gi, (m) => (m[0] === "Q" ? "Que" : "que") + " horário fica bom").replace(/\bqual seria\b/gi, (m) => m[0] === "Q" ? "Qual é" : "qual é")
+    .replace(/\bconversarmos\b/gi, "a gente conversar")
+    .replace(/\bPoderia\b/g, "Consegue").replace(/\bpoderia\b/g, "consegue").replace(/\bGostaria de\b/g, "Queria").replace(/\bgostaria de\b/g, "queria")
+    .replace(/\s*(fico|estamos|ficamos) [àa] disposi[cç][aã]o[^.!?]*[.!]?/gi, "").replace(/\s*qualquer (necessidade|coisa) [^.!?]*estamos[^.!?]*[.!]?/gi, "")
+    .replace(/\s{2,}/g, " ").trim();
+  if (x && x[0] !== x[0].toUpperCase()) x = x[0].toUpperCase() + x.slice(1);
+  return x;
+}
 // ---------- resposta automática (robô de boas-vindas, menu, cardápio) ----------
 const AUTO_RE = /(bem[- ]?vind|card[aá]pio|\bmenu\b|fa[çc]a seu pedido|hor[aá]rios? de (atendimento|funcionamento)|em breve (retorn|respond)|mensagem autom|whatsmenu|cardapioweb|link (de|para) pedido|agradece(mos)? (o |seu )?contato|agende seu hor[aá]rio|selecione uma op[çc][aã]o|op[çc][aã]o inv[aá]lida|digite o n[uú]mero|n[aã]o estamos dispon[ií]veis|assistente virtual|atendimento autom|recebemos sua mensagem|responda com o n[uú]mero|escolha uma op|\b[0-9]\uFE0F?\u20E3|novo contato \*?clica)/i;
 const eAuto = (t: string) => AUTO_RE.test(String(t || ""));
@@ -225,7 +238,7 @@ async function responder(cfg: Record<string, any>, emp: Record<string, any>, cha
     }
   }
 
-  const partes = (Array.isArray(res.partes) ? res.partes : [res.partes]).map((x: unknown) => String(x || "").trim()).filter(Boolean).slice(0, 3);
+  const partes = (Array.isArray(res.partes) ? res.partes : [res.partes]).map((x: unknown) => humanizar(String(x || "").trim())).filter(Boolean).slice(0, 3);
   let acao = ["continuar", "agendar", "humano", "encerrar", "indicou"].includes(res.acao) ? res.acao : "continuar";
   if (acao === "indicou" && !indicado) acao = "humano";
   const slot = livres.find((l) => l.k === res.slot);
@@ -332,7 +345,7 @@ async function followUps(cfg: Record<string, any>, emp: Record<string, any>, log
   try { res = await gerarFU(cfg, emp, c, n); } catch (e) { log.push("follow-up: IA falhou " + (e as Error).message); est.fuProximo = new Date(agora + 5 * 60000).toISOString(); await gravar("ag_estado", "estado", est); return; }
   if (res.pular) { await gravar("wa_chats", c.id, { ...d, agFu: 3, agFuBase: base, agFuMotivo: String(res.motivo || "").slice(0, 200) }); log.push(`follow-up pulado ${c.id}: ${res.motivo || ""}`); return; }
   if (res.pularEtapa) { await gravar("wa_chats", c.id, { ...d, agFu: n + 1, agFuBase: base, agFuMotivo: "etapa pulada: " + String(res.motivo || "") }); log.push(`follow-up ${n + 1} pulado (repetiria pergunta): ${c.id}`); return; }
-  const partes = (Array.isArray(res.partes) ? res.partes : [res.partes]).map((x: unknown) => String(x || "").trim()).filter(Boolean).slice(0, 3);
+  const partes = (Array.isArray(res.partes) ? res.partes : [res.partes]).map((x: unknown) => humanizar(String(x || "").trim())).filter(Boolean).slice(0, 3);
   if (!partes.length) return log.push("follow-up: resposta vazia");
   const resumo = `Follow-up ${n + 1}/3 — ${String(res.motivo || "").slice(0, 120)}`;
   if (cfg.modo !== "auto") {
