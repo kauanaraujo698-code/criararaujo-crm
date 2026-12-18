@@ -39,12 +39,41 @@ async function enviar(chatId: string, texto: string) {
   await gravar("wa_msgs", String(id).replace(/@s\.whatsapp\.net/, "@c.us"), { chatId, de: "eu", texto, em, crm: true, agente: true });
   return em;
 }
+async function enviarImagem(chatId: string, url: string, legenda = "") {
+  const nome = url.split("/").pop() || "imagem.png", mime = /\.jpe?g$/i.test(nome) ? "image/jpeg" : "image/png";
+  const r = await waha(`/api/sendImage`, { method: "POST", body: JSON.stringify({ session: SESSAO, chatId, file: { mimetype: mime, url, filename: nome }, caption: legenda.slice(0, 1000) }) });
+  if (!r.ok) throw new Error("WhatsApp (imagem): " + JSON.stringify(r.j).slice(0, 160));
+  const x = r.j || {};
+  const id = typeof x.id === "string" ? x.id : (x.id?._serialized || (x.key?.id && `true_${x.key.remoteJid}_${x.key.id}`) || "crm_" + uid());
+  const em = new Date().toISOString();
+  await gravar("wa_msgs", String(id).replace(/@s\.whatsapp\.net/, "@c.us"), { chatId, de: "eu", texto: (legenda ? legenda + "\n" : "") + "🖼️ [imagem enviada]", em, crm: true, agente: true, imagem: url });
+  return em;
+}
+// aviso no WhatsApp pessoal do dono (config.zap.numero)
+async function avisarDono(texto: string) {
+  try {
+    const cfgRow = (await ler("config"))[0]?.data || {};
+    let num = String(cfgRow.zap?.numero || "").replace(/\D/g, "").replace(/^0+/, ""); if (!num) return;
+    if (!num.startsWith("55")) num = "55" + num;
+    let chatId = "";
+    for (const t of [num, num.length === 13 ? num.slice(0, 4) + num.slice(5) : num.slice(0, 4) + "9" + num.slice(4)]) {
+      const ex = await waha(`/api/contacts/check-exists?phone=${t}&session=${SESSAO}`);
+      if (ex.ok && ex.j.numberExists !== false) { chatId = String(ex.j.chatId || t + "@c.us").replace(/@s\.whatsapp\.net$/, "@c.us"); break; }
+    }
+    if (chatId) await waha(`/api/sendText`, { method: "POST", body: JSON.stringify({ session: SESSAO, chatId, text: texto.slice(0, 4000) }) });
+  } catch (e) { console.error("avisarDono", (e as Error).message); }
+}
 // ---------- tempo (horário de Brasília) ----------
 function agoraBR() {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short", hour12: false }).formatToParts(new Date()).map((x) => [x.type, x.value]));
   return { dia: `${p.year}-${p.month}-${p.day}`, hm: `${p.hour === "24" ? "00" : p.hour}:${p.minute}`, util: !["Sat", "Sun"].includes(p.weekday) };
 }
 const DS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+function janelaAgente(cfg: Record<string, any>) {
+  const { hm, util } = agoraBR();
+  const ini = util ? (cfg.hIni || "09:00") : (cfg.fdsIni || "08:00"), fim = util ? (cfg.hFim || "18:00") : (cfg.fdsFim || "12:00");
+  return { dentro: (util || !!cfg.fdsAtivo) && hm >= ini && hm < fim, util, ini, fim, hm };
+}
 function horariosLivres(cfg: Record<string, any>, agenda: Row[]) {
   const slots = String(cfg.slots || "10:00,14:00,16:00").split(",").map((s) => s.trim()).filter((s) => /^\d{2}:\d{2}$/.test(s));
   const ocup = new Set(agenda.map((e) => `${e.data.data}T${e.data.hora || ""}`));
@@ -91,7 +120,15 @@ function sistema(cfg: Record<string, any>, emp: Record<string, any>, livres: { k
   const tipo = cfg.tipo === "ligacao" ? "uma ligação rápida" : cfg.tipo === "ambos" ? "uma ligação ou reunião online (o lead escolhe)" : "uma reunião online";
   return `Você conversa no WhatsApp em nome de ${quem}, da ${marca} (marketing e tecnologia: tráfego pago, social media, audiovisual, sites e sistemas). As mensagens saem do número do ${quem}.
 OBJETIVO: entender o negócio e a dor do lead e marcar ${tipo} de ${cfg.dur || 30} minutos com o ${quem}.
-${cfg.sobre ? "INFORMAÇÕES EXTRAS: " + cfg.sobre + "\n" : ""}ESTILO: português do Brasil, informal e simpático, como alguém digitando no celular. Frases curtas. Nada de listas, markdown, textão ou linguagem de vendedor. Emoji com moderação (no máximo 1 por mensagem, às vezes nenhum). Divida em 1 a 3 mensagens curtas ("partes"). Faça no máximo UMA pergunta por vez.
+${cfg.sobre ? "INFORMAÇÕES EXTRAS: " + cfg.sobre + "\n" : ""}SERVIÇOS (use como base quando perguntarem "como funciona", "o que vocês fazem" ou sobre um item; explique UM item por vez, com suas palavras, curto, ligando ao negócio do lead, e pergunte qual faz mais sentido pra ele):
+- Vídeos para redes: gravamos e editamos vídeos curtos do negócio, feitos para prender a atenção no Reels, no TikTok e no Status.
+- Fotografia: fotos profissionais dos produtos, do espaço e da equipe, para mostrar o melhor do negócio.
+- Social media: cuidamos do Instagram do planejamento à postagem, com conteúdo frequente e com a cara da marca.
+- Tráfego pago: anúncios no Instagram, Facebook e Google para quem está perto, para trazer clientes de verdade.
+- Logo e identidade: criamos ou renovamos logo, cores e visual, para a marca ser lembrada de longe.
+- Sites e sistemas: sites rápidos, cardápios digitais e sistemas sob medida, para vender e organizar o dia a dia.
+COMO CONDUZIR QUEM DEMONSTRA INTERESSE: pergunte o que mais pesa hoje (aparecer mais, vender mais, organizar), explique o serviço que resolve isso em 1–2 frases, dê um exemplo prático pro ramo dele e convide para a conversa com o ${quem} para montar a proposta sob medida (oferecendo 2 horários). Se pedir valores, diga que depende do pacote e que a proposta é montada na conversa. Seja humano: varie as palavras, não repita frases já usadas na conversa, reaja ao que a pessoa disse.
+ESTILO: português do Brasil, informal e simpático, como alguém digitando no celular. Frases curtas. Nada de listas, markdown, textão ou linguagem de vendedor. Emoji com moderação (no máximo 1 por mensagem, às vezes nenhum). Divida em 1 a 3 mensagens curtas ("partes"). Faça no máximo UMA pergunta por vez.
 CONDUÇÃO: 1) reaja ao que a pessoa disse; 2) faça uma pergunta para entender a situação (como os clientes chegam, o que já tentou, o que quer melhorar); 3) quando houver abertura, proponha a conversa com o ${quem} oferecendo 2 horários da lista. Não passe preço: diga que depende do que ela precisa e que na conversa ele monta algo sob medida.
 HORÁRIOS LIVRES (use só estes, com o texto exato): ${livres.map((l) => `[${l.k}] ${l.txt}`).join("; ") || "nenhum — peça o melhor dia e horário da pessoa e use acao humano"}.
 RESPOSTA AUTOMÁTICA: se a última mensagem do lead for claramente automática (boas-vindas de robô, menu, cardápio, link de pedidos, "em breve retornaremos", horário de funcionamento), NÃO trate como interesse e não repita a apresentação: responda uma mensagem curta e simpática pedindo para falar com o dono ou com quem cuida do marketing/Instagram. Se já pediu isso antes e veio outra automática, use acao "humano" com partes vazias.
@@ -139,7 +176,8 @@ async function responder(cfg: Record<string, any>, emp: Record<string, any>, cha
   else {
     const hist = ms.map((m) => `${m.de === "eu" ? "VOCÊ" : "LEAD"}: ${String(m.texto).slice(0, 600)}`).join("\n");
     const lead = (await ler("ag_fila", `&data->>chatId=eq.${encodeURIComponent(chatId)}`))[0]?.data || {};
-    const sobre = [lead.nome && "Empresa: " + lead.nome, lead.nicho && "Nicho: " + lead.nicho, lead.cidade && "Cidade: " + lead.cidade, lead.obs && "O que vimos sobre ela: " + lead.obs, lead.instagram && "Instagram: " + lead.instagram, lead.site && "Site: " + lead.site].filter(Boolean).join("\n");
+    const lista = lead.listaId ? (await ler("ag_listas", `&id=eq.${encodeURIComponent(lead.listaId)}`))[0]?.data || {} : {};
+    const sobre = [lista.contexto && "CAMPANHA QUE ELE RECEBEU: " + lista.contexto, lead.endereco && "Endereço: " + lead.endereco, lead.nome && "Empresa: " + lead.nome, lead.nicho && "Nicho: " + lead.nicho, lead.cidade && "Cidade: " + lead.cidade, lead.obs && "O que vimos sobre ela: " + lead.obs, lead.instagram && "Instagram: " + lead.instagram, lead.site && "Site: " + lead.site].filter(Boolean).join("\n");
     res = await gemini(sistema(cfg, emp, livres), pedido = `${sobre ? "SOBRE O LEAD (você que iniciou a conversa, prospectando):\n" + sobre + "\n\n" : ""}Nome do contato no WhatsApp: ${c.nome || "—"}\nConversa até agora (VOCÊ = mensagens enviadas por nós; LEAD = a empresa):\n${hist}\n\nEscreva a próxima resposta para a última mensagem do LEAD.`, 1024, MODELOS_CONVERSA);
   }
   if (pedido && res.acao === "continuar" && !(Array.isArray(res.partes) ? res.partes : [res.partes]).some((x: unknown) => String(x || "").includes("?"))) {
@@ -187,6 +225,7 @@ async function finalizar(acao: string, slot: { k: string; txt: string } | undefi
     chat.agente = "agendado"; et.add("Agendado pelo agente");
     await gravar("agenda", "ag_" + uid(), { titulo: (cfg.tipo === "ligacao" ? "Ligação" : "Reunião") + " – " + (chat.nome || chatId.split("@")[0]), tipo: "reuniao", data: slot.k.slice(0, 10), hora: slot.k.slice(11), duracao: Number(cfg.dur) || 30, clienteId: chat.clienteId || "", local: cfg.meet || "WhatsApp", obs: "Marcado pelo agente. " + (chat.agResumo || ""), criado: new Date().toISOString() });
     if (chat.clienteId) { const cl = (await ler("clientes", `&id=eq.${chat.clienteId}`))[0]; if (cl) await gravar("clientes", cl.id, { ...cl.data, etapa: "proposta" }); }
+    await avisarDono(`📅 *${cfg.tipo === "ligacao" ? "Ligação" : "Reunião"} marcada pelo agente*\n\n👤 ${chat.nome || chatId.split("@")[0]}\n🗓️ ${slot.txt}\n📞 wa.me/${chatId.split("@")[0]}\n\n📝 ${chat.agResumo || ""}`);
   } else if (acao === "humano") { chat.agente = "humano"; et.add("Precisa de você"); chat.naoLidas = Math.max(1, Number(chat.naoLidas) || 0); }
   else if (acao === "encerrar") { chat.agente = "parado"; et.add("Sem interesse"); if (chat.clienteId) { const cl = (await ler("clientes", `&id=eq.${chat.clienteId}`))[0]; if (cl && cl.data.etapa !== "fechado") await gravar("clientes", cl.id, { ...cl.data, etapa: "perdido" }); } }
   chat.etiquetas = [...et];
@@ -260,6 +299,75 @@ async function followUps(cfg: Record<string, any>, emp: Record<string, any>, log
   await gravar("ag_estado", "estado", est);
 }
 // ---------- primeiro contato ----------
+// ---------- LISTAS DE DISPARO ----------
+// ag_listas: { nome, ativo, imagem, semana:{ini,fim,max}, fds:{ini,fim,max}, contexto }
+// ag_fila (itens da lista): { listaId, ordem, nome, telefone, nicho, partes:[até 3], status: pronto|enviado|erro|cancelado }
+// Ritmo: divide o que falta da janela pelo que falta enviar no dia, com variação aleatória (±35%), para não parecer robô.
+const minDe = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
+async function contatoLista(f: Record<string, any>, lista: Record<string, any>): Promise<{ chatId: string; em: string; cid: string; num: string }> {
+  let num = String(f.telefone || "").replace(/\D/g, "").replace(/^0+/, ""); if (!num.startsWith("55") && (num.length === 10 || num.length === 11)) num = "55" + num;
+  if (num.length < 12) throw new Error("telefone incompleto");
+  let chatId = "";
+  for (const tent of [num, num.length === 12 ? num.slice(0, 4) + "9" + num.slice(4) : num.length === 13 && num[4] === "9" ? num.slice(0, 4) + num.slice(5) : ""].filter(Boolean)) {
+    const ex = await waha(`/api/contacts/check-exists?phone=${tent}&session=${SESSAO}`);
+    if (!ex.ok) throw new Error("WhatsApp desconectado ou servidor fora do ar");
+    if (ex.j.numberExists !== false) { chatId = String(ex.j.chatId || tent + "@c.us").replace(/@s\.whatsapp\.net$/, "@c.us"); num = tent; break; }
+  }
+  if (!chatId) throw new Error("número sem WhatsApp (provavelmente fixo)");
+  const ja = (await ler("wa_chats", `&id=eq.${encodeURIComponent(chatId)}`))[0];
+  if (ja && ja.data.ultimaEm) throw new Error("já existe conversa com este número");
+  let cid = f.clienteId || "";
+  if (!cid) { cid = "ag_" + uid(); await gravar("clientes", cid, { nome: f.nome, empresa: f.nome, telefone: f.telefone, etapa: "contato", origem: "Lista: " + (lista.nome || "disparo"), tags: "agente" + (f.nicho ? ", " + f.nicho : ""), endereco: f.endereco || "", criado: new Date().toISOString() }); }
+  const partes = (Array.isArray(f.partes) && f.partes.length ? f.partes : String(f.texto || "").split(/\n\s*\n/)).map((x: unknown) => String(x || "").trim()).filter(Boolean).slice(0, 3);
+  let em = "";
+  // 1ª parte vai como legenda da imagem (quando a lista tem imagem); depois as outras, com pausas de quem está digitando
+  if (lista.imagem) {
+    try { em = await enviarImagem(chatId, lista.imagem, partes[0] || ""); }
+    catch (e) { console.error("imagem", (e as Error).message); em = await enviar(chatId, partes[0] || ""); }
+  } else em = await enviar(chatId, partes[0] || "");
+  for (let i = 1; i < partes.length; i++) { await dorme(3500 + Math.random() * 5000); em = await enviar(chatId, partes[i]); }
+  await gravar("wa_chats", chatId, { ...(ja?.data || {}), nome: f.nome, numero: num, clienteId: cid, etiquetas: ["Agente", "Lista: " + (lista.nome || "")], naoLidas: 0, ultima: partes[partes.length - 1], ultimaEm: em, ultimaDe: "eu", agente: "ativo", agVisto: em, listaId: f.listaId, criado: ja?.data?.criado || em });
+  return { chatId, em, cid, num };
+}
+async function dispararListas(cfg: Record<string, any>, log: string[]) {
+  if (!cfg.ativo) return;
+  const listas = (await ler("ag_listas")).filter((l) => l.data.ativo);
+  if (!listas.length) return;
+  const { dia, hm, util } = agoraBR();
+  for (const L of listas) {
+    const l = L.data, jan = util ? l.semana : l.fds;
+    if (!jan || !(Number(jan.max) > 0)) continue;
+    const ini = jan.ini || "09:00", fim = jan.fim || "18:00";
+    if (hm < ini || hm >= fim) continue;
+    const ek = "lista_" + L.id;
+    const est = (await ler("ag_estado", `&id=eq.${ek}`))[0]?.data || {};
+    if (est.dia !== dia) { est.dia = dia; est.enviados = 0; est.proximo = ""; }
+    const max = Math.min(40, Number(jan.max)), falta = max - (est.enviados || 0);
+    if (falta <= 0) { log.push(`lista ${l.nome}: ${max}/${max} hoje`); continue; }
+    const restMin = minDe(fim) - minDe(hm), passo = Math.max(4, restMin / falta);
+    if (!est.proximo) { est.proximo = new Date(Date.now() + Math.random() * Math.min(passo, 12) * 60000).toISOString(); await gravar("ag_estado", ek, est); log.push(`lista ${l.nome}: começa às ${new Date(est.proximo).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}`); continue; }
+    if (new Date(est.proximo) > new Date()) { log.push(`lista ${l.nome}: próximo às ${new Date(est.proximo).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}`); continue; }
+    const itens = (await ler("ag_fila", `&data->>listaId=eq.${encodeURIComponent(L.id)}&data->>status=eq.pronto`)).sort((a, b) => (Number(a.data.ordem) || 0) - (Number(b.data.ordem) || 0));
+    if (!itens.length) { await gravar("ag_listas", L.id, { ...l, ativo: false, concluida: new Date().toISOString() }); log.push(`lista ${l.nome}: concluída`); await avisarDono(`✅ Lista de disparo "${l.nome}" concluída: todos os contatos foram chamados.`); continue; }
+    let enviou = false;
+    for (const it of itens.slice(0, 6)) {
+      const f = it.data;
+      try {
+        const r = await contatoLista(f, l);
+        await gravar("ag_fila", it.id, { ...f, status: "enviado", enviadoEm: r.em, chatId: r.chatId, clienteId: r.cid });
+        est.enviados = (est.enviados || 0) + 1; enviou = true; log.push(`lista ${l.nome}: enviou p/ ${f.nome} (${est.enviados}/${max})`); break;
+      } catch (e) {
+        const msg = String((e as Error).message || e).slice(0, 200);
+        if (/desconectado|fora do ar/.test(msg)) { log.push("WhatsApp indisponível"); break; }
+        await gravar("ag_fila", it.id, { ...f, status: "erro", erro: msg }); log.push(`lista: pulou ${f.nome} (${msg})`);
+      }
+    }
+    const falta2 = max - (est.enviados || 0), resto = minDe(fim) - minDe(agoraBR().hm);
+    const p2 = falta2 > 0 ? Math.max(4, resto / falta2) : 60;
+    est.proximo = new Date(Date.now() + (enviou ? p2 * (0.65 + Math.random() * 0.7) : 1) * 60000).toISOString();
+    await gravar("ag_estado", ek, est);
+  }
+}
 async function primeiroContato(cfg: Record<string, any>, log: string[]) {
   const est = (await ler("ag_estado", "&id=eq.estado"))[0]?.data || {};
   const { dia } = agoraBR();
@@ -267,7 +375,7 @@ async function primeiroContato(cfg: Record<string, any>, log: string[]) {
   const lim = Math.max(0, Math.min(50, Number(cfg.limite) || 10));
   if (est.enviados >= lim) return log.push("limite diário atingido");
   if (est.proximo && new Date(est.proximo) > new Date()) return log.push("aguardando intervalo");
-  const fila = (await ler("ag_fila", "&data->>status=eq.pronto")).sort((a, b) => String(a.data.criado).localeCompare(String(b.data.criado)));
+  const fila = (await ler("ag_fila", "&data->>status=eq.pronto")).filter((x) => !x.data.listaId).sort((a, b) => String(a.data.criado).localeCompare(String(b.data.criado)));
   if (!fila[0]) return log.push("fila vazia");
   let enviou = false;
   for (const it of fila.slice(0, 5)) {
@@ -437,8 +545,13 @@ Deno.serve(async (req) => {
       return json({ ok: true, novos });
     }
     if (!cfg.ativo) return json({ ok: true, log: ["agente desligado"] });
-    const { hm, util } = agoraBR();
-    if (!util || hm < (cfg.hIni || "09:00") || hm >= (cfg.hFim || "18:00")) { await gravar("ag_estado", "ultimo", { em: new Date().toISOString(), log: ["fora do horário (" + (cfg.hIni || "09:00") + "–" + (cfg.hFim || "18:00") + ", dias úteis)"] }); return json({ ok: true, log: ["fora do horário"] }); }
+    const J = janelaAgente(cfg);
+    if (corpo.acao === "testeImagem") { await avisarDono("🧪 Teste do disparo: a imagem da lista vai chegar logo abaixo."); const cfgRow2 = (await ler("config"))[0]?.data || {}; let n = String(cfgRow2.zap?.numero || "").replace(/\D/g, ""); if (!n.startsWith("55")) n = "55" + n; const ex = await waha(`/api/contacts/check-exists?phone=${n}&session=${SESSAO}`); const cid = String(ex.j.chatId || n + "@c.us").replace(/@s\.whatsapp\.net$/, "@c.us"); try { await enviarImagem(cid, String(corpo.url), String(corpo.legenda || "")); return json({ ok: true }); } catch (e) { return json({ ok: false, erro: String((e as Error).message) }); } }
+    if (!J.dentro) {
+      // listas de disparo têm janela própria (ex.: fim de semana 08–12)
+      try { await dispararListas(cfg, log); } catch (e) { log.push("listas: " + (e as Error).message); }
+      await gravar("ag_estado", "ultimo", { em: new Date().toISOString(), log: [...log, "fora do horário de conversa (" + J.ini + "–" + J.fim + (J.util ? ", dias úteis" : ", fim de semana") + ")"].slice(0, 6) }); return json({ ok: true, log: ["fora do horário", ...log] });
+    }
     const agenda = (await ler("agenda")).filter((e) => e.data && e.data.data);
     if (corpo.acao === "simularFu" && corpo.chatId) { const ch = (await ler("wa_chats", `&id=eq.${encodeURIComponent(String(corpo.chatId))}`))[0]; if (!ch) return json({ error: "chat não encontrado" }, 404); return json(await gerarFU(cfg, emp, ch, Math.max(0, Math.min(2, Number(corpo.etapa) || 0)))); }
     if (corpo.acao === "simular" && corpo.chatId) { const ch = (await ler("wa_chats", `&id=eq.${encodeURIComponent(String(corpo.chatId))}`))[0]; if (!ch) return json({ error: "chat não encontrado" }, 404); return json(await responder(cfg, emp, ch, agenda, log, corpo.ate ? String(corpo.ate) : true)); }
@@ -459,9 +572,12 @@ Deno.serve(async (req) => {
     }
     const chats = (await ler("wa_chats", "&data->>agente=eq.ativo")).filter((c) => c.data.ultimaDe === "contato" && String(c.data.ultimaEm || "") > String(c.data.agVisto || "") && !c.data.agRasc && Date.now() - new Date(c.data.ultimaEm).getTime() > 75000);
     for (const ch of chats.slice(0, 3)) { try { await responder(cfg, emp, ch, agenda, log); } catch (e) { log.push("falha " + ch.id + ": " + (e as Error).message); } }
-    await primeiroContato(cfg, log);
-    try { await followUps(cfg, emp, log); } catch (e) { log.push("follow-up: " + (e as Error).message); }
-    await buscaAutomatica(cfgRow, log);
+    try { await dispararListas(cfg, log); } catch (e) { log.push("listas: " + (e as Error).message); }
+    if (J.util) {
+      await primeiroContato(cfg, log);
+      try { await followUps(cfg, emp, log); } catch (e) { log.push("follow-up: " + (e as Error).message); }
+      await buscaAutomatica(cfgRow, log);
+    }
     await gravar("ag_estado", "ultimo", { em: new Date().toISOString(), log: log.slice(0, 6) });
     return json({ ok: true, log });
   } catch (e) {

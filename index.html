@@ -534,6 +534,7 @@ code.cp{display:inline-block;background:#151517;border:1px solid var(--ln);borde
 @media(max-width:700px){#chatForm{flex-wrap:nowrap;gap:6px;padding:10px;position:static}#chatForm textarea{flex:1;min-width:0;min-height:44px;max-height:110px}#chatForm .btn{flex:none;padding:0 12px;min-height:44px}#chatForm .mic{min-width:40px;padding:0 6px}}
 .wabt p{margin:0 0 4px}.wabt p:last-of-type{margin-bottom:0;display:inline}.wabt ul,.wabt ol{margin:2px 0 4px;padding-left:18px}.wabt a{color:inherit;text-decoration:underline}.wabt{overflow-wrap:anywhere}
 @media(max-width:760px){.wacx{height:calc(100dvh - 290px - env(safe-area-inset-bottom))!important;min-height:360px!important}.wacomp{gap:5px!important;padding:8px!important}.wacomp [data-act=wa-fu]{font-size:0!important;width:40px;min-width:40px;padding:0!important;display:inline-grid;place-items:center}.wacomp [data-act=wa-fu]::before{content:'✨';font-size:17px}.wacomp .btn[type=submit]{padding:0 14px}}
+.agl{border:1px solid var(--ln);border-radius:12px;padding:12px;margin-top:10px}.agl-t{display:flex;gap:12px;align-items:flex-start}.agl-t img{width:64px;height:64px;object-fit:cover;border-radius:8px;flex:none}.agbar{height:6px;background:rgba(255,255,255,.08);border-radius:9px;margin-top:6px;overflow:hidden}.agbar i{display:block;height:100%;background:var(--pri);border-radius:9px}.agl-c{max-height:420px;overflow:auto;margin-top:8px;border-top:1px solid var(--ln)}
 </style>
 <div class="ov-bg" id="ov"><div class="md" id="md" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="tbtn" hidden>Desfazer</button></div>
@@ -2358,23 +2359,24 @@ const ajR=ajustesRotina;ajustesRotina=()=>ajR()+ajustesNovos();
 /* ================= Agente de prospecção (SDR) ================= */
 const AG_PAD={fuAtivo:true,fu1:24,fu2:3,fu3:7,fuMin:8,fuMax:20,fuLimite:20,autoBusca:false,nichos:'',cidades:'Campinas',minFila:10,ativo:false,modo:'aprovar',limite:10,hIni:'09:00',hFim:'18:00',dMin:3,dMax:8,slots:'10:00,14:00,16:00',dur:30,tipo:'reuniao',meet:'',sobre:''};
 const agCfg=()=>({...AG_PAD,...(S.config.agente||{})});
-const ag={fila:[],rasc:[],est:{},chats:[],ok:false,busy:false,log:''};
-async function agCarregar(){if(!iaServidor())return;const {data}=await sb.from('registros').select('col,id,data').in('col',['ag_fila','ag_rasc','ag_estado']);
-  const D=(data||[]).map(r=>({...r.data,id:r.id,_c:r.col}));ag.fila=D.filter(x=>x._c==='ag_fila').sort((a,b)=>String(b.criado).localeCompare(String(a.criado)));ag.rasc=D.filter(x=>x._c==='ag_rasc');ag.est=D.find(x=>x._c==='ag_estado'&&x.id==='estado')||{};ag.ult=D.find(x=>x._c==='ag_estado'&&x.id==='ultimo')||{};ag.busca=D.find(x=>x._c==='ag_estado'&&x.id==='busca')||{};
+const ag={fila:[],rasc:[],est:{},chats:[],listas:[],lest:{},ok:false,busy:false,log:'',lAbre:''};
+async function agCarregar(){if(!iaServidor())return;const {data}=await sb.from('registros').select('col,id,data').in('col',['ag_fila','ag_rasc','ag_estado','ag_listas']);
+  const D=(data||[]).map(r=>({...r.data,id:r.id,_c:r.col}));ag.fila=D.filter(x=>x._c==='ag_fila').sort((a,b)=>String(b.criado).localeCompare(String(a.criado)));ag.rasc=D.filter(x=>x._c==='ag_rasc');ag.est=D.find(x=>x._c==='ag_estado'&&x.id==='estado')||{};ag.ult=D.find(x=>x._c==='ag_estado'&&x.id==='ultimo')||{};ag.busca=D.find(x=>x._c==='ag_estado'&&x.id==='busca')||{};ag.listas=D.filter(x=>x._c==='ag_listas').sort((a,b)=>String(b.criado).localeCompare(String(a.criado)));ag.lest=Object.fromEntries(D.filter(x=>x._c==='ag_estado'&&String(x.id).startsWith('lista_')).map(x=>[x.id.slice(6),x]));
   await waChats();ag.ok=true;render()}
 const AG_EST={ativo:['Conversando','pri'],agendado:['Agendado','ok'],humano:['Precisa de você','bad'],pausado:['Pausado',''],parado:['Encerrado','']};
 function agTexto(nome,nicho){const n=MODS_NICHO[nicho]?nicho:Object.keys(MODS_NICHO)[0];return modTxt(n,'pros').replace(/\{nome\}/g,pNome(nome)||nome)}
 function vAgente(){if(!iaServidor())return `<div class="hd"><div><h2>Agente de prospecção</h2><p>Entre na sua conta do CRM para usar o agente.</p></div></div>`;
   if(!ag.ok&&!ag.busy){ag.busy=true;agCarregar().finally(()=>ag.busy=false)}
   const c=agCfg(),hj=new Date().toISOString().slice(0,10),env=ag.est.dia===hj?(ag.est.enviados||0):0;
-  const aprovar=ag.fila.filter(f=>f.status==='aprovar'),pronto=ag.fila.filter(f=>f.status==='pronto'),outros=ag.fila.filter(f=>!['aprovar','pronto'].includes(f.status)).slice(0,30);
+  const aprovar=ag.fila.filter(f=>f.status==='aprovar'),pronto=ag.fila.filter(f=>f.status==='pronto'&&!f.listaId),outros=ag.fila.filter(f=>!f.listaId&&!['aprovar','pronto'].includes(f.status)).slice(0,30);
   const CH=wa.chats.filter(x=>x.agente).sort((a,b)=>String(b.ultimaEm).localeCompare(String(a.ultimaEm)));
   const prox=ag.est.proximo&&new Date(ag.est.proximo)>new Date()?new Date(ag.est.proximo).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'agora';
   return `<div class="hd"><div><h2>Agente de prospecção</h2><p>Chama os leads da fila com intervalo aleatório, conversa e marca ${c.tipo==='ligacao'?'a ligação':'a reunião'} na sua agenda. Se perguntarem, ele diz que é o assistente virtual da sua equipe.</p></div>
    <div class="bar"><button class="btn g" data-act="ag-rodar">Rodar agora</button><button class="btn ${c.ativo?'':'g'}" data-act="ag-onoff">${c.ativo?'● Ligado':'○ Desligado'}</button></div></div>
   <div class="pn"><div class="rtot"><div><small>Primeiros contatos hoje</small><b>${env}/${c.limite}</b></div><div><small>Na fila</small><b>${pronto.length}</b><small class="mu">próximo envio: ${c.ativo?esc(prox):'—'}</small></div><div class="dest"><small>Para você aprovar</small><b>${aprovar.length+ag.rasc.length}</b></div><div><small>Agendados</small><b>${CH.filter(x=>x.agente==='agendado').length}</b></div></div>
   <p class="sm" style="margin:10px 0 0">${ag.ult&&ag.ult.em?`🟢 Última execução às <b>${esc(new Date(ag.ult.em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))}</b>: ${esc((ag.ult.log||[]).join(' · ')||'nada novo')}`:'Aguardando a primeira execução (roda a cada 3 min).'}${ag.busca&&ag.busca.ultima?` · última busca de leads às ${esc(new Date(ag.busca.ultima).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))}`:''}</p>
-  <p class="sm mu" style="margin:6px 0 0">Modo: <b>${c.modo==='auto'?'automático':'aprovar antes de enviar'}</b> · ${esc(c.hIni)}–${esc(c.hFim)} em dias úteis · intervalo de ${c.dMin} a ${c.dMax} min${ag.log?' · última execução: '+esc(ag.log):''}</p></div>
+  <p class="sm mu" style="margin:6px 0 0">Modo: <b>${c.modo==='auto'?'automático':'aprovar antes de enviar'}</b> · ${esc(c.hIni)}–${esc(c.hFim)} em dias úteis${c.fdsAtivo?` · ${esc(c.fdsIni||'08:00')}–${esc(c.fdsFim||'12:00')} sáb/dom`:''} · intervalo de ${c.dMin} a ${c.dMax} min${ag.log?' · última execução: '+esc(ag.log):''}</p></div>
+  ${agListasHTML()}
   ${agResultados()}
   ${ag.rasc.length?`<div class="pn" style="margin-top:14px"><h3>Respostas para aprovar</h3><div class="bar" style="margin:-4px 0 8px"><button class="btn g s" data-act="ag-selall" data-k="agsr">Selecionar todas</button><button class="btn g s" data-act="ag-rmsel" data-k="r">Remover selecionadas</button><button class="btn g s" data-act="ag-rmall" data-k="r">Remover todas</button></div>${ag.rasc.map(r=>`<div class="agr"><div class="sm mu"><input type="checkbox" class="agsr" value="${esc(r.id)}" style="width:auto;min-height:0;margin-right:6px;vertical-align:middle"><b style="color:var(--ink)">${esc(r.nome||r.chatId)}</b> escreveu: “${esc(r.lead||'')}”</div>
      <textarea id="agr_${esc(r.id)}" style="min-height:90px">${esc((r.partes||[]).join('\n\n'))}</textarea>
@@ -2392,7 +2394,9 @@ function vAgente(){if(!iaServidor())return `<div class="hd"><div><h2>Agente de p
   <div class="pn" style="margin-top:14px"><h3>Configurações</h3><form id="agCfg" class="fm">
    <label>Modo<select name="modo">${opts([['aprovar','Aprovar antes de enviar'],['auto','Automático']],c.modo)}</select></label>
    <label>Primeiros contatos por dia<input name="limite" type="number" min="1" max="50" value="${esc(c.limite)}"></label>
-   <label>Início<input name="hIni" type="time" value="${esc(c.hIni)}"></label><label>Fim<input name="hFim" type="time" value="${esc(c.hFim)}"></label>
+   <label>Início (dias úteis)<input name="hIni" type="time" value="${esc(c.hIni)}"></label><label>Fim (dias úteis)<input name="hFim" type="time" value="${esc(c.hFim)}"></label>
+   <label class="full" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="fdsAtivo" style="width:auto;min-height:0"${c.fdsAtivo?' checked':''}> Responder e disparar listas também no sábado e domingo</label>
+   <label>Início (sáb/dom)<input name="fdsIni" type="time" value="${esc(c.fdsIni||'08:00')}"></label><label>Fim (sáb/dom)<input name="fdsFim" type="time" value="${esc(c.fdsFim||'12:00')}"></label>
    <label>Intervalo mínimo (min)<input name="dMin" type="number" min="1" value="${esc(c.dMin)}"></label><label>Intervalo máximo (min)<input name="dMax" type="number" min="1" value="${esc(c.dMax)}"></label>
    <label>Marcar<select name="tipo">${opts([['reuniao','Reunião online'],['ligacao','Ligação'],['ambos','Ligação ou reunião']],c.tipo)}</select></label><label>Duração (min)<input name="dur" type="number" min="10" value="${esc(c.dur)}"></label>
    <label class="full">Horários que você aceita (separados por vírgula)<input name="slots" value="${esc(c.slots)}"></label>
@@ -4002,6 +4006,51 @@ async function vozFim(partes,mime){const v=voz;if(!v)return;const curto=Date.now
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act=voz]');if(!b)return;e.preventDefault();e.stopPropagation();
   if(voz){if(voz.rec&&voz.rec.state==='recording')vozParar();return}
   vozIniciar(b)});
+
+/* ===== Listas de disparo (agente) ===== */
+function csvLer(t){const R=[];let r=[],c='',q=false;t=String(t).replace(/^\uFEFF/,'');for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}else if(ch==='"')q=true;else if(ch===','||ch===';'){r.push(c);c=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;r.push(c);c='';if(r.some(x=>x.trim()))R.push(r);r=[]}else c+=ch}r.push(c);if(r.some(x=>x.trim()))R.push(r);if(!R.length)return[];const h=R[0].map(x=>x.trim().toLowerCase());return R.slice(1).map(l=>Object.fromEntries(h.map((k,i)=>[k,(l[i]||'').trim()])))}
+function emPartes(t){t=String(t||'').trim();if(!t)return[];if(/\n\s*\n/.test(t))return t.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean).slice(0,3);
+  const fr=t.split(/(?<=[.!?])\s+/).filter(Boolean);if(fr.length<=3)return fr;const tot=t.length,alvo=tot/3,P=[];let cur='';for(const f of fr){if(cur&&(cur.length+f.length>alvo*1.15)&&P.length<2){P.push(cur.trim());cur=''}cur+=(cur?' ':'')+f}if(cur)P.push(cur.trim());return P.slice(0,3)}
+function agListasHTML(){const L=ag.listas||[];const hj=new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});
+  return `<div class="pn" style="margin-top:14px"><div class="hd" style="margin-bottom:6px"><div><h3 style="margin:0">Listas de disparo</h3><p class="sm mu" style="margin:2px 0 0">Campanhas com mensagem (até 3 balões) + imagem, enviadas aos poucos dentro do horário de cada dia. Quando o lead responde, o agente assume a conversa.</p></div><button class="btn s" data-act="ag-lnova">+ Nova lista</button></div>
+  ${L.length?L.map(l=>{const it=ag.fila.filter(f=>f.listaId===l.id),env=it.filter(f=>f.status==='enviado').length,pend=it.filter(f=>f.status==='pronto').length,err=it.filter(f=>f.status==='erro').length;const e=ag.lest[l.id]||{};const hoje=e.dia===hj?(e.enviados||0):0;const fds=[0,6].includes(new Date().getDay());const jan=fds?l.fds:l.semana;const prox=l.ativo&&e.proximo&&e.dia===hj&&new Date(e.proximo)>new Date()?new Date(e.proximo).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'';const pct=it.length?Math.round(env/it.length*100):0;
+    return `<div class="agl"><div class="agl-t">${l.imagem?`<img src="${esc(l.imagem)}" alt="">`:''}<div style="flex:1;min-width:0"><b>${esc(l.nome)}</b> <span class="tag ${l.ativo?'ok':''}">${l.concluida?'Concluída':l.ativo?'Ativa':'Pausada'}</span>
+      <div class="sm mu">${env} de ${it.length} enviados · ${pend} na fila${err?` · ${err} sem WhatsApp/erro`:''}</div>
+      <div class="agbar"><i style="width:${pct}%"></i></div>
+      <div class="sm" style="margin-top:4px">Hoje: <b>${hoje}/${jan&&jan.max||0}</b>${prox?` · próximo envio ~${esc(prox)}`:''} · <span class="mu">Seg–sex ${esc(l.semana?.ini||'—')}–${esc(l.semana?.fim||'')} (${l.semana?.max||0}/dia) · Sáb/dom ${l.fds&&l.fds.max?esc(l.fds.ini)+'–'+esc(l.fds.fim)+' ('+l.fds.max+'/dia)':'não envia'}</span></div></div></div>
+      <div class="bar" style="margin-top:8px"><button class="btn g s" data-act="ag-lver" data-id="${esc(l.id)}">${ag.lAbre===l.id?'Ocultar contatos':'Ver contatos'}</button><button class="btn g s" data-act="ag-ledit" data-id="${esc(l.id)}">Editar</button><button class="btn ${l.ativo?'g':''} s" data-act="ag-lonoff" data-id="${esc(l.id)}">${l.ativo?'Pausar':'Retomar'}</button><button class="btn g s" data-act="ag-ldel" data-id="${esc(l.id)}">Excluir</button></div>
+      ${ag.lAbre===l.id?`<div class="agl-c">${it.sort((a,b)=>(+a.ordem||0)-(+b.ordem||0)).map(f=>`<div class="li"><div style="min-width:0"><b>${esc(f.nome)}</b> <span class="sm mu">· ${esc(f.telefone)}${f.nicho?' · '+esc(f.nicho):''}</span><div class="sm ${f.status==='erro'?'':'mu'}" style="${f.status==='erro'?'color:var(--wa)':''}">${f.status==='enviado'?'✓ enviado '+esc(fd(f.enviadoEm)):f.status==='erro'?'⚠ '+esc(f.erro||'erro'):f.status==='pronto'?'na fila':esc(f.status)}</div>${f.status==='pronto'?`<div class="sm mu" style="margin-top:2px">${(f.partes||[]).map(x=>'💬 '+esc(x)).join('<br>')}</div>`:''}</div>${f.status==='pronto'?`<button class="btn g s" data-act="ag-fdel" data-id="${esc(f.id)}">Tirar</button>`:''}</div>`).join('')||'<p class="mu sm">Sem contatos.</p>'}</div>`:''}</div>`}).join(''):'<p class="mu sm">Nenhuma lista ainda. Importe uma planilha (CSV) com nome, telefone e a mensagem.</p>'}</div>`}
+function agLForm(l){l=l||{};const s=l.semana||{ini:'09:00',fim:'18:00',max:20},f=l.fds||{ini:'08:00',fim:'12:00',max:15};
+  abrir(`<h2>${l.id?'Editar lista':'Nova lista de disparo'}</h2><form id="agLF" class="fm">
+  <label class="full">Nome da lista*<input name="nome" value="${esc(l.nome||'')}" placeholder="Ex.: Centro de Campinas – fim de ano" required></label>
+  ${l.id?'':`<label class="full">Planilha CSV* (colunas: nome, telefone, nicho e texto ou parte1/parte2/parte3)<input type="file" name="csv" accept=".csv,text/csv"></label>`}
+  <label class="full">Imagem enviada junto (URL pública, opcional)<input name="imagem" value="${esc(l.imagem||'')}" placeholder="https://…/panfleto.png"></label>
+  <label class="full">Contexto da campanha para o agente (o que o lead recebeu)<textarea name="contexto" style="min-height:70px">${esc(l.contexto||'')}</textarea></label>
+  <label>Seg–sex: início<input name="sIni" type="time" value="${esc(s.ini)}"></label><label>Seg–sex: fim<input name="sFim" type="time" value="${esc(s.fim)}"></label><label>Seg–sex: mensagens/dia<input name="sMax" type="number" min="0" max="40" value="${esc(s.max)}"></label>
+  <label>Sáb/dom: início<input name="fIni" type="time" value="${esc(f.ini)}"></label><label>Sáb/dom: fim<input name="fFim" type="time" value="${esc(f.fim)}"></label><label>Sáb/dom: mensagens/dia (0 = não envia)<input name="fMax" type="number" min="0" max="40" value="${esc(f.max)}"></label>
+  </form><p class="sm mu">Os envios são espalhados ao longo do horário (com variação aleatória) para parecer natural e proteger o número. Telefones fixos sem WhatsApp são pulados sozinhos.</p>
+  <div class="ft"><button class="btn g" data-act="fechar">Cancelar</button><button class="btn" data-act="ag-lsalvar" data-id="${esc(l.id||'')}">${l.id?'Salvar':'Importar e iniciar'}</button></div>`)}
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;if(!a.startsWith('ag-l'))return;
+  try{
+  if(a==='ag-lnova')agLForm();
+  if(a==='ag-ledit')agLForm(ag.listas.find(x=>x.id===id));
+  if(a==='ag-lver'){ag.lAbre=ag.lAbre===id?'':id;render()}
+  if(a==='ag-lonoff'){const l=ag.listas.find(x=>x.id===id);const {id:_,_c,...d}=l;await sbSet('ag_listas',id,{...d,ativo:!l.ativo,concluida:''});await agCarregar();toast(l.ativo?'Lista pausada.':'Lista retomada.')}
+  if(a==='ag-ldel'){if(!confirm('Excluir a lista e os contatos que ainda não foram chamados? (as conversas já iniciadas continuam)'))return;for(const f of ag.fila.filter(x=>x.listaId===id&&x.status!=='enviado'))await agApagar('ag_fila',f.id);await agApagar('ag_listas',id);await agCarregar();toast('Lista excluída.')}
+  if(a==='ag-lsalvar'){const F=$('#agLF');const g=n=>F.querySelector(`[name=${n}]`)?.value.trim()||'';const nome=g('nome');if(!nome){toast('Dê um nome para a lista.');return}
+    const im=g('imagem');if(im&&!/^https:\/\//i.test(im)){toast('A imagem precisa ser um link https://');return}
+    const base={nome,imagem:im,contexto:g('contexto'),semana:{ini:g('sIni')||'09:00',fim:g('sFim')||'18:00',max:Math.max(0,Math.min(40,+g('sMax')||0))},fds:{ini:g('fIni')||'08:00',fim:g('fFim')||'12:00',max:Math.max(0,Math.min(40,+g('fMax')||0))}};
+    if(id){const l=ag.listas.find(x=>x.id===id);const {id:_,_c,...d}=l;await sbSet('ag_listas',id,{...d,...base});fechar();await agCarregar();toast('Lista salva.');return}
+    const arq=F.querySelector('[name=csv]').files[0];if(!arq){toast('Escolha a planilha CSV.');return}
+    const linhas=csvLer(await arq.text());const vistos=new Set(wa.chats.map(c=>String(c.chatId||'').replace(/\D/g,'').slice(-8)));ag.fila.forEach(f=>vistos.add(String(f.telefone||'').replace(/\D/g,'').slice(-8)));
+    const lid='l_'+uid();let n=0,pul=0;el.disabled=true;el.textContent='Importando…';
+    for(const r of linhas){const tel=String(r.telefone||r.whatsapp||r.celular||'').replace(/\D/g,'');const k=tel.slice(-8);const nm=r.nome||r.empresa||'';
+      const partes=[r.parte1,r.parte2,r.parte3].filter(Boolean).length?[r.parte1,r.parte2,r.parte3].filter(Boolean):emPartes(r.texto||r.mensagem||'');
+      if(tel.length<10||!nm||!partes.length||vistos.has(k)){pul++;continue}vistos.add(k);
+      await sbSet('ag_fila','f_'+uid(),{listaId:lid,ordem:n++,nome:nm,telefone:'+'+(tel.startsWith('55')?tel:'55'+tel),nicho:r.nicho||'',endereco:r.endereco||'',obs:r.obs||'',partes,status:'pronto',criado:new Date().toISOString()})}
+    await sbSet('ag_listas',lid,{...base,ativo:true,criado:new Date().toISOString()});fechar();await agCarregar();toast(`${n} contatos importados${pul?` (${pul} sem telefone, repetidos ou já chamados ficaram de fora)`:''}. O disparo começa no próximo horário.`)}
+  }catch(err){toast('Erro: '+(err.message||err))}
+});
 }
 </script>
 </body>
