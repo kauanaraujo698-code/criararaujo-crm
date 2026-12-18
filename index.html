@@ -40,7 +40,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .wamsgs{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:8px}.wahr{font-size:11px;opacity:.6;text-align:right;margin-top:2px}
 .waqr{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}.waqr img{width:260px;height:260px;background:#fff;border-radius:12px;padding:8px}
 .ck2{flex-direction:row!important;align-items:center;gap:8px}.ck2 input{width:auto}
-@media(max-width:760px){.wacx{grid-template-columns:1fr;height:calc(100dvh - 300px);min-height:420px}.wacx.aberto .wal{display:none}.wacx:not(.aberto) .wam{display:none}.wavolta{display:inline-grid}.wacx .chatin{position:static}}
+@media(max-width:760px){.wacx{grid-template-columns:1fr;height:calc(100dvh - 300px - 64px - env(safe-area-inset-bottom));min-height:380px}.wacx.aberto .wal{display:none}.wacx:not(.aberto) .wam{display:none}.wavolta{display:inline-grid}.wacx .chatin{position:static}}
 .wacx{grid-template-columns:300px 1fr 300px}.wad{border-left:1px solid var(--ln);overflow:auto;padding:12px 14px;min-height:0}.wad h4{margin:16px 0 6px;font-size:13px;color:var(--mu);text-transform:uppercase;letter-spacing:.04em}
 .wadh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.wadfecha,.wadbtn{display:none}
 .wadl{display:grid;grid-template-columns:96px 1fr;align-items:center;gap:8px;padding:5px 0}.wadl span{color:var(--mu);font-size:14px}.wadl select,.wadl input{width:100%;padding:6px 8px}
@@ -325,7 +325,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
  .ov-bg{padding:0;align-items:flex-end}
  .md,.md.wide{width:100%;border-radius:18px 18px 0 0;max-height:92vh;overflow-y:auto;padding:18px 16px calc(16px + env(safe-area-inset-bottom));border-bottom:0}
  .md h2{font-size:20px}.md .ft .btn{flex:1}
- .chatbox{max-height:none;min-height:48vh}.chatin{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));background:var(--pn)}
+ .chatbox{max-height:none;min-height:260px;height:calc(100dvh - 470px - env(safe-area-inset-bottom))}.chatin{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));background:var(--pn)}
  .rows .r{grid-template-columns:38px minmax(0,1fr) 96px;font-size:12.5px}
  .prf .fm{grid-template-columns:minmax(0,1fr)}.prf .bar .btn{flex:1 1 100%}
  .mods{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mod span{display:none}
@@ -526,6 +526,13 @@ code.cp{display:inline-block;background:#151517;border:1px solid var(--ln);borde
 }
 .mic{flex:none;align-self:center;font-size:16px;min-width:44px;min-height:40px;width:auto;padding:0 8px;white-space:nowrap}.mic.on{background:#e5484d;color:#fff;animation:micp 1s infinite}@keyframes micp{50%{box-shadow:0 0 0 6px rgba(229,72,77,.25)}}
 .sugs button,.sugs a{height:auto;min-height:32px;white-space:normal;line-height:1.35;padding:7px 12px;text-align:left}
+.bub{overflow-wrap:anywhere;word-break:break-word;min-width:0}.bub p{margin:0 0 8px}.bub p:last-child{margin-bottom:0}.bub ul,.bub ol{margin:4px 0 8px;padding-left:20px}.bub li{margin:2px 0}.bub .mdh{font-weight:700;margin-top:6px}.bub code{background:rgba(255,255,255,.08);padding:1px 5px;border-radius:5px;font-size:.92em}.bub a{color:var(--pri);text-decoration:underline}.msg.user .bub a{color:inherit}
+.bub .mdt{overflow-x:auto;margin:6px 0 10px;max-width:100%}.bub table{border-collapse:collapse;font-size:13px;min-width:100%}.bub th,.bub td{border:1px solid var(--ln);padding:6px 8px;text-align:left;vertical-align:top}.bub th{background:rgba(255,255,255,.05)}
+.bub td:last-child,.bub th:last-child{white-space:nowrap}
+.chatbox>*,.wamsgs>*{flex-shrink:0}
+@media(max-width:700px){#chatForm{flex-wrap:nowrap;gap:6px;padding:10px;position:static}#chatForm textarea{flex:1;min-width:0;min-height:44px;max-height:110px}#chatForm .btn{flex:none;padding:0 12px;min-height:44px}#chatForm .mic{min-width:40px;padding:0 6px}}
+.wabt p{margin:0 0 4px}.wabt p:last-of-type{margin-bottom:0;display:inline}.wabt ul,.wabt ol{margin:2px 0 4px;padding-left:18px}.wabt a{color:inherit;text-decoration:underline}.wabt{overflow-wrap:anywhere}
+@media(max-width:760px){.wacx{height:calc(100dvh - 290px - env(safe-area-inset-bottom))!important;min-height:360px!important}.wacomp{gap:5px!important;padding:8px!important}.wacomp [data-act=wa-fu]{font-size:0!important;width:40px;min-width:40px;padding:0!important;display:inline-grid;place-items:center}.wacomp [data-act=wa-fu]::before{content:'✨';font-size:17px}.wacomp .btn[type=submit]{padding:0 14px}}
 </style>
 <div class="ov-bg" id="ov"><div class="md" id="md" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="tbtn" hidden>Desfazer</button></div>
@@ -1135,7 +1142,19 @@ async function iaChamar(messages,{system='',web=false,max=4000,formato='',tarefa
   return (j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
 }
 function lerJSON(t){t=String(t||'').trim().replace(/^```(?:json)?/i,'').replace(/```\s*$/,'').trim();try{return JSON.parse(t)}catch(e){}const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a>=0&&b>a){try{return JSON.parse(t.slice(a,b+1))}catch(e){}}return null}
-const md=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>');
+function md(s){
+  const inl=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g,'$1<i>$2</i>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>').replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g,'$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+  const L=String(s||'').replace(/\r/g,'').split('\n');let h='',i=0;
+  while(i<L.length){const l=L[i];
+    if(/^\s*\|.*\|\s*$/.test(l)&&i+1<L.length&&/^\s*\|?\s*:?-{2,}/.test(L[i+1])){const cel=x=>x.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim());const cab=cel(l);i+=2;const rows=[];while(i<L.length&&/^\s*\|.*\|\s*$/.test(L[i])){rows.push(cel(L[i]));i++}
+      h+=`<div class="mdt"><table><thead><tr>${cab.map(c=>`<th>${inl(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${inl(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;continue}
+    if(/^\s*([-*•]|\d+[.)])\s+/.test(l)){const ord=/^\s*\d/.test(l);const it=[];while(i<L.length&&/^\s*([-*•]|\d+[.)])\s+/.test(L[i])){it.push(L[i].replace(/^\s*([-*•]|\d+[.)])\s+/,''));i++}
+      h+=`<${ord?'ol':'ul'}>${it.map(x=>`<li>${inl(x)}</li>`).join('')}</${ord?'ol':'ul'}>`;continue}
+    const m=l.match(/^\s*#{1,4}\s+(.*)/);if(m){h+=`<p class="mdh">${inl(m[1])}</p>`;i++;continue}
+    if(!l.trim()){i++;continue}
+    const par=[];while(i<L.length&&L[i].trim()&&!/^\s*([-*•]|\d+[.)])\s+/.test(L[i])&&!/^\s*#{1,4}\s/.test(L[i])&&!(/^\s*\|.*\|\s*$/.test(L[i])&&i+1<L.length&&/^\s*\|?\s*:?-{2,}/.test(L[i+1]))){par.push(inl(L[i]));i++}
+    h+=`<p>${par.join('<br>')}</p>`}
+  return h}
 const avisoIA=()=>iaOk()?'':`<div class="empty" style="text-align:left"><b style="color:var(--ink)">A IA ainda não está ligada.</b><br>${window.claude?'Recarregue a página e aceite o pedido de permissão para usar o Claude.':'Entre na sua conta do CRM para usar a IA gratuita.'}</div>`;
 
 /* Tendências */
@@ -1290,6 +1309,7 @@ async function enviarIA(txt){
   chatBusy=false;salvarChat();render();rolarChat();
 }
 function rolarChat(){setTimeout(()=>{const b=$('#chatBox');if(b)b.scrollTop=b.scrollHeight},30)}
+window.addEventListener('hashchange',()=>{if(location.hash==='#ia')setTimeout(rolarChat,60)});setTimeout(()=>{if(location.hash==='#ia')rolarChat()},800);
 const SUGS=['Cadastre o cliente Padaria Sol, responsável João Lima, telefone (19) 99999-0000','Gere um contrato de social media para a Marina Duarte com gestão de 1500 por mês','Quais pagamentos estão atrasados?','Lance 3 parcelas de 800 para o Ricardo, começando dia 10','Prepare o relatório deste mês de todos os clientes','Pesquise tendências para o nicho de barbearias no Instagram'];
 function vIA(){
   const abasIA=`<div class="tabs" style="margin-top:0;margin-bottom:12px"><button class="${CIA.aba!=='central'?'on':''}" data-act="cia-aba" data-k="assistente">💬 Assistente</button><button class="${CIA.aba==='central'?'on':''}" data-act="cia-aba" data-k="central">🧠 Central de IA</button></div>`;
@@ -1801,7 +1821,8 @@ function vWhatsApp(){
   const at=wa.chats.find(c=>c.chatId===wa.atual);
   const topo=`<div class="hd"><div><h2>WhatsApp</h2><p>${conectado?`Conectado${wa.me?' como '+esc(wa.me.pushName||String(wa.me.id||'').split('@')[0]):''}. Só entram no CRM as conversas que você escolher.`:'Conecte o seu WhatsApp lendo o QR code.'}</p></div><div class="bar">${conectado?`<span class="sm mu" id="waImp"></span><button class="btn g" data-act="wa-importar">Puxar conversas antigas</button><button class="btn g" data-act="wa-sair">Desconectar</button>`:'<button class="btn" data-act="wa-conectar">Conectar</button>'}</div></div>`;
   if(!conectado)return topo+`<div class="pn waqr"><div>${wa.qr?`<img src="${esc(wa.qr)}" alt="QR code do WhatsApp">`:`<div class="empty" style="width:260px;height:260px;display:grid;place-items:center">${wa.status==='SCAN_QR_CODE'?'Carregando QR code…':wa.status==='STARTING'?'Iniciando…':'Clique em Conectar'}</div>`}</div><div><h3>Como conectar</h3><ol><li>Clique em <b>Conectar</b>.</li><li>No celular, abra o WhatsApp → <b>Aparelhos conectados</b> → <b>Conectar um aparelho</b>.</li><li>Aponte a câmera para o QR code.</li></ol><p class="sm mu">Status: ${esc(wa.status||'—')}. ${esc(wa.erro||'')}</p><p class="sm" style="color:var(--wa)">Conexão por QR code não é oficial do WhatsApp e pode levar ao bloqueio do número. Evite disparos em massa.</p></div></div>`;
-  return topo+`<div class="wacx ${wa.atual?'aberto':''} ${wa.det?'det':''}"><aside class="wal">
+  if(wa.atual&&!at&&wa.chats.length)wa.atual=null;
+  return topo+`<div class="wacx ${wa.atual&&at?'aberto':''} ${wa.det?'det':''}"><aside class="wal">
     <input id="waBusca" data-keep placeholder="Buscar conversa" value="${esc(wa.busca)}">
     ${tags.length?`<div class="watags"><button class="tag${!wa.tag?' pri':''}" data-act="wa-tag" data-t="">Todas</button>${tags.map(t=>`<button class="tag${wa.tag===t?' pri':''}" data-act="wa-tag" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>`:''}
     <div class="walist">${L.length?L.map(c=>`<button class="wac${c.chatId===wa.atual?' on':''}${c.naoLidas?' nl':''}" data-act="wa-abrir" data-id="${esc(c.chatId)}">${waAv(c)}<div class="wacb"><div class="wan"><b>${esc(waNome(c))}${waQuente(c)?' <em class="hot" title="Lead quente">🔥</em>':''}</b><span>${esc(hora(c.ultimaEm))}</span></div><div class="wau"><span>${c.ultimaDe==='eu'?'Você: ':''}${esc(String(c.ultima||'').slice(0,60))}</span>${c.naoLidas?`<i>${c.naoLidas}</i>`:''}</div>${(c.etiquetas||[]).length?`<div class="wat">${c.etiquetas.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}</div></button>`).join(''):'<p class="mu sm" style="padding:10px">Nenhuma conversa ainda. Quando alguém mandar mensagem, ela aparece aqui.</p>'}</div>
