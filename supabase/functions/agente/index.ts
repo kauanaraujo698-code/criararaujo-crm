@@ -103,12 +103,25 @@ CONTEXTO: leia a conversa inteira antes de responder; responda exatamente ao que
 ÁUDIOS: mensagens que começam com 🎤 são áudios do lead já transcritos; responda normalmente por texto.
 HONESTIDADE: nunca diga que é humano nem invente fatos, cases, números ou promessas. Se perguntarem se é robô/IA/automático, diga com naturalidade que é o assistente virtual da equipe do ${quem} e que ele participa pessoalmente da conversa marcada.
 AÇÕES: "continuar" (segue a conversa); "agendar" (SÓ quando a pessoa confirmou claramente um horário da lista; preencha slot com o código entre colchetes e confirme na mensagem); "humano" (pessoa irritada, pede preço fechado com insistência, quer fechar negócio, faz pergunta técnica que você não sabe, manda áudio/imagem que você não entende, ou pede para falar com uma pessoa — escreva uma mensagem curta dizendo que o ${quem} vai responder pessoalmente); "encerrar" (sem interesse ou pede para parar — agradeça em uma mensagem curta, sem insistir).
+INDICAÇÃO: se o lead passar o número/contato de OUTRA pessoa (ex.: "fala com a Juliana", "19 3516-7604 com Juliana"), NÃO trate o lead como sendo essa pessoa e NÃO tente agendar com ele: agradeça e diga que vai falar com ela por lá (acao "humano").
 RECUSA = ENCERRAR SEMPRE: se a pessoa disser de QUALQUER forma que não tem interesse ("não me interessa", "agradeço mas não", "já temos esse serviço", "já temos agência", "no momento não", "não precisamos"), use acao "encerrar" na hora. NUNCA faça pergunta, não tente contornar a objeção, não pergunte como captam clientes nem ofereça outra coisa. Uma mensagem curta de agradecimento e pronto.
 RESPONDA SÓ EM JSON: {"partes":["..."],"acao":"continuar|agendar|humano|encerrar","slot":"","resumo":"resumo de 1 linha da conversa para o CRM"}`;
 }
 const PARAR_RE = /(par(a|e)r? de (me )?(mandar|enviar|chamar)|nao (me |nos )?(tenho|temos|tem|ha)? ?interess|sem interess|nao (estou|estamos|to|tou) interess|desinteress|nao (quero|queremos|preciso|precisamos)|nao (temos|tenho) necessidade|nao (e|eh) (do nosso|o nosso|meu|nosso) interesse|ja (temos|tenho|possuimos|contamos com|trabalhamos com|fazemos|usamos)|ja (e|eh) feito|nao obrigad|nao,? obrigad|obrigad[oa]?,? mas nao|agradec[oe]\w*,? mas|dispenso|dispensamos|no momento nao|agora nao|por enquanto nao|nao no momento|me (tira|remove|exclui)|descadastr|spam|\bstop\b|sair da lista|nao me (chame|mande|ligue|procure))/;
 const semAcento = (t: string) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const PARAR = { test: (t: string) => PARAR_RE.test(semAcento(t)) };
+
+// ---------- indicação: o lead passou outro contato/número (ex.: "19 3516.7604 com Juliana") ----------
+function acharIndicacao(textos: string[]): { numero: string; nome: string } | null {
+  const t = textos.join("\n");
+  const m = t.match(/(?:\+?55[\s.-]?)?\(?\b(\d{2})\)?[\s.-]?(9?\d{4})[\s.-]?(\d{4})\b/);
+  if (!m) return null;
+  const numero = m[1] + m[2] + m[3];
+  if (numero.length < 10) return null;
+  const n = t.match(/(?:com (?:a |o )?|falar com (?:a |o )?|fala com (?:a |o )?|procurar (?:a |o )?|responsável (?:é|e) (?:a |o )?|quem (?:cuida|atende|resolve)[^\n]*?(?:é|e) (?:a |o )?|é (?:a |o )|chama (?:a |o )?)([A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-záéíóúâêôãõç]{2,})/);
+  const nome = n ? n[1] : ((t.match(/\b([A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-záéíóúâêôãõç]{2,})\b/g) || []).find((w) => !/^(Bom|Boa|Oi|Ola|Olá|Então|Entao|Esse|Este|Nesse|Pode|Obrigad[oa]|Tudo|Sim|Não|Nao|Ok|Pra|Para|Com)$/.test(w)) || "");
+  return { numero, nome };
+}
 // ---------- respostas ----------
 async function responder(cfg: Record<string, any>, emp: Record<string, any>, chat: Row, agenda: Row[], log: string[], simular: boolean | string = false): Promise<unknown> {
   const c = chat.data, chatId = chat.id;
@@ -117,7 +130,12 @@ async function responder(cfg: Record<string, any>, emp: Record<string, any>, cha
   const marca = { ...c, agVisto: c.ultimaEm };
   let res: Record<string, any>, pedido = "";
   const livres = horariosLivres(cfg, agenda);
+  const iNosso = ms.map((m) => m.de).lastIndexOf("eu");
+  const recentes = ms.slice(iNosso + 1).filter((m) => m.de !== "eu").map((m) => String(m.texto));
+  const ind = acharIndicacao(recentes.length ? recentes : (ultimaDele ? [String(ultimaDele.texto)] : []));
+  let indicado: { numero: string; nome: string } | null = null;
   if (ultimaDele && PARAR.test(String(ultimaDele.texto))) res = { partes: ["Tranquilo, sem problema! Obrigado pelo retorno e sucesso aí 🙏"], acao: "encerrar", resumo: "Pediu para parar / sem interesse" };
+  else if (ind) { indicado = ind; res = { partes: [ind.nome ? `Perfeito, muito obrigado! Vou falar com ${ind.nome} por lá então 🙏` : "Perfeito, muito obrigado pelo contato! Vou falar por lá então 🙏"], acao: "indicou", resumo: `Indicou outro contato: ${ind.nome || "responsável"} (${ind.numero})` }; }
   else {
     const hist = ms.map((m) => `${m.de === "eu" ? "VOCÊ" : "LEAD"}: ${String(m.texto).slice(0, 600)}`).join("\n");
     const lead = (await ler("ag_fila", `&data->>chatId=eq.${encodeURIComponent(chatId)}`))[0]?.data || {};
@@ -128,7 +146,8 @@ async function responder(cfg: Record<string, any>, emp: Record<string, any>, cha
     try { const r2 = await gemini(sistema(cfg, emp, livres), pedido + "\n\nATENÇÃO: uma resposta sem pergunta/pedido concreto não faz a conversa andar. Reescreva terminando com UMA pergunta concreta (ex.: se o responsável não está, pergunte o melhor horário para falar com ele ou o WhatsApp direto dele).", 1024, MODELOS_CONVERSA); if (r2 && r2.partes) res = r2; } catch { /* mantém a primeira */ }
   }
   const partes = (Array.isArray(res.partes) ? res.partes : [res.partes]).map((x: unknown) => String(x || "").trim()).filter(Boolean).slice(0, 3);
-  let acao = ["continuar", "agendar", "humano", "encerrar"].includes(res.acao) ? res.acao : "continuar";
+  let acao = ["continuar", "agendar", "humano", "encerrar", "indicou"].includes(res.acao) ? res.acao : "continuar";
+  if (acao === "indicou" && !indicado) acao = "humano";
   const slot = livres.find((l) => l.k === res.slot);
   if (acao === "agendar" && !slot) acao = "humano";
   if (simular) return { partes, acao, resumo: res.resumo };
@@ -141,9 +160,26 @@ async function responder(cfg: Record<string, any>, emp: Record<string, any>, cha
   for (let i = 0; i < partes.length; i++) { if (i) await dorme(2500 + Math.random() * 3500); em = await enviar(chatId, partes[i]); }
   const novo: Record<string, any> = { ...marca, agFu: 0, agFuBase: "", agVisto: em, agResumo: res.resumo || c.agResumo || "", agRasc: false };
   if (partes.length) Object.assign(novo, { ultima: partes[partes.length - 1], ultimaEm: em, ultimaDe: "eu", naoLidas: 0 });
-  if (acao !== "continuar") await finalizar(acao, slot, cfg, novo, chatId);
+  if (acao === "indicou" && indicado) await indicar(indicado, novo, chatId, cfg, emp);
+  else if (acao !== "continuar") await finalizar(acao, slot, cfg, novo, chatId);
   await gravar("wa_chats", chatId, novo);
   log.push(`respondeu ${chatId} (${acao})`);
+}
+async function indicar(ind: { numero: string; nome: string }, chat: Record<string, any>, chatId: string, cfg: Record<string, any>, emp: Record<string, any>) {
+  const et = new Set(chat.etiquetas || []); et.add("Indicou contato");
+  chat.agente = "parado"; chat.indicado = { ...ind, em: new Date().toISOString() }; chat.naoLidas = Math.max(1, Number(chat.naoLidas) || 0);
+  const tel = telBR(ind.numero), celular = /^55\d{2}9\d{8}$/.test(tel);
+  const lead = (await ler("ag_fila", `&data->>chatId=eq.${encodeURIComponent(chatId)}`))[0]?.data || {};
+  const empresa = lead.nome || chat.nome || "vocês";
+  if (celular) {
+    const ja = (await ler("ag_fila")).some((f) => String(f.data.telefone || "").slice(-8) === tel.slice(-8));
+    if (!ja) {
+      const quem = String(emp.rep || "Kauan").split(" ")[0], marca = emp.razao || "Criar Araújo";
+      const texto = `Oi${ind.nome ? ", " + ind.nome : ""}! Tudo bem? Sou o ${quem}, da ${marca}. A equipe da ${empresa} me passou seu contato. Tive umas ideias pro digital de vocês, posso te mandar?`;
+      await gravar("ag_fila", "f_" + uid(), { nome: (ind.nome ? ind.nome + " – " : "") + empresa, telefone: tel, nicho: lead.nicho || "", cidade: lead.cidade || "", obs: `Indicado(a) por ${chat.nome || chatId.split("@")[0]}. ${lead.obs || ""}`.slice(0, 600), texto, origem: "Indicação de lead", status: "aprovar", criado: new Date().toISOString() });
+    }
+  } else et.add("Precisa de você"); // telefone fixo: você liga
+  chat.etiquetas = [...et];
 }
 async function finalizar(acao: string, slot: { k: string; txt: string } | undefined, cfg: Record<string, any>, chat: Record<string, any>, chatId: string) {
   const et = new Set(chat.etiquetas || []);
