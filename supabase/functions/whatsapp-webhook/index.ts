@@ -52,7 +52,11 @@ function textoDe(p: Record<string, any>): string {
   if (m.stickerMessage) return "[figurinha]";
   if (m.documentMessage) return "[documento]";
   if (m.locationMessage) return "[localização]";
-  if (m.contactMessage) return "[contato]";
+  const cards = [m.contactMessage, ...((m.contactsArrayMessage?.contacts) || [])].filter(Boolean).map((c: any) => String(c.vcard || "")).concat((p.vCards || []).map((v: unknown) => String(v)));
+  if (cards.length || m.contactMessage) {
+    const itens = cards.map((v) => { const nome = (v.match(/\nFN:([^\n\r]+)/) || [])[1] || ""; const tel = (v.match(/waid=(\d+)/) || [])[1] || ((v.match(/TEL[^:]*:([+\d\s().-]+)/) || [])[1] || "").replace(/\D/g, ""); return [nome.trim(), tel].filter(Boolean).join(" – "); }).filter(Boolean);
+    return "[contato] " + (itens.join("; ") || "cartão de contato");
+  }
   return p.hasMedia ? "[mídia]" : "";
 }
 // Áudio recebido → texto (Gemini). Precisa do arquivo de mídia que o WAHA disponibiliza em payload.media.url.
@@ -105,12 +109,19 @@ Deno.serve(async (req) => {
     if (!texto) return ok(); // reações, edições e avisos do sistema
     const em = new Date((Number(p.timestamp) || Date.now() / 1000) * 1000).toISOString();
     let repetida = false;
+    if (fromMe && texto) await new Promise((r) => setTimeout(r, 4000)); // dá tempo do CRM/agente registrar a própria mensagem
     if (fromMe && texto) {
       // Mensagem enviada pelo CRM já foi registrada por ele: não duplica.
       const q = `${SB}/rest/v1/registros?select=id&user_id=eq.${user}&col=eq.wa_msgs&data->>chatId=eq.${encodeURIComponent(chatId)}&data->>de=eq.eu&data->>texto=eq.${encodeURIComponent(texto)}&data->>em=gte.${encodeURIComponent(new Date(Date.now() - 120000).toISOString())}&limit=1`;
       const r = await fetch(q, { headers: H });
       repetida = r.ok && ((await r.json()) as unknown[]).length > 0;
     }
+    const chave0 = String(p.id || "").split("_").pop() || "";
+    if (fromMe && !repetida && chave0.length >= 8) {
+      const r2 = await fetch(`${SB}/rest/v1/registros?select=id&user_id=eq.${user}&col=eq.wa_msgs&id=like.*${encodeURIComponent(chave0)}&limit=1`, { headers: H });
+      repetida = r2.ok && ((await r2.json()) as unknown[]).length > 0;
+    }
+    const manual = fromMe && !repetida; // você escreveu direto do celular
     // id padronizado (mesma chave usada pelo CRM/agente ao enviar): evita a mesma mensagem duas vezes quando o eco vem com @lid
     const chave = String(p.id || "").split("_").pop() || "";
     const idMsg = chave && chave.length >= 8 ? `${fromMe ? "true" : "false"}_${chatId}_${chave}` : String(p.id || uid());
@@ -122,6 +133,11 @@ Deno.serve(async (req) => {
     chat.ultima = texto; chat.ultimaEm = em; chat.ultimaDe = fromMe ? "eu" : "contato";
     chat.naoLidas = fromMe ? 0 : (Number(chat.naoLidas) || 0) + 1;
     if (!fromMe) { chat.agFu = 0; chat.agFuBase = ""; } // lead respondeu: zera o ciclo de follow-ups do agente
+    // você assumiu a conversa pelo celular: o agente para de responder e de fazer follow-up nesse contato
+    if (manual && atual && ["ativo", "humano"].includes(String(atual.agente || ""))) {
+      chat.agente = "pausado"; chat.agManual = em; chat.agFu = 3;
+      chat.etiquetas = [...new Set([...((chat.etiquetas as string[]) || []), "Você assumiu"])];
+    }
     if (!atual && numero) {
       // Só vincula a um cliente que JÁ existe com o mesmo telefone. Nunca cria cliente nem cartão sozinho.
       const fim = String(numero).slice(-8);
