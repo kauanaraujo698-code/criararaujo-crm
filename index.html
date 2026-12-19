@@ -4165,7 +4165,9 @@ async function waGravar(){if(!navigator.mediaDevices?.getUserMedia||!window.Medi
   rec.start(500);wa.grav=true;render()}
 function waGravFim(enviar){if(!waRec)return;const R=waRec;waRec=null;clearInterval(R.tm);wa.grav=false;
   R.rec.onstop=()=>{R.st.getTracks().forEach(t=>t.stop());if(!enviar){render();return}const blob=new Blob(R.partes,{type:R.mime.split(';')[0]});if(Date.now()-R.t0<800||blob.size<1500){toast('Áudio muito curto.');render();return}
-    const ext=R.mime.includes('ogg')?'ogg':R.mime.includes('mp4')?'m4a':'webm';waEnviarMidia(blob,'audio.'+ext,'audio','')};
+    (async()=>{let b2=blob,nome='audio.'+(R.mime.includes('ogg')?'ogg':R.mime.includes('mp4')?'m4a':'webm');
+      if(R.mime.includes('webm')){try{b2=webmParaOgg(await blob.arrayBuffer());nome='audio.ogg'}catch(e){console.warn('remux',e)}}
+      waEnviarMidia(b2,nome,'audio','')})()};
   try{R.rec.stop()}catch{R.st.getTracks().forEach(t=>t.stop());render()}}
 document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
   if(a==='wa-anexo'){$('#waArq')?.click()}
@@ -4186,6 +4188,30 @@ document.addEventListener('change',e=>{if(e.target.id==='waArq'){const f=e.targe
 document.addEventListener('paste',e=>{if(e.target.id!=='waTxt'||!wa.atual)return;const it=[...(e.clipboardData?.items||[])].find(x=>x.kind==='file');if(!it)return;const f=it.getAsFile();if(f){e.preventDefault();waPrevia(f)}});
 document.addEventListener('click',e=>{if(!e.target.closest('.wareacp,[data-act=wa-reagir]'))document.querySelectorAll('.wareacp').forEach(x=>x.remove())},true);
 document.addEventListener('click',e=>{if(!matchMedia('(hover:none)').matches)return;const t=e.target.closest('.wab .wabt');if(!t||e.target.closest('a,audio,video,img,button'))return;const b=t.closest('.wab');const on=b.classList.contains('sel');document.querySelectorAll('.wab.sel').forEach(x=>x.classList.remove('sel'));if(!on)b.classList.add('sel')});
+
+/* WebM (Opus) → Ogg Opus, sem recodificar: o WhatsApp só mostra como áudio de voz se for Ogg/Opus */
+function webmParaOgg(buf){const d=new Uint8Array(buf);let p=0;
+  const vint=(keep)=>{const b=d[p];let n=1,m=0x80;while(n<=8&&!(b&m)){m>>=1;n++}let v=keep?b:(b&(m-1));for(let i=1;i<n;i++)v=v*256+d[p+i];p+=n;return {v,n,unk:!keep&&v===Math.pow(2,7*n)-1}};
+  const MESTRES=new Set([0x18538067,0x1654AE6B,0xAE,0x1F43B675,0xA0]);let head=null;const pk=[];
+  while(p<d.length){const id=vint(true).v;const sz=vint(false);const ini=p;
+    if(MESTRES.has(id))continue; // entra no elemento
+    const fim=sz.unk?d.length:Math.min(d.length,ini+sz.v);
+    if(id===0x63A2)head=d.slice(ini,fim);
+    else if(id===0xA3||id===0xA1){p=ini;vint(false);p+=3;pk.push(d.slice(p,fim))}
+    p=fim}
+  if(!head||!pk.length)throw new Error('áudio inválido');
+  const T=new Uint32Array(256);for(let i=0;i<256;i++){let r=i<<24;for(let j=0;j<8;j++)r=r&0x80000000?(r<<1)^0x04C11DB7:r<<1;T[i]=r>>>0}
+  const crc=a=>{let c=0;for(let i=0;i<a.length;i++)c=((c<<8)^T[((c>>>24)^a[i])&255])>>>0;return c};
+  const serial=(Math.random()*0xffffffff)>>>0;let seq=0;const out=[];
+  const pagina=(dados,gran,flag)=>{const seg=[];for(const x of dados){let n=x.length;while(n>=255){seg.push(255);n-=255}seg.push(n)}
+    const h=new Uint8Array(27+seg.length);h.set([79,103,103,83,0,flag]);const dv=new DataView(h.buffer);dv.setUint32(6,gran%4294967296,true);dv.setUint32(10,Math.floor(gran/4294967296),true);dv.setUint32(14,serial,true);dv.setUint32(18,seq++,true);h[26]=seg.length;h.set(seg,27);
+    const tot=new Uint8Array(h.length+dados.reduce((t,x)=>t+x.length,0));tot.set(h);let o=h.length;for(const x of dados){tot.set(x,o);o+=x.length}new DataView(tot.buffer).setUint32(22,crc(tot),true);out.push(tot)};
+  pagina([head],0,2);const tags=new TextEncoder().encode('OpusTags');const tg=new Uint8Array(8+4+3+4);tg.set(tags);tg.set([3,0,0,0,67,82,77],8);pagina([tg],0,0);
+  const amostras=x=>{const c=x[0]>>3;const ms=c<12?[10,20,40,60][c%4]:c<16?[10,20][c%2]:[2.5,5,10,20][c%4];const f=(x[0]&3)===0?1:(x[0]&3)<3?2:(x[1]&63);return ms*48*f};
+  const pre=head.length>=12?(head[10]|head[11]<<8):0;let gran=0,grupo=[],tam=0;
+  pk.forEach((x,i)=>{grupo.push(x);tam+=Math.ceil((x.length+1)/255);gran+=amostras(x);if(grupo.length>=40||tam>200||i===pk.length-1){pagina(grupo,Math.max(0,gran),i===pk.length-1?4:0);grupo=[];tam=0}});
+  return new Blob(out,{type:'audio/ogg; codecs=opus'})}
+
 }
 </script>
 </body>
