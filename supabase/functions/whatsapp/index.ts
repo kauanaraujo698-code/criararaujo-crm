@@ -68,9 +68,10 @@ Deno.serve(async (req) => {
       if (legenda && tipo !== "audio" && tipo !== "figurinha") base.caption = String(legenda).slice(0, 1000);
       let r = await waha(rota, { method: "POST", body: JSON.stringify(base) });
       if (!r.ok && tipo === "figurinha") r = await waha("/api/sendImage", { method: "POST", body: JSON.stringify({ ...base, file: { ...file, mimetype: file.mimetype || "image/webp" } }) });
-      if (!r.ok && tipo === "audio") r = await waha("/api/sendFile", { method: "POST", body: JSON.stringify({ session: SESSAO, chatId, file }) });
+      const erro1 = r.ok ? "" : JSON.stringify(r.j).slice(0, 300);
+      if (!r.ok && tipo === "audio" && !corpo.semArquivo) r = await waha("/api/sendFile", { method: "POST", body: JSON.stringify({ session: SESSAO, chatId, file }) });
       if (!r.ok) return json({ error: "Não foi possível enviar: " + JSON.stringify(r.j).slice(0, 200) }, 502);
-      return json({ ok: true, id: idDe((r.j as Record<string, any>) || {}) });
+      return json({ ok: true, id: idDe((r.j as Record<string, any>) || {}), ...(erro1 ? { aviso: "enviado como arquivo", erro1 } : {}) });
     }
     if (acao === "reagir") {
       const { messageId, emoji } = corpo;
