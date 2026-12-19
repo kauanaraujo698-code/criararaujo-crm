@@ -17,6 +17,35 @@ async function hmac(chave: string, msg: string) {
   const s = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(msg));
   return [...new Uint8Array(s)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+// baixa a mídia do WAHA e guarda no Storage (bucket wa-midia, pasta do usuário) para mostrar no CRM
+function tipoMidia(p: Record<string, any>, texto: string): string {
+  const d = p._data || {}; let m = d.message || d.Message || {};
+  if (m.ephemeralMessage?.message) m = m.ephemeralMessage.message; if (m.viewOnceMessage?.message) m = m.viewOnceMessage.message;
+  const mime = String(p.media?.mimetype || "");
+  if (m.stickerMessage || texto === "[figurinha]" || mime === "image/webp") return "figurinha";
+  if (m.audioMessage || mime.startsWith("audio/") || texto.startsWith("🎤")) return "audio";
+  if (m.imageMessage || mime.startsWith("image/")) return "imagem";
+  if (m.videoMessage || mime.startsWith("video/")) return "video";
+  return "documento";
+}
+async function guardarMidia(user: string, chatId: string, idMsg: string, p: Record<string, any>, texto: string) {
+  const url = p.media?.url; if (!url) return null;
+  try {
+    const base = (Deno.env.get("WAHA_URL") || "").replace(/\/+$/, "");
+    const u = /^https?:/.test(url) ? url.replace(/^https?:\/\/[^/]+/, base || "$&") : base + url;
+    const r = await fetch(u, { headers: { "X-Api-Key": Deno.env.get("WAHA_API_KEY") || "" }, signal: AbortSignal.timeout(25000) });
+    if (!r.ok) return null;
+    const buf = new Uint8Array(await r.arrayBuffer()); if (!buf.length || buf.length > 16e6) return null;
+    const mime = String(p.media?.mimetype || r.headers.get("content-type") || "application/octet-stream").split(";")[0];
+    const tipo = tipoMidia(p, texto);
+    const nomeOrig = String(p.media?.filename || p._data?.message?.documentMessage?.fileName || "");
+    const ext = (nomeOrig.match(/\.([a-z0-9]{2,5})$/i) || [])[1] || (mime.split("/")[1] || "bin").replace("jpeg", "jpg").replace(/[^a-z0-9].*$/, "");
+    const path = `${user}/${chatId.replace(/[^0-9a-z._-]/gi, "_")}/${idMsg.replace(/[^0-9a-zA-Z_-]/g, "").slice(-40)}.${ext}`;
+    const up = await fetch(`${SB}/storage/v1/object/wa-midia/${path.split("/").map(encodeURIComponent).join("/")}`, { method: "POST", headers: { ...H, "Content-Type": mime, "x-upsert": "true" }, body: buf });
+    if (!up.ok) { console.error("upload mídia", up.status, await up.text()); return null; }
+    return { path, mime, tipo, nome: nomeOrig, tam: buf.length };
+  } catch (e) { console.error("mídia", (e as Error).message); return null; }
+}
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 async function ler(user: string, col: string, id?: string) {
   const q = `${SB}/rest/v1/registros?select=id,data&user_id=eq.${user}&col=eq.${col}` + (id ? `&id=eq.${encodeURIComponent(id)}` : "");
@@ -125,7 +154,10 @@ Deno.serve(async (req) => {
     // id padronizado (mesma chave usada pelo CRM/agente ao enviar): evita a mesma mensagem duas vezes quando o eco vem com @lid
     const chave = String(p.id || "").split("_").pop() || "";
     const idMsg = chave && chave.length >= 8 ? `${fromMe ? "true" : "false"}_${chatId}_${chave}` : String(p.id || uid());
-    if (!repetida) await gravar(user, "wa_msgs", idMsg, { chatId, de: fromMe ? "eu" : "contato", texto, em, midia: !!p.hasMedia }, true);
+    const midia = !repetida && p.hasMedia ? await guardarMidia(user, chatId, idMsg, p, texto) : null;
+    const rt = p.replyTo || p._data?.message?.extendedTextMessage?.contextInfo || null;
+    const cita = rt && (rt.body || rt.quotedMessage) ? { id: String(rt.id || rt.stanzaId || ""), texto: String(rt.body || rt.quotedMessage?.conversation || rt.quotedMessage?.extendedTextMessage?.text || "[mídia]").slice(0, 200) } : null;
+    if (!repetida) await gravar(user, "wa_msgs", idMsg, { chatId, de: fromMe ? "eu" : "contato", texto, em, midia: midia || !!p.hasMedia, ...(cita ? { cita } : {}) }, true);
     const atual = (await ler(user, "wa_chats", chatId))[0]?.data;
     const chat: Record<string, unknown> = atual ? { ...atual } : { chatId, nome: nomeContato || numero || chatId, numero, etiquetas: [], naoLidas: 0, criado: em };
     if (nomeContato && (!atual || !atual.nomeEditado)) chat.nome = nomeContato;

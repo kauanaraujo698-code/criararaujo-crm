@@ -363,6 +363,19 @@ async function followUps(cfg: Record<string, any>, emp: Record<string, any>, log
   await gravar("ag_estado", "estado", est);
 }
 // ---------- primeiro contato ----------
+// apaga do Storage as mídias do WhatsApp com mais de 60 dias (1x por dia)
+async function limparMidiaAntiga() {
+  const { dia } = agoraBR();
+  const est = (await ler("ag_estado", "&id=eq.limpeza"))[0]?.data || {};
+  if (est.dia === dia) return;
+  await gravar("ag_estado", "limpeza", { dia, em: new Date().toISOString() });
+  const SBU = Deno.env.get("SUPABASE_URL")!;
+  let SRK = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || ""; try { const nv = Object.values(JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}")).find((x) => typeof x === "string" && x); if (nv) SRK = String(nv); } catch { /* */ }
+  const HH: Record<string, string> = { apikey: SRK, "Content-Type": "application/json", ...(SRK.startsWith("sb_") ? {} : { Authorization: "Bearer " + SRK }) };
+  const r = await fetch(`${SBU}/rest/v1/rpc/wa_midia_antigas`, { method: "POST", headers: HH, body: JSON.stringify({ dias: 60, lim: 500 }) });
+  const nomes = r.ok ? ((await r.json()) as { nome: string }[]).map((x) => x.nome) : [];
+  if (nomes.length) await fetch(`${SBU}/storage/v1/object/wa-midia`, { method: "DELETE", headers: HH, body: JSON.stringify({ prefixes: nomes }) });
+}
 // ---------- LISTAS DE DISPARO ----------
 // ag_listas: { nome, ativo, imagem, semana:{ini,fim,max}, fds:{ini,fim,max}, contexto }
 // ag_fila (itens da lista): { listaId, ordem, nome, telefone, nicho, partes:[até 3], status: pronto|enviado|erro|cancelado }
@@ -619,6 +632,7 @@ Deno.serve(async (req) => {
     }
     if (!cfg.ativo) return json({ ok: true, log: ["agente desligado"] });
     const J = janelaAgente(cfg);
+    try { await limparMidiaAntiga(); } catch (e) { console.error("limpeza mídia", (e as Error).message); }
     if (corpo.acao === "testeImagem") { await avisarDono("🧪 Teste do disparo: a imagem da lista vai chegar logo abaixo."); const cfgRow2 = (await ler("config"))[0]?.data || {}; let n = String(cfgRow2.zap?.numero || "").replace(/\D/g, ""); if (!n.startsWith("55")) n = "55" + n; const ex = await waha(`/api/contacts/check-exists?phone=${n}&session=${SESSAO}`); const cid = String(ex.j.chatId || n + "@c.us").replace(/@s\.whatsapp\.net$/, "@c.us"); try { await enviarImagem(cid, String(corpo.url), String(corpo.legenda || "")); return json({ ok: true }); } catch (e) { return json({ ok: false, erro: String((e as Error).message) }); } }
     if (!J.dentro) {
       // listas de disparo têm janela própria (ex.: fim de semana 08–12)

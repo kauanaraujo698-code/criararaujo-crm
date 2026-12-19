@@ -44,7 +44,48 @@ Deno.serve(async (req) => {
       let j: unknown = null; try { j = JSON.parse(t); } catch { j = t; }
       return { ok: r.ok, status: r.status, j: j as Record<string, unknown> };
     };
-    const { acao, chatId, texto, offset } = await req.json();
+    const corpo = await req.json();
+    const { acao, chatId, texto, offset } = corpo;
+    const SBU = Deno.env.get("SUPABASE_URL") || "";
+    let SRK = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || ""; try { const nv = Object.values(JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}")).find((x) => typeof x === "string" && x); if (nv) SRK = String(nv); } catch { /* chave antiga */ }
+    const idDe = (rid: Record<string, any>) => typeof rid.id === "string" ? rid.id : (rid.id?._serialized || rid.key?.id && `${rid.key.fromMe ? "true" : "false"}_${rid.key.remoteJid}_${rid.key.id}` || null);
+    // link temporário (1h) de um arquivo do bucket wa-midia, para o WAHA baixar e enviar
+    const linkMidia = async (path: string) => {
+      if (!path.startsWith(user.id + "/")) throw new Error("arquivo inválido");
+      const r = await fetch(`${SBU}/storage/v1/object/sign/wa-midia/${path.split("/").map(encodeURIComponent).join("/")}`, { method: "POST", headers: { ...(SRK.startsWith("sb_") ? {} : { Authorization: "Bearer " + SRK }), apikey: SRK, "Content-Type": "application/json" }, body: JSON.stringify({ expiresIn: 3600 }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.signedURL) throw new Error("não consegui preparar o arquivo");
+      return `${SBU}/storage/v1${j.signedURL}`;
+    };
+    if (acao === "enviarMidia") {
+      const { path, tipo, mime, nome, legenda, replyTo } = corpo;
+      if (!chatId || !path) return json({ error: "Faltou o contato ou o arquivo." }, 400);
+      let url: string; try { url = await linkMidia(String(path)); } catch (e) { return json({ error: String((e as Error).message) }, 400); }
+      const file = { mimetype: String(mime || "application/octet-stream"), url, filename: String(nome || path.split("/").pop()) };
+      const base: Record<string, unknown> = { session: SESSAO, chatId, file, ...(replyTo ? { reply_to: replyTo } : {}) };
+      const rota = tipo === "imagem" ? "/api/sendImage" : tipo === "video" ? "/api/sendVideo" : tipo === "audio" ? "/api/sendVoice" : tipo === "figurinha" ? "/api/sendSticker" : "/api/sendFile";
+      if (tipo === "audio" || tipo === "video") base.convert = true;
+      if (legenda && tipo !== "audio" && tipo !== "figurinha") base.caption = String(legenda).slice(0, 1000);
+      let r = await waha(rota, { method: "POST", body: JSON.stringify(base) });
+      if (!r.ok && tipo === "figurinha") r = await waha("/api/sendImage", { method: "POST", body: JSON.stringify({ ...base, file: { ...file, mimetype: file.mimetype || "image/webp" } }) });
+      if (!r.ok && tipo === "audio") r = await waha("/api/sendFile", { method: "POST", body: JSON.stringify({ session: SESSAO, chatId, file }) });
+      if (!r.ok) return json({ error: "Não foi possível enviar: " + JSON.stringify(r.j).slice(0, 200) }, 502);
+      return json({ ok: true, id: idDe((r.j as Record<string, any>) || {}) });
+    }
+    if (acao === "reagir") {
+      const { messageId, emoji } = corpo;
+      if (!messageId) return json({ error: "Faltou a mensagem." }, 400);
+      const r = await waha("/api/reaction", { method: "PUT", body: JSON.stringify({ session: SESSAO, messageId, reaction: String(emoji || "") }) });
+      if (!r.ok) return json({ error: "Não foi possível reagir: " + JSON.stringify(r.j).slice(0, 160) }, 502);
+      return json({ ok: true });
+    }
+    if (acao === "acks") {
+      if (!chatId) return json({ acks: {} });
+      const r = await waha(`/api/${SESSAO}/chats/${encodeURIComponent(chatId)}/messages?limit=60&downloadMedia=false`);
+      const acks: Record<string, number> = {};
+      if (r.ok && Array.isArray(r.j)) for (const m of r.j as Record<string, any>[]) { if (!m.fromMe) continue; const k = String(m.id?._serialized || m.id || "").split("_").pop() || ""; if (k) acks[k] = Number(m.ack) || 0; }
+      return json({ acks });
+    }
     if (acao === "status") {
       const r = await waha(`/api/sessions/${SESSAO}`);
       if (r.status === 404) return json({ configurado: true, status: "NAO_CRIADA" });
@@ -72,7 +113,7 @@ Deno.serve(async (req) => {
     }
     if (acao === "enviar") {
       if (!chatId || !texto) return json({ error: "Faltou o contato ou a mensagem." }, 400);
-      const r = await waha(`/api/sendText`, { method: "POST", body: JSON.stringify({ session: SESSAO, chatId, text: String(texto).slice(0, 4000) }) });
+      const r = await waha(`/api/sendText`, { method: "POST", body: JSON.stringify({ session: SESSAO, chatId, text: String(texto).slice(0, 4000), ...(corpo.replyTo ? { reply_to: corpo.replyTo } : {}) }) });
       if (!r.ok) return json({ error: "Não foi possível enviar: " + JSON.stringify(r.j).slice(0, 200) }, 502);
       const rid = (r.j as Record<string, any>) || {};
       const mid = typeof rid.id === "string" ? rid.id : (rid.id?._serialized || rid.key?.id && `${rid.key.fromMe ? "true" : "false"}_${rid.key.remoteJid}_${rid.key.id}` || null);
