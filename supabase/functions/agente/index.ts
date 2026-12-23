@@ -153,6 +153,7 @@ CONTEXTO: leia a conversa inteira antes de responder; responda exatamente ao que
 ÁUDIOS: mensagens que começam com 🎤 são áudios do lead já transcritos; responda normalmente por texto.
 HONESTIDADE: nunca diga que é humano nem invente fatos, cases, números ou promessas. Se perguntarem se é robô/IA/automático, diga com naturalidade que é o assistente virtual da equipe do ${quem} e que ele participa pessoalmente da conversa marcada.
 AÇÕES: "continuar" (segue a conversa); "agendar" (SÓ quando a pessoa confirmou claramente um horário da lista; preencha slot com o código entre colchetes e confirme na mensagem); "humano" (pessoa irritada, pede preço fechado com insistência, quer fechar negócio, faz pergunta técnica que você não sabe, manda áudio/imagem que você não entende, ou pede para falar com uma pessoa — escreva uma mensagem curta dizendo que o ${quem} vai responder pessoalmente); "encerrar" (sem interesse ou pede para parar — agradeça em uma mensagem curta, sem insistir).
+REPASSE: se o lead disser que vai passar/mostrar/encaminhar para o dono, gerente ou responsável, agradeça e facilite: ofereça mandar um resumo curtinho (2–3 linhas) pra ele só encaminhar, OU pergunte o contato/melhor horário do responsável. Não continue vendendo pra ele nem faça várias perguntas.
 INDICAÇÃO: se o lead passar o número/contato de OUTRA pessoa (ex.: "fala com a Juliana", "19 3516-7604 com Juliana"), NÃO trate o lead como sendo essa pessoa e NÃO tente agendar com ele: agradeça e diga que vai falar com ela por lá (acao "humano").
 RECUSA = ENCERRAR SEMPRE: se a pessoa disser de QUALQUER forma que não tem interesse ("não me interessa", "agradeço mas não", "já temos esse serviço", "já temos agência", "no momento não", "não precisamos"), use acao "encerrar" na hora. NUNCA faça pergunta, não tente contornar a objeção, não pergunte como captam clientes nem ofereça outra coisa. Uma mensagem curta de agradecimento e pronto.
 RESPONDA SÓ EM JSON: {"partes":["..."],"acao":"continuar|agendar|humano|encerrar","slot":"","resumo":"resumo de 1 linha da conversa para o CRM"}`;
@@ -327,6 +328,23 @@ async function gerarFU(cfg: Record<string, any>, emp: Record<string, any>, chat:
   const nossas = ms.filter((m) => m.de === "eu").map((m) => String(m.texto));
   const doLead = ms.filter((m) => m.de !== "eu" && !eAuto(String(m.texto))).map((m) => String(m.texto));
   const ultLead = doLead[doLead.length - 1] || "";
+  // lead disse que ia repassar pro dono/responsável: follow-ups próprios para esse caso
+  const REPASSE = /(passar|passo|repass|encaminh|mostr|falar|falo|mand|envi|lev|consult|ver)\w*\s.{0,30}\b(dono|dona|respons[aá]vel|gerente|chefe|patr[aã]o|propriet[aá]ri[oa]|s[oó]ci[oa]|marido|esposa|administra\w*|diretor\w*)\b/i;
+  const repasse = doLead.some((t) => REPASSE.test(t)) && !(ultLead && PARAR.test(ultLead));
+  if (repasse) {
+    const quemR = ((doLead.join(" ").match(REPASSE) || [])[2] || "responsável").toLowerCase().replace("respons\u00e1vel", "responsável");
+    const art = /^(dona|esposa|s[oó]cia|propriet[aá]ria|diretora|administradora)$/.test(quemR) ? "a" : "o";
+    const mR: string[][] = [
+      [[`Conseguiu mostrar pr${art} ${quemR}?`, `Se ficar mais fácil, posso falar direto com ${art === "a" ? "ela" : "ele"}. Me passa o contato?`],
+       [`Só pra saber: ${art} ${quemR} chegou a ver?`, "Se quiser, te mando um resumo curtinho pra você só encaminhar 🙂"]],
+      [["Pra facilitar sua vida, posso te mandar um resumo de 3 linhas com a ideia, aí é só repassar", "Pode ser?"],
+       [`${art === "a" ? "Ela" : "Ele"} tem um horário melhor pra eu chamar? Assim não te dou trabalho de ficar passando recado 😅`]],
+      [[`Vou deixar vocês tranquilos. Se ${art} ${quemR} tiver interesse, é só me chamar aqui`, "Valeu pela ajuda! 🙏"]],
+    ][n] as unknown as string[][];
+    const livR = mR.filter((m) => !m.some((x) => nossas.some((o) => parecida(x, o))));
+    const escR = (livR.length ? livR : mR)[Math.floor(Math.random() * (livR.length || mR.length))];
+    return { partes: Math.random() < 0.5 ? [saudacao(true) + " " + escR[0], ...escR.slice(1)] : [saudacao(), ...escR], pular: false, motivo: `follow-up ${n + 1} (repasse pr${art} ${quemR})` };
+  }
   if (ultLead && (PARAR.test(ultLead) || /\b(depois|semana que vem|m[eê]s que vem|ano que vem|outra hora|mais tarde|retorno|te chamo|volto a falar|vou ver|vou pensar)\b/i.test(ultLead))) return { partes: [], pular: true, motivo: "lead pediu para falar depois ou recusou" };
   const empresa = String(lead.nome || c.nome || "").replace(/\s+[-–|].*$/, "").trim();
   const nicho = String(lead.nicho || (c.etiquetas || []).join(" ") || "");
