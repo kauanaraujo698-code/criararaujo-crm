@@ -161,6 +161,40 @@ RESPONDA SÓ EM JSON: {"partes":["..."],"acao":"continuar|agendar|humano|encerra
 const PARAR_RE = /(par(a|e)r? de (me )?(mandar|enviar|chamar)|nao (me |nos )?(tenho|temos|tem|ha)? ?interess|sem interess|nao (estou|estamos|to|tou) interess|desinteress|nao (quero|queremos|preciso|precisamos)|nao (temos|tenho) necessidade|nao (e|eh) (do nosso|o nosso|meu|nosso) interesse|ja (temos|tenho|possuimos|contamos com|trabalhamos com|fazemos|usamos)|ja (e|eh) feito|nao obrigad|nao,? obrigad|obrigad[oa]?,? mas nao|agradec[oe]\w*,? mas|dispenso|dispensamos|no momento nao|agora nao|por enquanto nao|nao no momento|me (tira|remove|exclui)|descadastr|spam|\bstop\b|sair da lista|nao me (chame|mande|ligue|procure))/;
 const semAcento = (t: string) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const PARAR = { test: (t: string) => PARAR_RE.test(semAcento(t)) };
+// lead que adia pro ano que vem → coluna do próximo ano no funil
+const ANO_RE = /(\b20(2[7-9])\b|ano que vem|proximo ano|no ano novo|depois do ano novo|depois do reveillon|depois das festas|depois (do|das) (fim|final) de ano|(inicio|comeco|virada) (do|de) ano|em janeiro|so (em|no|para|pra) janeiro|janeiro a gente|janeiro (conversamos|falamos|vemos|retomamos|voltamos)|depois do carnaval|pos carnaval|ano novo a gente)/;
+const ANO = { test: (t: string) => ANO_RE.test(semAcento(t)) };
+function anoAlvo() { const d = new Date(); return d.getUTCMonth() >= 9 ? d.getUTCFullYear() + 1 : d.getUTCFullYear(); }
+async function moverProAno(chat: Record<string, any>, chatId: string): Promise<boolean> {
+  const ano = String(anoAlvo());
+  const etapas: [string, string][] = ((await ler("config"))[0]?.data?.etapas) || [];
+  const col = etapas.find((e) => String(e[1]).includes(ano)); if (!col) return false;
+  let cl = chat.clienteId ? (await ler("clientes", `&id=eq.${chat.clienteId}`))[0] : undefined;
+  if (!cl) { const fim = chatId.replace(/\D/g, "").slice(-8); cl = (await ler("clientes", `&data->>telefone=like.*${fim}`))[0]; if (cl) chat.clienteId = cl.id; }
+  if (!cl) { const id = "ag_" + uid(); await gravar("clientes", id, { nome: chat.nome || chatId.split("@")[0], empresa: chat.nome || "", telefone: "+" + chatId.split("@")[0].replace(/\D/g, ""), etapa: col[0], origem: "WhatsApp", tags: "agente", criado: new Date().toISOString() }); chat.clienteId = id; return true; }
+  if (cl.data.etapa === col[0] || cl.data.etapa === "fechado") return false;
+  await gravar("clientes", cl.id, { ...cl.data, etapa: col[0], obs: [cl.data.obs, `Pediu para conversar em ${ano} (${new Date().toLocaleDateString("pt-BR")}).`].filter(Boolean).join("\n") });
+  return true;
+}
+async function varrerAno(log: string[]) {
+  const est = (await ler("ag_estado", "&id=eq.ano"))[0]?.data || {};
+  const desde = est.em || new Date(Date.now() - 45 * DIA).toISOString(), agora = new Date().toISOString();
+  const ms = (await ler("wa_msgs", `&data->>em=gt.${encodeURIComponent(desde)}`)).map((r) => r.data).filter((m) => m.de !== "eu" && ANO.test(String(m.texto || "")));
+  let n = 0;
+  for (const cid of [...new Set(ms.map((m) => String(m.chatId)))]) {
+    const ch = (await ler("wa_chats", `&id=eq.${encodeURIComponent(cid)}`))[0]; if (!ch) continue;
+    const d = { ...ch.data }; const et = new Set<string>(d.etiquetas || []);
+    const mudou = await moverProAno(d, cid); if (!et.has(String(anoAlvo()))) { et.add(String(anoAlvo())); d.etiquetas = [...et]; }
+    if (Number(d.agFu) < 3 && d.agente === "ativo") { d.agente = "pausado"; d.agRetomarEm = `${anoAlvo()}-01-05T12:00:00.000Z`; }
+    await gravar("wa_chats", cid, d); if (mudou) n++;
+  }
+  // volta a conversar no começo do ano com quem pediu
+  for (const ch of (await ler("wa_chats", "&data->>agente=eq.pausado")).filter((c) => c.data.agRetomarEm && c.data.agRetomarEm <= agora)) {
+    await gravar("wa_chats", ch.id, { ...ch.data, agente: "ativo", agRetomarEm: null, agFu: 0, agFuBase: agora });
+  }
+  await gravar("ag_estado", "ano", { em: agora });
+  if (n) log.push(`${n} lead(s) movido(s) para a coluna ${anoAlvo()}`);
+}
 // tira vícios de robô que escapam da IA
 function humanizar(t: string) {
   let x = t
@@ -235,6 +269,7 @@ async function responder(cfg: Record<string, any>, emp: Record<string, any>, cha
   const jaReagiuAuto = ms.slice(0, iNosso + 1).some((m, i, a) => m.de !== "eu" && eAuto(String(m.texto)) && a.slice(i + 1).some((x) => x.de === "eu" && Date.parse(x.em) - Date.parse(m.em) > 15000));
   if (soAuto && (jaReagiuAuto || Number(c.agFu) > 0)) res = { partes: [], acao: "humano", resumo: "Só respondeu mensagem automática de novo — falar com o responsável por outro meio" };
   else if (ultimaDele && PARAR.test(String(ultimaDele.texto))) res = { partes: ["Tranquilo, sem problema! Obrigado pelo retorno e sucesso aí 🙏"], acao: "encerrar", resumo: "Pediu para parar / sem interesse" };
+  else if (ultimaDele && ANO.test(String(ultimaDele.texto)) && !/\?/.test(String(ultimaDele.texto)) && String(ultimaDele.texto).length < 160) res = { partes: [`Combinado! Te chamo no comecinho de janeiro então 🙏`, "Boas festas aí pra vocês!"], acao: "ano", resumo: `Pediu para conversar em ${anoAlvo()}` };
   else if (ind) { indicado = ind; res = { partes: [ind.nome ? `Perfeito, muito obrigado! Vou falar com ${ind.nome} por lá então 🙏` : "Perfeito, muito obrigado pelo contato! Vou falar por lá então 🙏"], acao: "indicou", resumo: `Indicou outro contato: ${ind.nome || "responsável"} (${ind.numero})` }; }
   else {
     const hist = ms.map((m) => `${m.de === "eu" ? "VOCÊ" : "LEAD"}: ${String(m.texto).slice(0, 600)}`).join("\n");
@@ -253,7 +288,7 @@ async function responder(cfg: Record<string, any>, emp: Record<string, any>, cha
   const partes = (Array.isArray(res.partes) ? res.partes : [res.partes]).map((x: unknown) => humanizar(String(x || "").trim())).filter(Boolean).slice(0, 3);
   { const hojeBR = agoraBR().dia; const falamosHoje = ms.some((m: Record<string, any>) => m.de === "eu" && new Date(m.em).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }) === hojeBR);
     if (partes.length && !falamosHoje && !temSaudacao(partes[0])) { if (partes.length < 3) partes.unshift(saudacao(true)); else partes[0] = saudacao(true) + " " + partes[0]; } }
-  let acao = ["continuar", "agendar", "humano", "encerrar", "indicou"].includes(res.acao) ? res.acao : "continuar";
+  let acao = ["continuar", "agendar", "humano", "encerrar", "indicou", "ano"].includes(res.acao) ? res.acao : "continuar";
   if (acao === "indicou" && !indicado) acao = "humano";
   const slot = livres.find((l) => l.k === res.slot);
   if (acao === "agendar" && !slot) acao = "humano";
@@ -296,6 +331,7 @@ async function finalizar(acao: string, slot: { k: string; txt: string } | undefi
     if (chat.clienteId) { const cl = (await ler("clientes", `&id=eq.${chat.clienteId}`))[0]; if (cl) await gravar("clientes", cl.id, { ...cl.data, etapa: "proposta" }); }
     await avisarDono(`📅 *${cfg.tipo === "ligacao" ? "Ligação" : "Reunião"} marcada pelo agente*\n\n👤 ${chat.nome || chatId.split("@")[0]}\n🗓️ ${slot.txt}\n📞 wa.me/${chatId.split("@")[0]}\n\n📝 ${chat.agResumo || ""}`);
   } else if (acao === "humano") { chat.agente = "humano"; et.add("Precisa de você"); chat.naoLidas = Math.max(1, Number(chat.naoLidas) || 0); }
+  else if (acao === "ano") { chat.agente = "pausado"; chat.agRetomarEm = `${anoAlvo()}-01-05T12:00:00.000Z`; et.add(String(anoAlvo())); await moverProAno(chat, chatId); }
   else if (acao === "encerrar") { chat.agente = "parado"; et.add("Sem interesse"); if (chat.clienteId) { const cl = (await ler("clientes", `&id=eq.${chat.clienteId}`))[0]; if (cl && cl.data.etapa !== "fechado") await gravar("clientes", cl.id, { ...cl.data, etapa: "perdido" }); } }
   chat.etiquetas = [...et];
 }
@@ -731,6 +767,7 @@ Deno.serve(async (req) => {
     const J = janelaAgente(cfg);
     if (!corpo.acao) try { const ss = await garantirSessao(log); if (ss !== "WORKING") { await gravar("ag_estado", "ultimo", { em: new Date().toISOString(), log: ["WhatsApp desconectado (" + ss + "): reconecte em WhatsApp → Conectar"] }); return json({ ok: true, log: ["whatsapp " + ss] }); } } catch (e) { console.error("sessão", (e as Error).message); }
     try { await limparMidiaAntiga(); } catch (e) { console.error("limpeza mídia", (e as Error).message); }
+    if (!corpo.acao) try { await varrerAno(log); } catch (e) { log.push("ano: " + (e as Error).message); }
     if (corpo.acao === "testeImagem") { await avisarDono("🧪 Teste do disparo: a imagem da lista vai chegar logo abaixo."); const cfgRow2 = (await ler("config"))[0]?.data || {}; let n = String(cfgRow2.zap?.numero || "").replace(/\D/g, ""); if (!n.startsWith("55")) n = "55" + n; const ex = await waha(`/api/contacts/check-exists?phone=${n}&session=${SESSAO}`); const cid = String(ex.j.chatId || n + "@c.us").replace(/@s\.whatsapp\.net$/, "@c.us"); try { await enviarImagem(cid, String(corpo.url), String(corpo.legenda || "")); return json({ ok: true }); } catch (e) { return json({ ok: false, erro: String((e as Error).message) }); } }
     if (!J.dentro) {
       // listas de disparo têm janela própria (ex.: fim de semana 08–12)
