@@ -30,7 +30,17 @@ async function waha(path: string, init: RequestInit = {}) {
   const j = await r.json().catch(() => ({}));
   return { ok: r.ok, status: r.status, j: j as Record<string, any> };
 }
+// parece gente: marca como lido, mostra "digitando…" pelo tempo de escrever a mensagem e só então envia
+async function digitando(chatId: string, texto: string) {
+  try {
+    await waha(`/api/sendSeen`, { method: "POST", body: JSON.stringify({ session: SESSAO, chatId }) });
+    await waha(`/api/startTyping`, { method: "POST", body: JSON.stringify({ session: SESSAO, chatId }) });
+    await dorme(Math.min(7000, 1200 + texto.length * 45 + Math.random() * 900));
+    await waha(`/api/stopTyping`, { method: "POST", body: JSON.stringify({ session: SESSAO, chatId }) });
+  } catch { /* se não der, envia mesmo assim */ }
+}
 async function enviar(chatId: string, texto: string) {
+  await digitando(chatId, texto);
   const r = await waha(`/api/sendText`, { method: "POST", body: JSON.stringify({ session: SESSAO, chatId, text: texto.slice(0, 4000) }) });
   if (!r.ok) throw new Error("WhatsApp: " + JSON.stringify(r.j).slice(0, 160));
   const x = r.j || {};
@@ -130,7 +140,7 @@ ${cfg.sobre ? "INFORMAÇÕES EXTRAS: " + cfg.sobre + "\n" : ""}SERVIÇOS (use co
 COMO CONDUZIR QUEM DEMONSTRA INTERESSE: pergunte o que mais pesa hoje (aparecer mais, vender mais, organizar), explique o serviço que resolve isso em 1–2 frases, dê um exemplo prático pro ramo dele e convide para a conversa com o ${quem} para montar a proposta sob medida (oferecendo 2 horários). Se pedir valores, diga que depende do pacote e que a proposta é montada na conversa. Seja humano: varie as palavras, não repita frases já usadas na conversa, reaja ao que a pessoa disse.
 ESTILO (o mais importante): escreva como o ${quem} digitando no celular, leve e natural. Use "tô", "pra", "a gente", "show", "fechado", "beleza", "massa", "bora" quando couber. Frases curtas e diretas, como gente de verdade. Muitas vezes 1 mensagem basta; 2 só se fizer sentido; 3 é raro. Emoji só às vezes (máx. 1). Nada de listas, markdown ou textão.
 PROIBIDO (soa robô): "Entendo", "Entendi, sem problema(s)", "Compreendo", "Poderia…", "Gostaria…", "conversarmos", "Fico à disposição", "Estamos à disposição", "Qualquer necessidade", "Obrigado pelo retorno", "Agradeço o contato", começar toda mensagem com "Perfeito!"/"Opa"/"Show", e repetir a mesma estrutura de frase. Não repita NENHUMA frase ou pergunta que VOCÊ já mandou na conversa, nem com outras palavras.
-COERÊNCIA: responda PRIMEIRO exatamente o que o lead acabou de dizer ou perguntar, com sentido; não mude de assunto nem jogue uma ideia solta. Se ele cumprimentou ("bom dia", "oi, tudo bem?"), responda o cumprimento antes ("Bom dia! Tudo ótimo, e aí?"). Não chame a empresa pelo nome como se fosse uma pessoa ("Oi Janaína Store").
+COERÊNCIA: responda PRIMEIRO exatamente o que o lead acabou de dizer ou perguntar, com sentido; não mude de assunto nem jogue uma ideia solta. Se ele cumprimentou ("bom dia", "oi, tudo bem?"), responda o cumprimento antes ("Bom dia! Tudo ótimo, e aí?"). Não chame a empresa pelo nome como se fosse uma pessoa ("Oi Janaína Store"). Se ele respondeu uma pergunta rápida nossa (uma nota de 0 a 10, "vídeo ou anúncio", "cliente novo ou cliente voltar", "depois do Natal"), comente a resposta dele com interesse genuíno e avance A PARTIR dela (ex.: nota baixa → "faz sentido, a maioria tá assim"; escolheu vídeo → explique a ideia em 1–2 frases e ofereça mostrar). Se a pessoa disse o nome dela, use o nome de vez em quando.
 BONS EXEMPLOS (só o tom, não copie): "Ah, massa! E hoje os clientes chegam mais pelo Insta ou pelo boca a boca?" / "Faz sentido. Tem barbearia aqui no Centro bombando com vídeo de antes e depois, dá pra fazer algo nessa linha pra vocês" / "Fechado! Te chamo amanhã às 10h então 👊" / "Tranquilo, sem pressa. Ele costuma estar aí que horas?"
 CONDUÇÃO: 1) reaja ao que a pessoa disse; 2) faça uma pergunta para entender a situação (como os clientes chegam, o que já tentou, o que quer melhorar); 3) quando houver abertura, proponha a conversa com o ${quem} oferecendo 2 horários da lista. Não passe preço: diga que depende do que ela precisa e que na conversa ele monta algo sob medida.
 HORÁRIOS LIVRES (use só estes, com o texto exato): ${livres.map((l) => `[${l.k}] ${l.txt}`).join("; ") || "nenhum — peça o melhor dia e horário da pessoa e use acao humano"}.
@@ -253,7 +263,7 @@ async function responder(cfg: Record<string, any>, emp: Record<string, any>, cha
     log.push(`rascunho ${chatId}`); return;
   }
   let em = c.ultimaEm;
-  for (let i = 0; i < partes.length; i++) { if (i) await dorme(2500 + Math.random() * 3500); em = await enviar(chatId, partes[i]); }
+  for (let i = 0; i < partes.length; i++) { if (i) await dorme(600 + Math.random() * 1400); em = await enviar(chatId, partes[i]); }
   const novo: Record<string, any> = { ...marca, agFu: 0, agFuBase: "", agVisto: em, agResumo: res.resumo || c.agResumo || "", agRasc: false };
   if (partes.length) Object.assign(novo, { ultima: partes[partes.length - 1], ultimaEm: em, ultimaDe: "eu", naoLidas: 0 });
   if (acao === "indicou" && indicado) await indicar(indicado, novo, chatId, cfg, emp);
@@ -321,18 +331,23 @@ async function gerarFU(cfg: Record<string, any>, emp: Record<string, any>, chat:
   const empresa = String(lead.nome || c.nome || "").replace(/\s+[-–|].*$/, "").trim();
   const nicho = String(lead.nicho || (c.etiquetas || []).join(" ") || "");
   const v = valorNicho(nicho), V = v[0].toUpperCase() + v.slice(1);
+  const alvo = /hamburg|lanch|restaur|pizz|acai|sorvet|pastel|comida/.test(semAcento(nicho)) ? "quem é de comida" : /padar|doce|confeit|cafe/.test(semAcento(nicho)) ? "padaria e confeitaria" : /barb|salao|beleza|estet/.test(semAcento(nicho)) ? "salão e barbearia" : /odont|clinic/.test(semAcento(nicho)) ? "clínica" : /imob/.test(semAcento(nicho)) ? "imobiliária" : "comércio aqui da região";
   const modelos: string[][] = [
-    [["Passando aqui pra saber se você viu minha mensagem 🙂", "Se fizer sentido, te mando umas ideias rápidas pra vocês."],
-     ["Acho que minha mensagem se perdeu aí no meio das outras", `Posso te mandar uma ideia rápida${empresa ? " pra " + empresa : ""}?`],
-     ["Só retomando: tô com umas ideias de vídeo e anúncio pro fim de ano que combinam com vocês", "Quer que eu te mande?"]],
-    [[`${V}.`, "Se quiser, te mostro como ficaria pra vocês, sem compromisso."],
-     [`Pensei numa coisa pra vocês: ${v}.`, "Faz sentido a gente conversar uns 10 minutinhos essa semana?"]],
-    [["Não quero te encher, então essa é minha última mensagem por aqui 🙂", "Se em algum momento quiser conversar sobre vídeo, anúncio ou Instagram, é só me chamar. Abraço!"],
-     ["Vou parar de te chamar pra não incomodar", "Mas fica meu contato: precisando de vídeo, anúncio ou site, é só chamar aqui 👍"]],
+    [["Passei aqui rapidinho porque fiquei pensando em vocês", "Hoje o que pesa mais aí: atrair cliente novo ou fazer quem já é cliente voltar mais vezes?"],
+     ["Pergunta rápida, pode responder só com um número 😄", "De 0 a 10, quanto o Instagram ajuda a trazer cliente pra vocês hoje?"],
+     ["Fiquei curioso com uma coisa", "Vocês já fazem vídeo pro Instagram ou ainda não deu tempo de começar?"],
+     ["Sei que o fim de ano é corrido demais", "Fica melhor eu te chamar depois do Natal ou ainda essa semana?"]],
+    [[`Tive uma ideia que funciona muito bem pra ${alvo}: ${v}`, "Quer que eu te mande um exemplo de como ficaria?"],
+     ["Separei 2 ideias rápidas pra vocês: uma de vídeo e uma de anúncio pra quem tá por perto", "Qual você prefere ver primeiro: o vídeo ou o anúncio?"],
+     [`${V}`, "Se eu te mandar um exemplo de 30 segundos, você dá uma olhada?"]],
+    [["Vou parar de te mandar mensagem pra não ficar chato 😅", "Só me diz uma coisa: faz sentido eu te procurar mais pra frente, ou posso tirar vocês da minha lista?"],
+     ["Última mensagem, prometo 🙂", "Se um dia quiserem dar um gás no Instagram ou nos anúncios, é só me chamar. Posso te procurar de novo em janeiro?"]],
   ][n] as unknown as string[][];
   const livres = modelos.filter((m) => !m.some((x) => nossas.some((o) => parecida(x, o))));
   const esc = (livres.length ? livres : modelos)[Math.floor(Math.random() * (livres.length || modelos.length))];
-  return { partes: [saudacao(), ...esc], pular: false, motivo: `follow-up ${n + 1} (modelo)` };
+  // às vezes junta a saudação com a primeira frase, como gente faz
+  const partes = Math.random() < 0.5 ? [saudacao(true) + " " + esc[0], ...esc.slice(1)] : [saudacao(), ...esc];
+  return { partes, pular: false, motivo: `follow-up ${n + 1} (modelo)` };
 }
 async function followUps(cfg: Record<string, any>, emp: Record<string, any>, log: string[]) {
   if (cfg.fuAtivo === false) return;
@@ -372,7 +387,7 @@ async function followUps(cfg: Record<string, any>, emp: Record<string, any>, log
     log.push(`follow-up ${n + 1} em rascunho: ${c.id}`);
   } else {
     let em = d.ultimaEm;
-    for (let i = 0; i < partes.length; i++) { if (i) await dorme(2500 + Math.random() * 3500); em = await enviar(c.id, partes[i]); }
+    for (let i = 0; i < partes.length; i++) { if (i) await dorme(600 + Math.random() * 1400); em = await enviar(c.id, partes[i]); }
     await gravar("wa_chats", c.id, { ...d, agFu: n + 1, agFuBase: base, agVisto: em, ultima: partes[partes.length - 1], ultimaEm: em, ultimaDe: "eu", naoLidas: 0 });
     log.push(`follow-up ${n + 1} enviado: ${c.id}`);
   }
@@ -440,7 +455,7 @@ async function contatoLista(f: Record<string, any>, lista: Record<string, any>, 
     try { em = await enviarImagem(chatId, lista.imagem, partes[0] || ""); }
     catch (e) { console.error("imagem", (e as Error).message); em = await enviar(chatId, partes[0] || ""); }
   } else em = await enviar(chatId, partes[0] || "");
-  for (let i = 1; i < partes.length; i++) { await dorme(3500 + Math.random() * 5000); em = await enviar(chatId, partes[i]); }
+  for (let i = 1; i < partes.length; i++) { await dorme(800 + Math.random() * 1500); em = await enviar(chatId, partes[i]); }
   await gravar("wa_chats", chatId, { ...(ja?.data || {}), nome: f.nome, numero: num, clienteId: cid, etiquetas: ["Agente", "Lista: " + (lista.nome || "")], naoLidas: 0, ultima: partes[partes.length - 1], ultimaEm: em, ultimaDe: "eu", agente: "ativo", agVisto: em, listaId: f.listaId, criado: ja?.data?.criado || em });
   return { chatId, em, cid, num };
 }
@@ -513,7 +528,7 @@ async function primeiroContato(cfg: Record<string, any>, log: string[], cfgEmp: 
       let partes = String(f.texto || "").split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean).slice(0, 4);
       if (citaOutra(partes.join(" "), f.nome, nomesFila)) { partes = [textoPadrao(cfgEmp)]; log.push("abertura citava outra empresa, usei o texto padrão: " + f.nome); }
       let em = "";
-      for (let i = 0; i < partes.length; i++) { if (i) await dorme(3000 + Math.random() * 4000); em = await enviar(chatId, partes[i]); }
+      for (let i = 0; i < partes.length; i++) { if (i) await dorme(600 + Math.random() * 1400); em = await enviar(chatId, partes[i]); }
       await gravar("wa_chats", chatId, { ...(ja?.data || {}), nome: f.nome, numero: num, clienteId: cid, etiquetas: ["Agente"], naoLidas: 0, ultima: partes[partes.length - 1], ultimaEm: em, ultimaDe: "eu", agente: "ativo", agVisto: em, criado: ja?.data?.criado || em });
       await gravar("ag_fila", it.id, { ...f, status: "enviado", enviadoEm: em, chatId, clienteId: cid });
       est.enviados = (est.enviados || 0) + 1;
