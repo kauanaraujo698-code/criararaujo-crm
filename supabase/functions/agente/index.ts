@@ -338,7 +338,7 @@ async function gerarFU(cfg: Record<string, any>, emp: Record<string, any>, chat:
       [[`Conseguiu mostrar pr${art} ${quemR}?`, `Se ficar mais fácil, posso falar direto com ${art === "a" ? "ela" : "ele"}. Me passa o contato?`],
        [`Só pra saber: ${art} ${quemR} chegou a ver?`, "Se quiser, te mando um resumo curtinho pra você só encaminhar 🙂"]],
       [["Pra facilitar sua vida, posso te mandar um resumo de 3 linhas com a ideia, aí é só repassar", "Pode ser?"],
-       [`${art === "a" ? "Ela" : "Ele"} tem um horário melhor pra eu chamar? Assim não te dou trabalho de ficar passando recado 😅`]],
+       [`${art === "a" ? "A" : "O"} ${quemR} tem um horário melhor pra eu chamar? Assim não te dou trabalho de ficar passando recado 😅`]],
       [[`Vou deixar vocês tranquilos. Se ${art} ${quemR} tiver interesse, é só me chamar aqui`, "Valeu pela ajuda! 🙏"]],
     ][n] as unknown as string[][];
     const livR = mR.filter((m) => !m.some((x) => nossas.some((o) => parecida(x, o))));
