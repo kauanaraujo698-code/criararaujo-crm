@@ -296,7 +296,7 @@ function etapasFU(cfg: Record<string, any>) { return [Math.max(1, Number(cfg.fu1
 function saudacao(curta = false) {
   const { hm } = agoraBR(); const p = hm < "12:00" ? "Bom dia" : hm < "18:00" ? "Boa tarde" : "Boa noite";
   if (curta) return p + "!";
-  const v = [`${p}! Tudo bem?`, `Oi, ${p.toLowerCase()}! Tudo certo por aí?`, `${p}, tudo bem?`, `Oi, tudo bem? ${p}!`];
+  const v = [`${p}! Tudo bem?`, `Oi, ${p.toLowerCase()}! Tudo certo por aí?`, `${p}, tudo bem?`, `Oi, ${p.toLowerCase()}! Tudo bem?`];
   return v[Math.floor(Math.random() * v.length)];
 }
 const temSaudacao = (t: string) => /^\W*(oi|ol[aá]|opa|e a[ií]|fala|bom dia|boa tarde|boa noite|tudo bem|tudo certo|tudo joia)\b/i.test(String(t || ""));
@@ -325,7 +325,7 @@ async function gerarFU(cfg: Record<string, any>, emp: Record<string, any>, chat:
     [["Passando aqui pra saber se você viu minha mensagem 🙂", "Se fizer sentido, te mando umas ideias rápidas pra vocês."],
      ["Acho que minha mensagem se perdeu aí no meio das outras", `Posso te mandar uma ideia rápida${empresa ? " pra " + empresa : ""}?`],
      ["Só retomando: tô com umas ideias de vídeo e anúncio pro fim de ano que combinam com vocês", "Quer que eu te mande?"]],
-    [[`${V}.`, `Se quiser, te mostro como ficaria${empresa ? " aí na " + empresa : " pra vocês"}, sem compromisso.`],
+    [[`${V}.`, "Se quiser, te mostro como ficaria pra vocês, sem compromisso."],
      [`Pensei numa coisa pra vocês: ${v}.`, "Faz sentido a gente conversar uns 10 minutinhos essa semana?"]],
     [["Não quero te encher, então essa é minha última mensagem por aqui 🙂", "Se em algum momento quiser conversar sobre vídeo, anúncio ou Instagram, é só me chamar. Abraço!"],
      ["Vou parar de te chamar pra não incomodar", "Mas fica meu contato: precisando de vídeo, anúncio ou site, é só chamar aqui 👍"]],
