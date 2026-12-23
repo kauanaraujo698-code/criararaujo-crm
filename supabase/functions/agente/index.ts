@@ -179,7 +179,7 @@ async function moverProAno(chat: Record<string, any>, chatId: string): Promise<b
 async function varrerAno(log: string[]) {
   const est = (await ler("ag_estado", "&id=eq.ano"))[0]?.data || {};
   const desde = est.em || new Date(Date.now() - 45 * DIA).toISOString(), agora = new Date().toISOString();
-  const ms = (await ler("wa_msgs", `&data->>em=gt.${encodeURIComponent(desde)}`)).map((r) => r.data).filter((m) => m.de !== "eu" && ANO.test(String(m.texto || "")));
+  const ms = (await ler("wa_msgs", `&data->>em=gt.${encodeURIComponent(desde)}&data->>texto=imatch.${encodeURIComponent("(202[7-9]|ano|janeiro|festas|carnaval|reveillon|natal)")}`)).map((r) => r.data).filter((m) => m.de !== "eu" && ANO.test(String(m.texto || "")));
   let n = 0;
   for (const cid of [...new Set(ms.map((m) => String(m.chatId)))]) {
     const ch = (await ler("wa_chats", `&id=eq.${encodeURIComponent(cid)}`))[0]; if (!ch) continue;
@@ -265,11 +265,12 @@ async function responder(cfg: Record<string, any>, emp: Record<string, any>, cha
   let indicado: { numero: string; nome: string } | null = null;
   const nossas = ms.filter((m) => m.de === "eu").map((m) => String(m.texto));
   // robô do lead respondendo de novo: se já reagimos a uma automática antes (ou acabamos de mandar follow-up), não insiste — passa pra você
+  const anoTxt = [...recentes].reverse().find((x) => ANO.test(x) && !eAuto(x)) || "";
   const soAuto = recentes.length > 0 && recentes.every(eAuto);
   const jaReagiuAuto = ms.slice(0, iNosso + 1).some((m, i, a) => m.de !== "eu" && eAuto(String(m.texto)) && a.slice(i + 1).some((x) => x.de === "eu" && Date.parse(x.em) - Date.parse(m.em) > 15000));
   if (soAuto && (jaReagiuAuto || Number(c.agFu) > 0)) res = { partes: [], acao: "humano", resumo: "Só respondeu mensagem automática de novo — falar com o responsável por outro meio" };
   else if (ultimaDele && PARAR.test(String(ultimaDele.texto))) res = { partes: ["Tranquilo, sem problema! Obrigado pelo retorno e sucesso aí 🙏"], acao: "encerrar", resumo: "Pediu para parar / sem interesse" };
-  else if (ultimaDele && ANO.test(String(ultimaDele.texto))) { const t = semAcento(String(ultimaDele.texto)); const quando = /carnaval/.test(t) ? "depois do Carnaval" : /festas|natal|reveillon|ano novo|fim de ano|final de ano/.test(t) ? "depois das festas" : /janeiro|inicio do ano|comeco do ano|virada/.test(t) ? "em janeiro" : `em ${anoAlvo()}`; res = { partes: [`Combinado, obrigado pelo retorno! Te retorno ${quando} então 🙏`, "Boas festas!"], acao: "ano", resumo: `Pediu para conversar ${quando}` }; }
+  else if (anoTxt) { const t = semAcento(anoTxt); const quando = /carnaval/.test(t) ? "depois do Carnaval" : /festas|natal|reveillon|ano novo|fim de ano|final de ano/.test(t) ? "depois das festas" : /janeiro|inicio do ano|comeco do ano|virada/.test(t) ? "em janeiro" : `em ${anoAlvo()}`; res = { partes: [`Combinado, obrigado pelo retorno! Te retorno ${quando} então 🙏`, "Boas festas!"], acao: "ano", resumo: `Pediu para conversar ${quando}` }; }
   else if (ind) { indicado = ind; res = { partes: [ind.nome ? `Perfeito, muito obrigado! Vou falar com ${ind.nome} por lá então 🙏` : "Perfeito, muito obrigado pelo contato! Vou falar por lá então 🙏"], acao: "indicou", resumo: `Indicou outro contato: ${ind.nome || "responsável"} (${ind.numero})` }; }
   else {
     const hist = ms.map((m) => `${m.de === "eu" ? "VOCÊ" : "LEAD"}: ${String(m.texto).slice(0, 600)}`).join("\n");
@@ -775,6 +776,13 @@ Deno.serve(async (req) => {
       await gravar("ag_estado", "ultimo", { em: new Date().toISOString(), log: [...log, "fora do horário de conversa (" + J.ini + "–" + J.fim + (J.util ? ", dias úteis" : ", fim de semana") + ")"].slice(0, 6) }); return json({ ok: true, log: ["fora do horário", ...log] });
     }
     const agenda = (await ler("agenda")).filter((e) => e.data && e.data.data);
+    if (corpo.acao === "anoCorrigir" && corpo.chatId) {
+      const ch = (await ler("wa_chats", `&id=eq.${encodeURIComponent(String(corpo.chatId))}`))[0]; if (!ch) return json({ error: "chat não encontrado" }, 404);
+      const quando = String(corpo.quando || `em ${anoAlvo()}`); const partes = [String(corpo.texto || `Combinado, obrigado pelo retorno! Te retorno ${quando} então 🙏`), "Boas festas!"];
+      let em = ch.data.ultimaEm; for (let i = 0; i < partes.length; i++) { if (i) await dorme(900); em = await enviar(ch.id, partes[i]); }
+      const novo: Record<string, any> = { ...ch.data, agFu: 0, agFuBase: "", agVisto: em, agResumo: `Pediu para conversar ${quando}`, agRasc: false, ultima: partes[1], ultimaEm: em, ultimaDe: "eu", naoLidas: 0, etiquetas: (ch.data.etiquetas || []).filter((x: string) => x !== "Precisa de você") };
+      await finalizar("ano", undefined, cfg, novo, ch.id); await gravar("wa_chats", ch.id, novo); return json({ ok: true, partes });
+    }
     if (corpo.acao === "simularFu" && corpo.chatId) { const ch = (await ler("wa_chats", `&id=eq.${encodeURIComponent(String(corpo.chatId))}`))[0]; if (!ch) return json({ error: "chat não encontrado" }, 404); return json(await gerarFU(cfg, emp, ch, Math.max(0, Math.min(2, Number(corpo.etapa) || 0)))); }
     if (corpo.acao === "simular" && corpo.chatId) { const ch = (await ler("wa_chats", `&id=eq.${encodeURIComponent(String(corpo.chatId))}`))[0]; if (!ch) return json({ error: "chat não encontrado" }, 404); return json(await responder(cfg, emp, ch, agenda, log, corpo.ate ? String(corpo.ate) : true)); }
     // Resposta imediata: acionada pelo webhook assim que o lead escreve (espera ~25s para juntar mensagens seguidas)
