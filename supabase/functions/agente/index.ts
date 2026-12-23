@@ -28,7 +28,7 @@ async function waha(path: string, init: RequestInit = {}) {
   const base = (Deno.env.get("WAHA_URL") || "").replace(/\/+$/, ""), key = Deno.env.get("WAHA_API_KEY") || "";
   const r = await fetch(base + path, { ...init, headers: { "X-Api-Key": key, "Content-Type": "application/json", Accept: "application/json" }, signal: AbortSignal.timeout(25000) });
   const j = await r.json().catch(() => ({}));
-  return { ok: r.ok, j: j as Record<string, any> };
+  return { ok: r.ok, status: r.status, j: j as Record<string, any> };
 }
 async function enviar(chatId: string, texto: string) {
   const r = await waha(`/api/sendText`, { method: "POST", body: JSON.stringify({ session: SESSAO, chatId, text: texto.slice(0, 4000) }) });
@@ -394,6 +394,22 @@ async function limparMidiaAntiga() {
   const nomes = r.ok ? ((await r.json()) as { nome: string }[]).map((x) => x.nome) : [];
   if (nomes.length) await fetch(`${SBU}/storage/v1/object/wa-midia`, { method: "DELETE", headers: HH, body: JSON.stringify({ prefixes: nomes }) });
 }
+// Se o servidor do WhatsApp reiniciou e a sessão sumiu, recria sozinho (com login guardado no Postgres volta conectado; sem, fica aguardando QR)
+async function garantirSessao(log: string[]) {
+  const st = await waha(`/api/sessions/${SESSAO}`);
+  if (st.ok && ["WORKING", "STARTING", "SCAN_QR_CODE"].includes(String(st.j?.status))) return String(st.j.status);
+  const est = (await ler("ag_estado", "&id=eq.sessao"))[0]?.data || {};
+  if (est.em && Date.now() - Date.parse(est.em) < 10 * 60000) return "aguardando";
+  await gravar("ag_estado", "sessao", { em: new Date().toISOString(), antes: st.status === 404 ? "NAO_EXISTE" : String(st.j?.status || st.status) });
+  const key = Deno.env.get("WAHA_API_KEY") || "";
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode("crm-webhook:" + DONO)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const config = { noweb: { store: { enabled: true, fullSync: true } }, webhooks: [{ url: `${SB}/functions/v1/whatsapp-webhook?u=${DONO}`, events: ["message.any", "session.status"], customHeaders: [{ name: "X-CRM-Token", value: sig }] }] };
+  if (st.status === 404) await waha(`/api/sessions`, { method: "POST", body: JSON.stringify({ name: SESSAO, start: true, config }) });
+  else await waha(`/api/sessions/${SESSAO}/start`, { method: "POST" });
+  log.push("WhatsApp: sessão recriada/reiniciada automaticamente");
+  return "reiniciada";
+}
 // ---------- LISTAS DE DISPARO ----------
 // ag_listas: { nome, ativo, imagem, semana:{ini,fim,max}, fds:{ini,fim,max}, contexto }
 // ag_fila (itens da lista): { listaId, ordem, nome, telefone, nicho, partes:[até 3], status: pronto|enviado|erro|cancelado }
@@ -650,6 +666,7 @@ Deno.serve(async (req) => {
     }
     if (!cfg.ativo) return json({ ok: true, log: ["agente desligado"] });
     const J = janelaAgente(cfg);
+    if (!corpo.acao) try { const ss = await garantirSessao(log); if (ss !== "WORKING") { await gravar("ag_estado", "ultimo", { em: new Date().toISOString(), log: ["WhatsApp desconectado (" + ss + "): reconecte em WhatsApp → Conectar"] }); return json({ ok: true, log: ["whatsapp " + ss] }); } } catch (e) { console.error("sessão", (e as Error).message); }
     try { await limparMidiaAntiga(); } catch (e) { console.error("limpeza mídia", (e as Error).message); }
     if (corpo.acao === "testeImagem") { await avisarDono("🧪 Teste do disparo: a imagem da lista vai chegar logo abaixo."); const cfgRow2 = (await ler("config"))[0]?.data || {}; let n = String(cfgRow2.zap?.numero || "").replace(/\D/g, ""); if (!n.startsWith("55")) n = "55" + n; const ex = await waha(`/api/contacts/check-exists?phone=${n}&session=${SESSAO}`); const cid = String(ex.j.chatId || n + "@c.us").replace(/@s\.whatsapp\.net$/, "@c.us"); try { await enviarImagem(cid, String(corpo.url), String(corpo.legenda || "")); return json({ ok: true }); } catch (e) { return json({ ok: false, erro: String((e as Error).message) }); } }
     if (!J.dentro) {
