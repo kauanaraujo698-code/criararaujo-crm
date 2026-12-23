@@ -367,6 +367,35 @@ async function gerarFU(cfg: Record<string, any>, emp: Record<string, any>, chat:
   const partes = Math.random() < 0.5 ? [saudacao(true) + " " + esc[0], ...esc.slice(1)] : [saudacao(), ...esc];
   return { partes, pular: false, motivo: `follow-up ${n + 1} (modelo)` };
 }
+// ---------- bloqueio: antes chegava ✓✓/visualizada, agora fica só ✓ há mais de 24h ----------
+async function checarEntrega(chatId: string): Promise<"ok" | "bloqueio" | "nao_entregue" | "?"> {
+  const r = await waha(`/api/${SESSAO}/chats/${encodeURIComponent(chatId)}/messages?limit=40&downloadMedia=false`);
+  if (!r.ok || !Array.isArray(r.j)) return "?";
+  const nossas = (r.j as Record<string, any>[]).filter((m) => m.fromMe && typeof m.ack === "number").map((m) => ({ ts: Number(m.timestamp) * 1000, ack: Number(m.ack) })).sort((a, b) => a.ts - b.ts);
+  if (!nossas.length) return "?";
+  const lim = Date.now() - 24 * 3600000;
+  const ultEntregue = Math.max(0, ...nossas.filter((m) => m.ack >= 2).map((m) => m.ts));
+  const presas = nossas.filter((m) => m.ts > ultEntregue && m.ack <= 1);
+  if (!presas.length || presas[0].ts > lim) return "ok";
+  if (presas.some((m) => m.ack >= 2)) return "ok";
+  return ultEntregue ? "bloqueio" : "nao_entregue";
+}
+async function marcarEntrega(c: Row, st: string, log: string[]) {
+  const d = c.data, et = new Set<string>(d.etiquetas || []);
+  et.add(st === "bloqueio" ? "Possível bloqueio" : "Não entregue");
+  await gravar("wa_chats", c.id, { ...d, agente: "parado", etiquetas: [...et], agBloqueio: { tipo: st, em: new Date().toISOString() } });
+  log.push(`${st === "bloqueio" ? "possível bloqueio" : "não entregue"}: ${d.nome || c.id} (agente parado)`);
+}
+// varredura leve: até 12 conversas por rodada, cada uma no máx. a cada 12h
+async function varrerBloqueios(log: string[]) {
+  const agora = Date.now();
+  const chats = (await ler("wa_chats", "&data->>agente=eq.ativo")).filter((c) => c.data.ultimaDe === "eu" && agora - Date.parse(c.data.ultimaEm || "") > 24 * 3600000 && !(c.data.agEntregaEm && agora - Date.parse(c.data.agEntregaEm) < 12 * 3600000)).slice(0, 12);
+  for (const c of chats) {
+    const st = await checarEntrega(c.id);
+    if (st === "bloqueio" || st === "nao_entregue") await marcarEntrega(c, st, log);
+    else await gravar("wa_chats", c.id, { ...c.data, agEntregaEm: new Date().toISOString() });
+  }
+}
 async function followUps(cfg: Record<string, any>, emp: Record<string, any>, log: string[]) {
   if (cfg.fuAtivo === false) return;
   const est = (await ler("ag_estado", "&id=eq.estado"))[0]?.data || {};
@@ -379,7 +408,7 @@ async function followUps(cfg: Record<string, any>, emp: Record<string, any>, log
   const cand: { c: Row; n: number; atraso: number }[] = [];
   for (const c of chats) {
     const d = c.data, et: string[] = d.etiquetas || [];
-    if (et.some((x) => /Sem interesse|Agendado|Precisa de você|Sem resposta/.test(x))) continue;
+    if (et.some((x) => /Sem interesse|Agendado|Precisa de você|Sem resposta|Possível bloqueio|Não entregue/.test(x))) continue;
     const n = Number(d.agFu) || 0, base = Date.parse(n ? d.agFuBase || d.ultimaEm : d.ultimaEm);
     if (!base) continue;
     if (n >= 3) { // depois do 3º follow-up, espera mais 4 dias e encerra como "Sem resposta"
@@ -392,6 +421,7 @@ async function followUps(cfg: Record<string, any>, emp: Record<string, any>, log
   cand.sort((a, b) => b.atraso - a.atraso);
   const { c, n } = cand[0], d = c.data;
   const base = n ? d.agFuBase || d.ultimaEm : d.ultimaEm;
+  { const st = await checarEntrega(c.id); if (st === "bloqueio" || st === "nao_entregue") { await marcarEntrega(c, st, log); return; } }
   let res: Record<string, any>;
   try { res = await gerarFU(cfg, emp, c, n); } catch (e) { log.push("follow-up: IA falhou " + (e as Error).message); est.fuProximo = new Date(agora + 5 * 60000).toISOString(); await gravar("ag_estado", "estado", est); return; }
   if (res.pular) { await gravar("wa_chats", c.id, { ...d, agFu: 3, agFuBase: base, agFuMotivo: String(res.motivo || "").slice(0, 200) }); log.push(`follow-up pulado ${c.id}: ${res.motivo || ""}`); return; }
@@ -731,6 +761,7 @@ Deno.serve(async (req) => {
     if (J.util) {
       await primeiroContato(cfg, log, emp);
       try { await followUps(cfg, emp, log); } catch (e) { log.push("follow-up: " + (e as Error).message); }
+      try { await varrerBloqueios(log); } catch (e) { log.push("bloqueio: " + (e as Error).message); }
       await buscaAutomatica(cfgRow, log);
     }
     await gravar("ag_estado", "ultimo", { em: new Date().toISOString(), log: log.slice(0, 6) });
