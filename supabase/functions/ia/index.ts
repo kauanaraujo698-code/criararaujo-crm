@@ -206,6 +206,11 @@ async function chamar(prov: string, modelo: string, chave: string, cfgP: any, sy
       r = await fetch(`${base}/chat/completions`, { method: "POST", headers: h2, body: JSON.stringify(body), signal: ctl });
       raw = await r.text().catch(() => ""); try { j = JSON.parse(raw); } catch { j = {}; }
     }
+    if (r.status === 400 && body.response_format && /failed to generate json|json_validate_failed/i.test(raw)) { // modo JSON nativo falhou: tenta de novo pedindo JSON só no texto
+      delete body.response_format;
+      r = await fetch(`${base}/chat/completions`, { method: "POST", headers: hd, body: JSON.stringify(body), signal: ctl });
+      raw = await r.text().catch(() => ""); try { j = JSON.parse(raw); } catch { j = {}; }
+    }
     const lim: Record<string, string> = {}; for (const k of ["x-ratelimit-remaining-requests", "x-ratelimit-remaining-tokens", "x-ratelimit-limit-requests"]) { const v = r.headers.get(k); if (v) lim[k.replace("x-ratelimit-", "")] = v; }
     if (!r.ok) return { ok: false, status: r.status, erro: j.error?.message || j.message || "HTTP " + r.status, limites: lim };
     const msg = j.choices?.[0]?.message || {};
