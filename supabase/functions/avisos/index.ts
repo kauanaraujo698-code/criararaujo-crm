@@ -126,7 +126,7 @@ async function retrato() {
   const tarefas = await ler("tarefas");
   const cfg = cfgR[0]?.data || {};
   const cols: string[][] = Array.isArray(cfg.colunas) && cfg.colunas.length ? cfg.colunas : [["afazer", "Pré-produção"], ["andamento", "Gravação / produção"], ["revisao", "Edição / revisão"], ["concluido", "Entregue"]];
-  const nome = (id: string) => cli.find((c) => c.id === id)?.data?.nome || "—";
+  const nome = (id: string) => { const d = cli.find((c) => c.id === id)?.data; if (!d) return "—"; return d.empresa && d.empresa !== d.nome ? `${d.empresa} (${d.nome})` : (d.nome || d.empresa || "—"); };
   const v = (x: unknown) => Number(x) || 0;
   const recMes = pags.filter((p) => p.data.status === "pago" && String(p.data.pagoEm || p.data.vencimento || "").startsWith(mes)).reduce((s, p) => s + v(p.data.valor), 0);
   const despMes = desp.filter((d) => d.data.recorrente === "mensal" ? String(d.data.data || "").slice(0, 7) <= mes : String(d.data.data || "").startsWith(mes)).reduce((s, d) => s + v(d.data.valor), 0);
@@ -136,7 +136,7 @@ async function retrato() {
   L.push("AGENDA (próximos 14 dias e últimos 3):", ...agenda.filter((e) => e.data.data && e.data.data >= addD(dia, -3) && e.data.data <= addD(dia, 14)).sort((a, b) => (a.data.data + (a.data.hora || "")).localeCompare(b.data.data + (b.data.hora || ""))).map((e) => `- ${fd(e.data.data)} ${e.data.hora || ""} | ${e.data.titulo}${e.data.clienteId ? " | " + nome(e.data.clienteId) : ""}${e.data.local ? " | " + e.data.local : ""}`));
   L.push("TRABALHOS (título | cliente | etapa | prazo | valor):", ...trabs.slice(0, 80).map((t) => `- [trab:${t.id}] ${t.data.titulo} | ${nome(t.data.clienteId)} | ${(cols.find((c) => c[0] === t.data.status) || cols[0])[1]} | ${t.data.prazo ? fd(t.data.prazo) : "sem prazo"} | ${money(t.data.valor)}`));
   const ET: Record<string, string> = { lead: "Lead", contato: "Contato feito", proposta: "Proposta enviada", negociacao: "Negociação", fechado: "Cliente ativo", perdido: "Perdido" };
-  L.push("CLIENTES (nome | etapa do funil | telefone | origem):", ...cli.slice(0, 120).map((c) => `- [cli:${c.id}] ${c.data.nome} | ${ET[c.data.etapa] || c.data.etapa || "Lead"} | ${c.data.telefone || ""} | ${c.data.origem || ""}`));
+  L.push("CLIENTES (nome | etapa do funil | telefone | origem):", ...cli.slice(0, 120).map((c) => `- [cli:${c.id}] ${nome(c.id)} | ${ET[c.data.etapa] || c.data.etapa || "Lead"} | ${c.data.telefone || ""} | ${c.data.origem || ""}`));
   L.push(`POSTS AGUARDANDO APROVAÇÃO: ${posts.filter((p) => p.data.status === "aprovacao").map((p) => p.data.titulo + " (" + nome(p.data.clienteId) + ")").join("; ") || "nenhum"}`);
   L.push(`POSTS COM AJUSTE PEDIDO: ${posts.filter((p) => p.data.status === "ajustar").map((p) => p.data.titulo + " (" + nome(p.data.clienteId) + "): " + (p.data.comentario || "")).join("; ") || "nenhum"}`);
   L.push(`AVALIAÇÕES: ${avs.map((a) => nome(a.data.clienteId) + " " + a.data.nota + "/10" + (a.data.comentario ? " “" + a.data.comentario + "”" : "")).join("; ") || "nenhuma"}`);
