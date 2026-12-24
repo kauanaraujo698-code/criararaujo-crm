@@ -1872,7 +1872,7 @@ function vWhatsApp(){
   const q=norm(wa.busca);
   const L=wa.chats.filter(c=>(!wa.tag||(c.etiquetas||[]).includes(wa.tag))&&(!q||norm(c.nome+' '+(c.numero||'')+' '+(c.ultima||'')).includes(q)));
   const at=wa.chats.find(c=>c.chatId===wa.atual);
-  const topo=`<div class="hd"><div><h2>WhatsApp</h2><p>${conectado?`Conectado${wa.me?' como '+esc(wa.me.pushName||String(wa.me.id||'').split('@')[0]):''}. Só entram no CRM as conversas que você escolher.`:'Conecte o seu WhatsApp lendo o QR code.'}</p></div><div class="bar">${conectado?`<span class="sm mu" id="waImp"></span><button class="btn g" data-act="wa-importar">Puxar conversas antigas</button><button class="btn g" data-act="wa-sair">Desconectar</button>`:'<button class="btn" data-act="wa-conectar">Conectar</button>'}</div></div>`;
+  const topo=`<div class="hd"><div><h2>WhatsApp</h2><p>${conectado?`Conectado${wa.me?' como '+esc(wa.me.pushName||String(wa.me.id||'').split('@')[0]):''}. Só entram no CRM as conversas que você escolher.`:'Conecte o seu WhatsApp lendo o QR code.'}</p></div><div class="bar">${conectado?`<span class="sm mu" id="waImp"></span><a class="btn g" href="#instagram" data-act="ig-direct-ir">📸 Direct do Instagram${igNaoLidas()?` <span class="tag pri">${igNaoLidas()}</span>`:''}</a><button class="btn g" data-act="wa-importar">Puxar conversas antigas</button><button class="btn g" data-act="wa-sair">Desconectar</button>`:'<button class="btn" data-act="wa-conectar">Conectar</button>'}</div></div>`;
   if(!conectado)return topo+`<div class="pn waqr"><div>${wa.qr?`<img src="${esc(wa.qr)}" alt="QR code do WhatsApp">`:`<div class="empty" style="width:260px;height:260px;display:grid;place-items:center">${wa.status==='SCAN_QR_CODE'?'Carregando QR code…':wa.status==='STARTING'?'Iniciando…':'Clique em Conectar'}</div>`}</div><div><h3>Como conectar</h3><ol><li>Clique em <b>Conectar</b>.</li><li>No celular, abra o WhatsApp → <b>Aparelhos conectados</b> → <b>Conectar um aparelho</b>.</li><li>Aponte a câmera para o QR code.</li></ol><p class="sm mu">Status: ${esc(wa.status||'—')}. ${esc(wa.erro||'')}</p><p class="sm" style="color:var(--wa)">Conexão por QR code não é oficial do WhatsApp e pode levar ao bloqueio do número. Evite disparos em massa.</p></div></div>`;
   if(wa.atual&&!at&&wa.chats.length)wa.atual=null;
   return topo+`<div class="wacx ${wa.atual&&at?'aberto':''} ${wa.det?'det':''}"><aside class="wal">
@@ -2484,6 +2484,7 @@ ${agListasResumo()}
    <label>Cidades / bairros (vírgula)<input name="cidades" value="${esc(c.cidades)}"></label><label>Buscar quando a fila tiver menos de<input name="minFila" type="number" min="1" value="${esc(c.minFila)}"></label>
    <label class="full">O que o agente deve saber (ofertas, diferenciais, o que evitar)<textarea name="sobre">${esc(c.sobre)}</textarea></label></form>
    <label class="full" style="flex-direction:row;align-items:center;gap:8px;margin-top:6px"><input type="checkbox" name="reativar" style="width:auto;min-height:0"${c.reativar!==false?' checked':''}> Reativar leads que sumiram (volta a chamar quem não respondeu os follow-ups, no máximo 2 vezes; nunca quem disse que não quer)</label>
+   <label class="full" style="flex-direction:row;align-items:center;gap:8px;margin-top:6px"><input type="checkbox" name="igAuto" style="width:auto;min-height:0"${c.igAuto?' checked':''}> Responder o <b>Direct do Instagram</b> automaticamente (respostas curtas e humanas; pede o WhatsApp de quem quer orçamento e passa para você quando for algo delicado)</label>
    <label>Reativar depois de (dias sem conversa)<input name="reativarDias" type="number" min="30" value="${esc(c.reativarDias??60)}"></label><label>Reativações por dia<input name="reativarMax" type="number" min="0" max="15" value="${esc(c.reativarMax??5)}"></label>
    <div class="ft"><button class="btn" data-act="ag-salvar">Salvar configurações</button></div></div>`}`}
 async function agFila(itens){const modo=agCfg().modo;for(const f of itens){const id='f_'+uid();const o={nome:f.nome,telefone:f.telefone,nicho:f.nicho||'',clienteId:f.clienteId||'',texto:f.texto||agTexto(f.nome,f.nicho),status:modo==='auto'?'pronto':'aprovar',criado:new Date().toISOString()};await sbSet('ag_fila',id,o)}await agCarregar()}
@@ -4348,6 +4349,10 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
   if(a==='ac-salvar'){const F=$('#acF');const o={};F.querySelectorAll('[name]').forEach(x=>{o[x.name]=x.type==='checkbox'?x.checked:x.type==='number'?+x.value:x.value.trim()});await salvarConfig({autoCli:{...(S.config.autoCli||{}),...o}});toast('Automações salvas.')}
   if(a==='onb-reenv'){const c=cli(el.dataset.id);const {onb,...r}=c;await salvar('clientes',r);toast('Vou reenviar as boas-vindas nos próximos minutos.');render()}});
 document.addEventListener('change',async e=>{const el=e.target;if(el.dataset.chg!=='onb-it')return;const c=cli(el.dataset.id);if(!c||!c.onb)return;const it=(c.onb.itens||[]).map((x,i)=>i===+el.dataset.i?{...x,ok:el.checked}:x);await salvar('clientes',{...c,onb:{...c.onb,itens:it}});render()});
+
+/* ===== Direct do Instagram a partir do WhatsApp ===== */
+function igNaoLidas(){try{return (IG.conv||[]).reduce((n,c)=>n+(+c.naoLidas||0),0)}catch(e){return 0}}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act="ig-direct-ir"]');if(!el)return;try{IG.aba='direct'}catch(x){}});
 }
 </script>
 </body>

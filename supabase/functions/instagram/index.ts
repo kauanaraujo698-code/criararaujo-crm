@@ -274,6 +274,25 @@ Deno.serve(async (req) => {
       }
       const hoje = new Date().toISOString().slice(0, 10);
       if (!(await ler("ig_seg", `&id=eq.${hoje}`)).length) { const me = await ig(`/${tk.uid}?fields=followers_count,media_count`, tk.t).catch(() => null); if (me) { await gravar("ig_seg", hoje, { seguidores: me.followers_count || 0, posts: me.media_count || 0 }); saida.push("seguidores registrados"); } }
+      // Direct: sincroniza a cada ~6 min (funciona mesmo sem webhook) e responde sozinho se ligado
+      const est = (await ler("ig_estado", "&id=eq.sync"))[0]?.data || {};
+      if (!est.em || Date.now() - new Date(est.em).getTime() > 6 * 60000) { try { await sincronizar(tk); saida.push("direct sincronizado"); } catch (e) { saida.push("sync: " + (e as Error).message); } await gravar("ig_estado", "sync", { em: new Date().toISOString() }); }
+      try {
+        const cfgA = (await ler("config"))[0]?.data?.agente || {};
+        if (cfgA.igAuto) {
+          const conv = (await ler("ig_conversas")).filter((c) => { const d = c.data; return d.ultimaDe === "contato" && d.ultimaContatoEm && Date.now() - new Date(d.ultimaContatoEm).getTime() < 20 * 3600e3 && Date.now() - new Date(d.ultimaContatoEm).getTime() > 45e3 && d.agente !== "humano" && d.status !== "arquivada" && (!d.agRespEm || d.agRespEm < d.ultimaContatoEm); });
+          for (const c of conv.slice(0, 3)) {
+            const hist = (await ler("ig_msgs", `&data->>conversa=eq.${encodeURIComponent(c.id)}`)).map((r) => r.data).sort((a, b) => String(a.em).localeCompare(String(b.em))).slice(-12);
+            const r = await fetch(`${SB}/functions/v1/agente`, { method: "POST", headers: { "Content-Type": "application/json", "x-agente": seg }, body: JSON.stringify({ acao: "igResposta", nome: c.data.nome || c.data.username || "", historico: hist }) });
+            const j = await r.json().catch(() => ({})) as Record<string, any>;
+            if (j.humano || !j.texto) { await gravar("ig_conversas", c.id, { ...c.data, agente: "humano", status: "atendimento", agRespEm: new Date().toISOString() }); saida.push("direct: passou p/ você " + c.id); continue; }
+            const mr = await ig(`/${caixa(tk)}/messages`, tk.pt, { method: "POST", body: JSON.stringify({ recipient: { id: c.id }, message: { text: String(j.texto) } }) });
+            await salvarMsg(tk.uid, { mid: mr.message_id || "crm_" + Date.now(), de: "eu", texto: String(j.texto), em: new Date().toISOString(), contato: c.id }, null);
+            const at = (await ler("ig_conversas", `&id=eq.${encodeURIComponent(c.id)}`))[0]?.data || c.data; await gravar("ig_conversas", c.id, { ...at, agRespEm: new Date().toISOString(), agente: at.agente || "ativo" });
+            saida.push("direct respondido " + c.id);
+          }
+        }
+      } catch (e) { saida.push("direct auto: " + (e as Error).message); }
       const ag = (await ler("ig_posts", "&data->>status=eq.agendado")).filter((p) => p.data.quando && new Date(p.data.quando) <= new Date());
       for (const p of ag.slice(0, 2)) { try { await publicar(p.id, tk); saida.push("publicado " + p.id); } catch (e) { saida.push("erro " + (e as Error).message); } }
       return json({ ok: true, log: saida });

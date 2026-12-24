@@ -829,6 +829,18 @@ Deno.serve(async (req) => {
       const novos = await buscarLeads(cfgRow, nicho, cidade, Math.max(1, Math.min(20, Number(corpo.qtd) || 10)), !!corpo.soGoogle);
       return json({ ok: true, novos });
     }
+    // resposta para o Direct do Instagram (chamada pela função instagram)
+    if (corpo.acao === "igResposta") {
+      const emp = (await ler("config"))[0]?.data?.empresa || {}; const hist = Array.isArray(corpo.historico) ? corpo.historico.slice(-12) : [];
+      const sys = `Você é o atendente virtual da ${emp.razao || "Criar Araújo"} (agência de marketing em Campinas/SP do ${String(emp.rep || "Kauan").split(" ")[0]}) respondendo o Direct do Instagram.
+Serviços: tráfego pago, social media, captação e edição de vídeo, fotografia, criação de sites e sistemas, identidade visual.
+${cfg.sobre ? "Sobre a empresa: " + cfg.sobre : ""}
+REGRAS: escreva como gente, curto (1 a 3 frases), simpático, sem parecer robô, sem listas. Responda o que a pessoa perguntou. Não invente preços: se perguntarem valor, diga que depende do que ela precisa e peça o WhatsApp para o ${String(emp.rep || "Kauan").split(" ")[0]} mandar uma proposta. Se a pessoa quiser conversar/fechar/marcar, peça o número de WhatsApp. Se for mensagem pessoal, elogio, figurinha ou algo que não é sobre serviço, responda de forma leve e curta. Se pedir para falar com humano, ou reclamar, ou o assunto for delicado, marque humano=true.
+Responda SÓ em JSON: {"texto":"...","humano":false}`;
+      const conv = hist.map((m: any) => `${m.de === "eu" ? "Nós" : "Cliente"}: ${String(m.texto || "").slice(0, 500)}`).join("\n");
+      try { const r = await gemini(sys, `Conversa no Direct${corpo.nome ? " com " + corpo.nome : ""}:\n${conv}\n\nEscreva a próxima resposta.`, 400, MODELOS_CONVERSA); return json({ ok: true, texto: humanizar(String(r.texto || "")).slice(0, 900), humano: !!r.humano }); }
+      catch (e) { return json({ error: (e as Error).message }, 500); }
+    }
     if (!cfg.ativo) return json({ ok: true, log: ["agente desligado"] });
     const J = janelaAgente(cfg);
     if (!corpo.acao) try { const ss = await garantirSessao(log); if (ss !== "WORKING") { await gravar("ag_estado", "ultimo", { em: new Date().toISOString(), log: ["WhatsApp desconectado (" + ss + "): reconecte em WhatsApp → Conectar"] }); return json({ ok: true, log: ["whatsapp " + ss] }); } } catch (e) { console.error("sessão", (e as Error).message); }

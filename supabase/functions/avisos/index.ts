@@ -345,7 +345,7 @@ const fd = (s: string) => String(s || "").slice(0, 10).split("-").reverse().join
 async function verificar(log: string[]) {
   const est = (await ler("push_estado", "&id=eq.estado"))[0]?.data || {};
   const agora = new Date().toISOString(), desde = est.desde || new Date(Date.now() - 10 * 60000).toISOString();
-  const { dia, hm } = br();
+  const { dia, hm } = br(); const cfgAll = (await ler("config"))[0]?.data || {};
   const [cli, chats, posts, briefs, avs, agenda, rasc, pags, trabs, props] = await Promise.all(["clientes", "wa_chats", "posts", "briefings", "avaliacoes", "agenda", "ag_rasc", "pagamentos", "trabalhos", "propostas"].map((c) => ler(c)));
   const nome = (id: string) => cli.find((c) => c.id === id)?.data?.nome || "Cliente";
   const M: Record<string, unknown>[] = [];
@@ -357,6 +357,7 @@ async function verificar(log: string[]) {
   }
   for (const e of agenda) if (String(e.id).startsWith("ag_") && novo(e.data.criado)) M.push({ t: "🤖 Agente marcou " + (/liga/i.test(e.data.titulo) ? "uma ligação" : "uma reunião"), b: `${e.data.titulo} · ${fd(e.data.data)}${e.data.hora ? " às " + e.data.hora : ""}`, z: `*${e.data.titulo}*\n📅 ${fd(e.data.data)}${e.data.hora ? " às " + e.data.hora : ""} (${e.data.duracao || 30} min)\n${e.data.obs ? "Resumo: " + String(e.data.obs).replace(/^Marcado pelo agente\.\s*/, "").slice(0, 300) + "\n" : ""}Já está na sua agenda e no Google Agenda.`, u: "#agenda", tag: "agm-" + e.id });
   for (const r of rasc) if (novo(r.data.criado)) M.push({ t: "🤖 Resposta para aprovar", b: `${r.data.nome || r.id}: “${String(r.data.lead || "").slice(0, 80)}”`, z: `*${r.data.nome || r.id}* escreveu: “${String(r.data.lead || "").slice(0, 200)}”\nO agente sugeriu: “${(r.data.partes || []).join(" / ").slice(0, 300)}”\n👉 Aprove ou edite em CRM → Agente IA.`, u: "#agente", tag: "rasc-" + r.id });
+  for (const c of (await ler("ig_conversas")).filter((c) => c.data.ultimaDe === "contato" && Number(c.data.naoLidas) > 0 && novo(c.data.ultimaContatoEm) && (c.data.agente === "humano" || !(cfgAll.agente || {}).igAuto))) M.push({ t: "📸 Direct de @" + (c.data.username || c.data.nome || "Instagram"), b: String(c.data.ultima || "").slice(0, 120), z: `📸 *Direct do Instagram* – @${c.data.username || c.data.nome || ""}: “${String(c.data.ultima || "").slice(0, 300)}”` });
   for (const f of (await ler("arquivos", "&data->>doCliente=eq.true")).filter((f) => novo(f.data.criado))) M.push({ t: "📎 Arquivo do cliente", b: `${nome(f.data.clienteId)} enviou "${f.data.nome}" pelo portal`, z: `📎 *${nome(f.data.clienteId)}* enviou um arquivo pelo portal: ${f.data.nome}` });
   for (const p of posts) if (novo(p.data.respondidoEm)) M.push({ t: p.data.status === "aprovado" ? "✅ Post aprovado" : "✏️ Cliente pediu ajuste", b: `${p.data.titulo} · ${nome(p.data.clienteId)}${p.data.status === "ajustar" && p.data.comentario ? " — " + String(p.data.comentario).slice(0, 80) : ""}`, u: "#posts", tag: "post-" + p.id });
   for (const b of briefs) if (novo(b.data.respondidoEm)) M.push({ t: "📝 Briefing respondido", b: nome(b.data.clienteId), u: "#c-" + b.data.clienteId, tag: "br-" + b.id });
