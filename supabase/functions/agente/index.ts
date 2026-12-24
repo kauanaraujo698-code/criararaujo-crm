@@ -544,6 +544,35 @@ async function contatoLista(f: Record<string, any>, lista: Record<string, any>, 
   await gravar("wa_chats", chatId, { ...(ja?.data || {}), nome: f.nome, numero: num, clienteId: cid, etiquetas: ["Agente", "Lista: " + (lista.nome || "")], naoLidas: 0, ultima: partes[partes.length - 1], ultimaEm: em, ultimaDe: "eu", agente: "ativo", agVisto: em, listaId: f.listaId, criado: ja?.data?.criado || em });
   return { chatId, em, cid, num };
 }
+// ---------- reativação: volta a chamar quem sumiu há 60+ dias (no máx. 2 vezes; nunca quem recusou) ----------
+async function reativar(cfg: Record<string, any>, log: string[]) {
+  if (cfg.reativar === false) return;
+  const max = Math.max(0, Math.min(15, Number(cfg.reativarMax ?? 5))); if (!max) return;
+  const { dia } = agoraBR(); const est = (await ler("ag_estado", "&id=eq.reativar"))[0]?.data || {};
+  if (est.dia !== dia) { est.dia = dia; est.n = 0; } if (est.n >= max) return;
+  if (est.ultimo && Date.now() - new Date(est.ultimo).getTime() < 20 * 60000) return; // espaça os envios
+  const dias = Math.max(30, Number(cfg.reativarDias) || 60), limite = new Date(Date.now() - dias * DIA).toISOString();
+  const BLOQ = /sem interesse|bloqueio|não entregue|indicou contato|você assumiu|precisa de você|cliente|20\d\d/i;
+  const clientes = await ler("clientes"); const etapa = (id: string) => clientes.find((c) => c.id === id)?.data?.etapa || "";
+  const cand = (await ler("wa_chats")).filter((c) => { const d = c.data; const et: string[] = d.etiquetas || [];
+    return et.includes("Agente") && d.ultimaEm && d.ultimaEm < limite && Number(d.agFu || 0) >= 3 && !et.some((t) => BLOQ.test(t)) && !["fechado", "perdido"].includes(etapa(d.clienteId)) && Number(d.agReat || 0) < 2 && (!d.agReatEm || d.agReatEm < limite) && d.agente !== "humano"; })
+    .sort((a, b) => String(a.data.ultimaEm).localeCompare(String(b.data.ultimaEm)));
+  const c = cand[0]; if (!c) return;
+  // confere se a pessoa recusou em algum momento
+  const msgs = (await ler("wa_msgs", `&data->>chatId=eq.${encodeURIComponent(c.id)}`)).map((r) => r.data);
+  if (msgs.some((m) => m.de !== "eu" && PARAR.test(String(m.texto || "")))) { await gravar("wa_chats", c.id, { ...c.data, agReat: 9 }); return; }
+  const nome = String(c.data.nome || "").split(/\s[|–-]\s/)[0].trim(); const f = clientes.find((x) => x.id === c.data.clienteId)?.data || {};
+  const ideia = valorNicho(String(f.tags || f.nicho || c.data.nicho || ""));
+  const v = [
+    [`${saudacao()}${nome ? " É da " + nome + "?" : ""}`, `Aqui é o Kauan, da Criar Araújo. Faz um tempinho que a gente se falou e lembrei de vocês 😊`, `Tô com umas ideias novas pra começar o ano: ${ideia}. Faz sentido eu te mostrar?`],
+    [`${saudacao()}`, `Kauan aqui, da Criar Araújo! A gente conversou faz uns meses${nome ? " sobre a " + nome : ""}`, `Separei um exemplo que acho que combina muito com vocês. Posso te mandar?`],
+    [`Oi${nome ? ", " + nome : ""}! ${saudacao(true)}`, `Passando rapidinho pra saber como andam as coisas aí`, `Se ainda fizer sentido melhorar o Instagram ou os anúncios esse ano, eu tenho uma condição boa pra quem já conversou comigo. Quer saber?`],
+  ][Math.floor(Math.random() * 3)];
+  let em = ""; for (const t of v) { em = await enviar(c.id, t); await dorme(900 + Math.random() * 1200); }
+  await gravar("wa_chats", c.id, { ...c.data, agente: "ativo", agFu: 0, agFuBase: em, agVisto: em, agReat: Number(c.data.agReat || 0) + 1, agReatEm: em, ultima: v[v.length - 1], ultimaEm: em, ultimaDe: "eu", etiquetas: [...new Set([...(c.data.etiquetas || []), "Reativado"])] });
+  est.n = (est.n || 0) + 1; est.ultimo = new Date().toISOString(); await gravar("ag_estado", "reativar", est);
+  log.push(`reativou ${c.data.nome || c.id}`);
+}
 // ---------- teste A/B de mensagens das listas ----------
 function abTexto(t: string, f: Record<string, any>) {
   const nome = String(f.nome || "").split(/\s[|–-]\s/)[0].trim() || "tudo bem";
@@ -840,9 +869,11 @@ Deno.serve(async (req) => {
     const chats = (await ler("wa_chats", "&data->>agente=eq.ativo")).filter((c) => c.data.ultimaDe === "contato" && String(c.data.ultimaEm || "") > String(c.data.agVisto || "") && !c.data.agRasc && Date.now() - new Date(c.data.ultimaEm).getTime() > 75000);
     for (const ch of chats.slice(0, 3)) { try { await responder(cfg, emp, ch, agenda, log); } catch (e) { log.push("falha " + ch.id + ": " + (e as Error).message); } }
     try { await dispararListas(cfg, log, emp); } catch (e) { log.push("listas: " + (e as Error).message); }
+    try { await abAvaliar(log); } catch (e) { log.push("a/b: " + (e as Error).message); }
     if (J.util) {
       await primeiroContato(cfg, log, emp);
       try { await followUps(cfg, emp, log); } catch (e) { log.push("follow-up: " + (e as Error).message); }
+      try { await reativar(cfg, log); } catch (e) { log.push("reativação: " + (e as Error).message); }
       try { await varrerBloqueios(log); } catch (e) { log.push("bloqueio: " + (e as Error).message); }
       await buscaAutomatica(cfgRow, log);
     }

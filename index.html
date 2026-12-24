@@ -580,6 +580,7 @@ code.cp{display:inline-block;background:#151517;border:1px solid var(--ln);borde
 .board::-webkit-scrollbar{height:12px}.board::-webkit-scrollbar-thumb{background:#3a3a40;border-radius:8px}.board::-webkit-scrollbar-track{background:transparent}
 @media(max-width:760px){.bchips{margin:0 -14px 10px;padding:2px 14px 4px}.bchips .bseta{display:none}.board{max-height:none;cursor:auto}.board .col{max-height:calc(100dvh - 250px)}}
 .cfgtabs{display:flex;gap:6px;overflow-x:auto;margin:4px 0 14px;padding-bottom:4px;border-bottom:1px solid var(--ln);scrollbar-width:none}.cfgtabs::-webkit-scrollbar{display:none}.cfgtabs button{flex:none;background:none;border:0;border-bottom:2px solid transparent;color:var(--mu);padding:10px 12px;font:600 14px inherit;cursor:pointer}.cfgtabs button.on{color:var(--pri);border-bottom-color:var(--pri)}main .pn[hidden],main .g2[hidden]{display:none!important}
+.lnota{float:right;margin-left:6px;font:700 11px/1 inherit;padding:4px 7px;border-radius:999px;background:#26262a;color:var(--mu)}.lnota.q2{background:rgba(255,222,89,.15);color:var(--pri)}.lnota.q3{background:rgba(229,72,77,.18);color:#ff8a8e}
 </style>
 <div class="ov-bg" id="ov"><div class="md" id="md" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="tbtn" hidden>Desfazer</button></div>
@@ -804,8 +805,8 @@ function vKanban(){
 function vFunil(){
   const tot=S.clientes.length,fech=S.clientes.filter(c=>c.etapa==='fechado').length,perd=S.clientes.filter(c=>c.etapa==='perdido').length;
   const conv=fech+perd?Math.round(fech/(fech+perd)*100):0;
-  return `<div class="hd"><div><h2>Funil de vendas</h2><p>${tot} contatos · taxa de fechamento ${conv}% (fechados ÷ decididos)</p></div><div class="bar"><button class="btn g" data-act="fn-cols">⚙ Colunas</button><button class="btn" data-act="novo-cliente">+ Novo lead</button></div></div>
-  ${!tot?vazio('Nenhum lead no funil ainda.','novo-cliente','+ Adicionar lead'):`<div class="board">${ETAPAS.map(([k,l],i)=>{const C=S.clientes.filter(c=>etapaDe(c)===k);return `<section class="col" data-drop="cli" data-k="${k}"><header><h3>${esc(l)}</h3><span>${C.length} · ${esc(money(C.reduce((s,c)=>s+(+c.valor||0),0)))}</span></header>${C.map(c=>`<div class="cd" draggable="true" data-drag="cli" data-id="${esc(c.id)}" data-go="c-${esc(c.id)}"><b>${esc(c.nome)}</b>${c.empresa?`<div class="sm mu">${esc(c.empresa)}</div>`:''}<div class="meta">${c.valor?`<span>${esc(money(c.valor))}</span>`:''}${c.origem?`<span class="tag">${esc(c.origem)}</span>`:''}</div><div class="mv"><button class="ic" data-act="mov-cli" data-d="-1" data-id="${esc(c.id)}" aria-label="Etapa anterior" ${i===0?'disabled':''}>←</button><button class="ic" data-act="mov-cli" data-d="1" data-id="${esc(c.id)}" aria-label="Próxima etapa" ${i===ETAPAS.length-1?'disabled':''}>→</button></div></div>`).join('')}</section>`}).join('')}</div>`}`;
+  return `<div class="hd"><div><h2>Funil de vendas</h2><p>${tot} contatos · taxa de fechamento ${conv}% (fechados ÷ decididos)</p></div><div class="bar"><button class="btn g" data-act="fn-ordem" title="Ordenar cartões">${fnOrdem==='nota'?'🔥 Mais quentes primeiro':'↕ Ordem normal'}</button><button class="btn g" data-act="fn-cols">⚙ Colunas</button><button class="btn" data-act="novo-cliente">+ Novo lead</button></div></div>
+  ${!tot?vazio('Nenhum lead no funil ainda.','novo-cliente','+ Adicionar lead'):`<div class="board">${ETAPAS.map(([k,l],i)=>{const C=S.clientes.filter(c=>etapaDe(c)===k);return `<section class="col" data-drop="cli" data-k="${k}"><header><h3>${esc(l)}</h3><span>${C.length} · ${esc(money(C.reduce((s,c)=>s+(+c.valor||0),0)))}</span></header>${(fnOrdem==='nota'?C.slice().sort((a,b)=>(notaLead(b)??-1)-(notaLead(a)??-1)):C).map(c=>`<div class="cd" draggable="true" data-drag="cli" data-id="${esc(c.id)}" data-go="c-${esc(c.id)}">${notaTag(c)}<b>${esc(c.nome)}</b>${c.empresa?`<div class="sm mu">${esc(c.empresa)}</div>`:''}<div class="meta">${c.valor?`<span>${esc(money(c.valor))}</span>`:''}${c.origem?`<span class="tag">${esc(c.origem)}</span>`:''}</div><div class="mv"><button class="ic" data-act="mov-cli" data-d="-1" data-id="${esc(c.id)}" aria-label="Etapa anterior" ${i===0?'disabled':''}>←</button><button class="ic" data-act="mov-cli" data-d="1" data-id="${esc(c.id)}" aria-label="Próxima etapa" ${i===ETAPAS.length-1?'disabled':''}>→</button></div></div>`).join('')}</section>`}).join('')}</div>`}`;
 }
 
 function tabelaPag(L,mostrarCli){
@@ -2427,7 +2428,7 @@ function depoisHd(h,ins){const i=h.indexOf('<div class="hd">');if(i<0)return ins
 const ajR=ajustesRotina;ajustesRotina=()=>ajR()+ajustesNovos();
 
 /* ================= Agente de prospecção (SDR) ================= */
-const AG_PAD={fuAtivo:true,fu1:24,fu2:3,fu3:7,fuMin:8,fuMax:20,fuLimite:20,autoBusca:false,nichos:'',cidades:'Campinas',minFila:10,ativo:false,modo:'aprovar',limite:10,hIni:'09:00',hFim:'18:00',dMin:3,dMax:8,slots:'10:00,14:00,16:00',dur:30,tipo:'reuniao',meet:'',sobre:''};
+const AG_PAD={reativar:true,reativarMax:5,reativarDias:60,fuAtivo:true,fu1:24,fu2:3,fu3:7,fuMin:8,fuMax:20,fuLimite:20,autoBusca:false,nichos:'',cidades:'Campinas',minFila:10,ativo:false,modo:'aprovar',limite:10,hIni:'09:00',hFim:'18:00',dMin:3,dMax:8,slots:'10:00,14:00,16:00',dur:30,tipo:'reuniao',meet:'',sobre:''};
 const agCfg=()=>({...AG_PAD,...(S.config.agente||{})});
 const ag={fila:[],rasc:[],est:{},chats:[],listas:[],lest:{},ok:false,busy:false,log:'',lAbre:''};
 async function agCarregar(){if(!iaServidor())return;const {data}=await sb.from('registros').select('col,id,data').in('col',['ag_fila','ag_rasc','ag_estado','ag_listas']);
@@ -2478,6 +2479,8 @@ ${agListasResumo()}
    <label class="full">Nichos da busca automática (separados por vírgula)<input name="nichos" value="${esc(c.nichos)}" placeholder="Hamburguerias, Barbearias, Clínicas de estética"></label>
    <label>Cidades / bairros (vírgula)<input name="cidades" value="${esc(c.cidades)}"></label><label>Buscar quando a fila tiver menos de<input name="minFila" type="number" min="1" value="${esc(c.minFila)}"></label>
    <label class="full">O que o agente deve saber (ofertas, diferenciais, o que evitar)<textarea name="sobre">${esc(c.sobre)}</textarea></label></form>
+   <label class="full" style="flex-direction:row;align-items:center;gap:8px;margin-top:6px"><input type="checkbox" name="reativar" style="width:auto;min-height:0"${c.reativar!==false?' checked':''}> Reativar leads que sumiram (volta a chamar quem não respondeu os follow-ups, no máximo 2 vezes; nunca quem disse que não quer)</label>
+   <label>Reativar depois de (dias sem conversa)<input name="reativarDias" type="number" min="30" value="${esc(c.reativarDias??60)}"></label><label>Reativações por dia<input name="reativarMax" type="number" min="0" max="15" value="${esc(c.reativarMax??5)}"></label>
    <div class="ft"><button class="btn" data-act="ag-salvar">Salvar configurações</button></div></div>`}`}
 async function agFila(itens){const modo=agCfg().modo;for(const f of itens){const id='f_'+uid();const o={nome:f.nome,telefone:f.telefone,nicho:f.nicho||'',clienteId:f.clienteId||'',texto:f.texto||agTexto(f.nome,f.nicho),status:modo==='auto'?'pronto':'aprovar',criado:new Date().toISOString()};await sbSet('ag_fila',id,o)}await agCarregar()}
 async function agApagar(col,id){await sb.from('registros').delete().eq('col',col).eq('id',id)}
@@ -4297,7 +4300,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
 
 /* ===== Configurações em sub-abas ===== */
 const CFG_ABAS=[['empresa','Empresa e documentos',/seu negócio|^logo|dados da empresa|assinatura/i],['whats','WhatsApp e avisos',/notifica|whatsapp/i],['clientes','Clientes e automações',/briefing|agenda|avalia|automa/i],['ia','Inteligência artificial',/intelig|central de ia/i],['sistema','Sistema e backup',/saúde|backup|segurança/i]];
-let cfgAba=(()=>{try{return localStorage.getItem('crm-cfg-aba')||'empresa'}catch(e){return 'empresa'}})();
+var cfgAba=(()=>{try{return localStorage.getItem('crm-cfg-aba')||'empresa'}catch(e){return 'empresa'}})();
 const vAjB=vAjustes;vAjustes=function(){const h=vAjB.apply(this,arguments);const bar=`<div class="tabs cfgtabs">${CFG_ABAS.map(([k,l])=>`<button type="button" class="${cfgAba===k?'on':''}" data-act="cfg-aba" data-k="${k}">${l}</button>`).join('')}</div>`;
   const i=h.indexOf('</div></div>');return i>0?h.slice(0,i+12)+bar+h.slice(i+12):bar+h};
 function cfgAplicar(){if(rota()!=='ajustes')return;const re=(CFG_ABAS.find(x=>x[0]===cfgAba)||CFG_ABAS[0])[2];
@@ -4305,6 +4308,18 @@ function cfgAplicar(){if(rota()!=='ajustes')return;const re=(CFG_ABAS.find(x=>x[
   document.querySelectorAll('main .g2').forEach(g=>{const vis=[...g.children].some(c=>!c.hidden);g.hidden=!vis})}
 const renderCfg=render;render=function(){const r=renderCfg.apply(this,arguments);try{cfgAplicar()}catch(e){}return r};
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act="cfg-aba"]');if(!el)return;cfgAba=el.dataset.k;try{localStorage.setItem('crm-cfg-aba',cfgAba)}catch(x){}document.querySelectorAll('.cfgtabs button').forEach(b=>b.classList.toggle('on',b.dataset.k===cfgAba));cfgAplicar();scrollTo(0,0)});
+
+/* ===== Nota de lead (0–100) ===== */
+var fnOrdem=(()=>{try{return localStorage.getItem('crm-fn-ordem')||'nota'}catch(e){return 'nota'}})();
+function notaLead(c){if(!c||c.etapa==='fechado'||c.etapa==='perdido')return null;
+  const ch=(wa.chats||[]).find(x=>x.clienteId===c.id);let s=ch?scoreChat(ch):0;const et=(ch&&ch.etiquetas)||[];
+  if(ch&&(ch.agente==='agendado'||et.includes('Agendado')))s+=25;
+  if(et.some(t=>/sem interesse|bloqueio|não entregue/i.test(t)))s=Math.min(s,5);
+  if(c.potencial)s=Math.max(s,Math.round(+c.potencial*0.6));
+  if(!ch){s+=c.etapa==='proposta'?35:c.etapa==='negociacao'?45:c.etapa==='contato'?15:5;if(c.ultimoContato&&haDias(c.ultimoContato)<3)s+=10}
+  return Math.max(0,Math.min(100,Math.round(s)))}
+function notaTag(c){const n=notaLead(c);if(n==null)return '';const cl=n>=70?'q3':n>=40?'q2':'q1';return `<span class="lnota ${cl}" title="Nota do lead: respostas, interesse, etapa e há quanto tempo falou">${n>=70?'🔥 ':''}${n}</span>`}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act="fn-ordem"]');if(!el)return;fnOrdem=fnOrdem==='nota'?'normal':'nota';try{localStorage.setItem('crm-fn-ordem',fnOrdem)}catch(x){}render()});
 }
 </script>
 </body>
