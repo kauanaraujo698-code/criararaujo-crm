@@ -108,6 +108,34 @@ Deno.serve(async (req) => {
       await gravar(user, "propostas", p.id, { ...d, status: "aceita", aceite, trabalhoId: tid, pagamentoId: pagId });
       return json({ ok: true, status: "aceita", entrada, pix: entrada > 0 ? pix : null, txid: pub.txid });
     }
+    // ---------- Portal: documentos, checklist de boas-vindas e envio de arquivos ----------
+    if (corpo.acao === "portalDoc" || corpo.acao === "portalOnb" || corpo.acao === "portalUpload") {
+      const c = await q1(`select=user_id,id,data&col=eq.clientes&data->>portalToken=eq.${t}`);
+      if (!c) return json({ error: "Link inválido ou expirado." }, 404);
+      if (corpo.acao === "portalOnb") {
+        const o = c.data.onb || {}; const i = Number(corpo.i); if (!Array.isArray(o.itens) || !o.itens[i]) return json({ error: "Item inválido." }, 400);
+        o.itens[i] = { ...o.itens[i], ok: !!corpo.ok, porCliente: true }; await gravar(c.user_id, "clientes", c.id, { ...c.data, onb: o }); return json({ ok: true });
+      }
+      if (corpo.acao === "portalDoc") {
+        const tipo = String(corpo.tipo || ""), id = String(corpo.id || "");
+        const row = await q1(`select=data&user_id=eq.${c.user_id}&col=eq.${tipo === "contrato" ? "contratos" : "pagamentos"}&id=eq.${encodeURIComponent(id)}`);
+        if (!row || row.data.clienteId !== c.id || (tipo !== "contrato" && row.data.status !== "pago")) return json({ error: "Documento não encontrado." }, 404);
+        const tk = await q1(`select=data&user_id=eq.${c.user_id}&col=eq.ag_cron&id=eq.token`);
+        const r = await fetch(`${SB}/functions/v1/documentos`, { method: "POST", headers: { "Content-Type": "application/json", "x-agente": String(tk?.data?.token || "") }, body: JSON.stringify(tipo === "contrato" ? { tipo: "contrato", contratoId: id, baixar: true } : { tipo: "recibo", pagamentoId: id, baixar: true }) });
+        const j = await r.json().catch(() => ({})); if (!r.ok || !j.pdf) return json({ error: j.error || "Não consegui gerar o PDF." }, 500);
+        return json({ nome: j.nome, pdf: j.pdf });
+      }
+      // envio de arquivo pelo cliente (até 15 MB, em base64)
+      const nome = String(corpo.nome || "arquivo").replace(/[^\w.\- ()]/g, "_").slice(0, 90) || "arquivo", mime = String(corpo.mime || "application/octet-stream").slice(0, 80);
+      const b64 = String(corpo.data || ""); if (!b64 || b64.length > 21_000_000) return json({ error: "Arquivo vazio ou maior que 15 MB." }, 400);
+      const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+      const path = `${c.user_id}/clientes/${c.id}/${Date.now().toString(36)}-${nome}`;
+      const up = await fetch(`${SB}/storage/v1/object/arquivos/${encodeURI(path)}`, { method: "POST", headers: { apikey: H.apikey, ...(H.Authorization ? { Authorization: H.Authorization } : {}), "Content-Type": mime, "x-upsert": "false" }, body: bytes });
+      if (!up.ok) return json({ error: "Falha ao enviar o arquivo." }, 500);
+      const tipoA = mime.startsWith("image/") ? "foto" : mime.startsWith("video/") ? "vídeo" : mime === "application/pdf" ? "pdf" : "outro";
+      await gravar(c.user_id, "arquivos", "ac_" + uid(), { clienteId: c.id, nome, tipo: tipoA, storage: "supa", assetId: path, tamanho: bytes.length, pasta: String(corpo.pasta || "Enviados pelo cliente").slice(0, 40), doCliente: true, criado: new Date().toISOString() });
+      return json({ ok: true });
+    }
     // ---------- Portal do cliente ----------
     if (corpo.acao === "portal") {
       const c = await q1(`select=user_id,id,data&col=eq.clientes&data->>portalToken=eq.${t}`);
@@ -132,10 +160,14 @@ Deno.serve(async (req) => {
           const sr = await fetch(`${SB}/storage/v1/object/sign/arquivos`, { method: "POST", headers: H, body: JSON.stringify({ expiresIn: 86400, paths: ps }) });
           if (sr.ok) for (const z of await sr.json()) if (z.signedURL) sig[z.path] = SB + "/storage/v1" + z.signedURL;
         }
-        arquivos = A.map((x) => ({ nome: x.nome || "Arquivo", tipo: x.tipo || "", em: x.criado || "", url: x.storage === "supa" ? sig[x.assetId] || "" : (/^https:\/\//i.test(x.link || x.url || "") ? (x.link || x.url) : "") })).filter((x) => x.url);
+        arquivos = A.map((x) => ({ nome: x.nome || "Arquivo", tipo: x.tipo || "", em: x.criado || "", pasta: x.pasta || (x.doCliente ? "Enviados pelo cliente" : "Entregas"), url: x.storage === "supa" ? sig[x.assetId] || "" : (/^https:\/\//i.test(x.link || x.url || "") ? (x.link || x.url) : "") })).filter((x) => x.url);
       }
       const e = cd.empresa || {};
-      return json({ cliente: c.data.nome, trabalhos, pagamentos, pagos, posts, arquivos, aprovar: c.data.aprovToken || "", briefing: c.data.briefToken || "", aval: c.data.avalToken || "", pix: e.pix ? { chave: e.pix, nome: e.pixNome || e.razao || "Criar Araujo", cidade: e.pixCidade || "Campinas" } : null, contato: e.tel || "" });
+      const recibos = de("pagamentos").filter((x: any) => x.status === "pago").map((x: any) => ({ id: x.id, descricao: x.descricao || "Pagamento", valor: +x.valor || 0, em: x.pagoEm || "" })).sort((a, b) => b.em.localeCompare(a.em)).slice(0, 30);
+      const rc = await fetch(`${SB}/rest/v1/registros?select=id,data&user_id=eq.${c.user_id}&col=eq.contratos&data->>clienteId=eq.${c.id}`, { headers: H });
+      const contratos = ((rc.ok ? await rc.json() : []) as { id: string; data: Record<string, any> }[]).filter((x) => x.data.status !== "cancelado").map((x) => ({ id: x.id, titulo: x.data.titulo || (x.data.modelo ? "Contrato – " + x.data.modelo : "Contrato"), status: x.data.status || "", em: x.data.criado || "" }));
+      const onb = c.data.onb && Array.isArray(c.data.onb.itens) ? c.data.onb.itens.map((x: any) => ({ t: x.t, ok: !!x.ok })) : [];
+      return json({ recibos, contratos, onb, cliente: c.data.nome, trabalhos, pagamentos, pagos, posts, arquivos, aprovar: c.data.aprovToken || "", briefing: c.data.briefToken || "", aval: c.data.avalToken || "", pix: e.pix ? { chave: e.pix, nome: e.pixNome || e.razao || "Criar Araujo", cidade: e.pixCidade || "Campinas" } : null, contato: e.tel || "" });
     }
     // ---------- Avaliação ----------
     if (corpo.acao === "aval" || corpo.acao === "avaliar") {

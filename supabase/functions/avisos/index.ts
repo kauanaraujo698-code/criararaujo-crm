@@ -254,6 +254,85 @@ ${txt}`;
   log.push("assistente respondeu");
 }
 
+// ---------- automações de clientes: boas-vindas (onboarding), datas especiais e renovação de contrato ----------
+const ONB_ITENS = "Logo em boa qualidade (PNG ou PDF)\nAcesso ao Instagram e Facebook da empresa\nFotos e vídeos do negócio e dos produtos\nCores e fontes da marca (se tiver)";
+const tok36 = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, "0")).join("");
+async function zapCliente(tel: string, partes: string[]) {
+  let num = soDig(tel).replace(/^0+/, ""); if (!num.startsWith("55") && num.length >= 10) num = "55" + num; if (num.length < 12) throw new Error("telefone inválido");
+  let chatId = "";
+  for (const t of [num, num.length === 13 ? num.slice(0, 4) + num.slice(5) : num.slice(0, 4) + "9" + num.slice(4)]) { const ex = await waha(`/api/contacts/check-exists?phone=${t}&session=default`); if (ex.ok && ex.j.numberExists !== false) { chatId = String(ex.j.chatId || t + "@c.us").replace(/@s\.whatsapp\.net$/, "@c.us"); break; } }
+  if (!chatId) throw new Error("número sem WhatsApp");
+  for (const [i, texto] of partes.entries()) {
+    if (i) await new Promise((r) => setTimeout(r, 1500 + Math.random() * 1500));
+    const r = await waha(`/api/sendText`, { method: "POST", body: JSON.stringify({ session: "default", chatId, text: texto.slice(0, 4000) }) });
+    if (!r.ok) throw new Error("WhatsApp: " + JSON.stringify(r.j).slice(0, 120));
+    const x = r.j, id = typeof x.id === "string" ? x.id : (x.id?._serialized || (x.key?.id && `true_${x.key.remoteJid}_${x.key.id}`) || "crm_" + uidA());
+    await gravar("wa_msgs", String(id).replace(/@s\.whatsapp\.net/, "@c.us"), { chatId, de: "eu", texto, em: new Date().toISOString(), crm: true });
+  }
+  return chatId;
+}
+const pNomeA = (s: string) => String(s || "").trim().split(/\s+/)[0] || "";
+async function automacoesClientes(log: string[]) {
+  const cfgR = (await ler("config"))[0]?.data || {}; const A = cfgR.autoCli || {}; const { dia, hm } = br();
+  if (hm < "09:00" || hm > "19:00") return;
+  const est = (await ler("push_estado", "&id=eq.autocli"))[0]?.data || {};
+  const clientes = await ler("clientes"); const base = "https://crm.criararaujo.com.br/";
+  // 1) boas-vindas: só para quem virou cliente depois que a automação foi ligada (os atuais ficam de fora)
+  if (A.onboarding !== false) {
+    if (!est.onbBase) { for (const c of clientes.filter((c) => c.data.etapa === "fechado" && !c.data.onb)) await gravar("clientes", c.id, { ...c.data, onb: { ignorado: true } }); est.onbBase = new Date().toISOString(); await gravar("push_estado", "autocli", est); return; }
+    for (const c of clientes.filter((c) => c.data.etapa === "fechado" && !c.data.onb && c.data.telefone).slice(0, 2)) {
+      const d = { ...c.data }; d.portalToken = d.portalToken || tok36(); d.briefToken = d.briefToken || tok36();
+      const itens = String(A.onbItens || ONB_ITENS).split("\n").map((x) => x.trim()).filter(Boolean);
+      const nome = pNomeA(d.responsavel || d.nome);
+      const msg = String(A.onbMsg || "Oi, {nome}! Seja muito bem-vindo(a) à Criar Araújo 🎉 Que alegria começar esse trabalho com vocês!\n\nPra gente já sair produzindo, preciso de algumas coisinhas:\n{itens}\n\nResponde esse briefing rapidinho (5 min): {briefing}\n\nE aqui fica o seu portal, onde você acompanha tudo e manda os arquivos: {portal}")
+        .replace(/\{nome\}/g, nome).replace(/\{empresa\}/g, d.empresa || d.nome).replace(/\{itens\}/g, itens.map((x) => "• " + x).join("\n")).replace(/\{briefing\}/g, base + "briefing.html?t=" + d.briefToken).replace(/\{portal\}/g, base + "portal.html?t=" + d.portalToken);
+      try { await zapCliente(d.telefone, msg.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean)); d.onb = { enviadoEm: new Date().toISOString(), itens: itens.map((t) => ({ t, ok: false })) }; log.push("boas-vindas: " + d.nome);
+        try { await zapEnviar(cfgR, `🎉 *Boas-vindas enviadas para ${d.empresa || d.nome}*\nMandei o briefing, o portal e a lista do que ele precisa enviar. Te aviso se ele demorar.`); } catch { /* sem zap */ } }
+      catch (e) { d.onb = { erro: (e as Error).message, em: new Date().toISOString() }; }
+      await gravar("clientes", c.id, d);
+    }
+    // lembrete: 3 dias depois, se faltar coisa
+    for (const c of clientes.filter((c) => c.data.onb?.enviadoEm && !c.data.onb.lembrado && !c.data.onb.completo)) {
+      const o = c.data.onb; if (Date.now() - new Date(o.enviadoEm).getTime() < 3 * 864e5) continue;
+      const falta = (o.itens || []).filter((x: any) => !x.ok).map((x: any) => x.t); const brief = (await ler("briefings", `&data->>clienteId=eq.${encodeURIComponent(c.id)}`)).some((b) => b.data.respondidoEm);
+      if (!falta.length && brief) { await gravar("clientes", c.id, { ...c.data, onb: { ...o, completo: new Date().toISOString() } }); continue; }
+      try { await zapEnviar(cfgR, `⏰ *${c.data.empresa || c.data.nome}* ainda não mandou tudo do início do trabalho:\n${falta.map((x: string) => "• " + x).join("\n")}${brief ? "" : "\n• Briefing"}\n\nVale dar um toque nele.`); } catch { /* sem zap */ }
+      await gravar("clientes", c.id, { ...c.data, onb: { ...o, lembrado: new Date().toISOString() } });
+    }
+  }
+  // 2) datas especiais (uma vez por dia)
+  if (A.datas !== false && est.datasDia !== dia) {
+    const md = dia.slice(5); const ano = +dia.slice(0, 4);
+    for (const c of clientes.filter((c) => c.data.etapa === "fechado" && c.data.telefone)) {
+      const d = c.data; const nome = pNomeA(d.responsavel || d.nome);
+      if (d.aniversario && String(d.aniversario).slice(5, 10) === md) {
+        try { await zapCliente(d.telefone, [String(A.msgAniv || "Feliz aniversário, {nome}! 🎉🎂").replace(/\{nome\}/g, nome), String(A.msgAniv2 || "Que seja um ano incrível, com muita saúde e muitas vendas! Um abraço de toda a equipe da Criar Araújo 🙌")]); log.push("aniversário: " + d.nome); } catch { /* sem whatsapp */ }
+        try { await zapEnviar(cfgR, `🎂 Hoje é aniversário de *${d.responsavel || d.nome}* (${d.empresa || d.nome}). Já mandei os parabéns no WhatsApp dele.`); } catch { /* */ }
+      }
+      if (d.fundacao && String(d.fundacao).slice(5, 10) === md) {
+        const anos = ano - +String(d.fundacao).slice(0, 4); const emp = d.empresa || d.nome;
+        try { await zapCliente(d.telefone, [`Parabéns, ${nome}! 🎉 Hoje a ${emp} completa ${anos > 0 ? anos + (anos === 1 ? " ano" : " anos") : "mais um ano"}!`, "Que orgulho fazer parte dessa história. Bora comemorar com um post especial? Já tenho umas ideias 😉"]); } catch { /* */ }
+        try { await zapEnviar(cfgR, `🏢 Hoje é aniversário da *${emp}* (${anos > 0 ? anos + " anos" : ""}). Mandei os parabéns.\n💡 Ideia de post: vídeo "${anos} anos em 30 segundos" com fotos antigas e atuais + agradecimento aos clientes.`); } catch { /* */ }
+      }
+    }
+    est.datasDia = dia; await gravar("push_estado", "autocli", est);
+  }
+  // 3) renovação de contrato: avisa X dias antes de acabar o prazo
+  if (A.renov !== false && est.renovDia !== dia) {
+    const antes = Math.max(7, Number(A.renovDias) || 30);
+    for (const ct of (await ler("contratos")).filter((x) => x.data.status !== "cancelado" && x.data.vars?.inicio && Number(x.data.vars?.meses) > 0 && !x.data.renovAvisado)) {
+      const ini = new Date(String(ct.data.vars.inicio).slice(0, 10) + "T12:00:00Z"); if (isNaN(+ini)) continue;
+      const fim = new Date(ini); fim.setUTCMonth(fim.getUTCMonth() + Number(ct.data.vars.meses)); const faltam = Math.round((+fim - Date.now()) / 864e5);
+      if (faltam > antes || faltam < -3) continue;
+      const c = clientes.find((x) => x.id === ct.data.clienteId)?.data || {}; const emp = c.empresa || c.nome || "cliente";
+      const val = Number(ct.data.vars.v_gestao || ct.data.vars.v_mensal || ct.data.vars.v_total || 0);
+      try { await zapEnviar(cfgR, `📑 *Contrato de ${emp} termina em ${fd(fim.toISOString())}* (${faltam} dias).\n\nSugestão: renovar por mais ${ct.data.vars.meses} meses${val ? ` e apresentar um pacote maior (ex.: de ${money(val)} para ${money(Math.round(val * 1.25))}/mês com mais conteúdo)` : " e apresentar um pacote maior"}.\nSe quiser, me peça aqui: "faz o contrato de renovação do ${emp}".`); log.push("renovação: " + emp); } catch { /* */ }
+      await gravar("contratos", ct.id, { ...ct.data, renovAvisado: new Date().toISOString() });
+    }
+    est.renovDia = dia; await gravar("push_estado", "autocli", est);
+  }
+}
+
 // ---------- tempo ----------
 function br() {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short", hour12: false }).formatToParts(new Date()).map((x) => [x.type, x.value]));
@@ -278,6 +357,7 @@ async function verificar(log: string[]) {
   }
   for (const e of agenda) if (String(e.id).startsWith("ag_") && novo(e.data.criado)) M.push({ t: "🤖 Agente marcou " + (/liga/i.test(e.data.titulo) ? "uma ligação" : "uma reunião"), b: `${e.data.titulo} · ${fd(e.data.data)}${e.data.hora ? " às " + e.data.hora : ""}`, z: `*${e.data.titulo}*\n📅 ${fd(e.data.data)}${e.data.hora ? " às " + e.data.hora : ""} (${e.data.duracao || 30} min)\n${e.data.obs ? "Resumo: " + String(e.data.obs).replace(/^Marcado pelo agente\.\s*/, "").slice(0, 300) + "\n" : ""}Já está na sua agenda e no Google Agenda.`, u: "#agenda", tag: "agm-" + e.id });
   for (const r of rasc) if (novo(r.data.criado)) M.push({ t: "🤖 Resposta para aprovar", b: `${r.data.nome || r.id}: “${String(r.data.lead || "").slice(0, 80)}”`, z: `*${r.data.nome || r.id}* escreveu: “${String(r.data.lead || "").slice(0, 200)}”\nO agente sugeriu: “${(r.data.partes || []).join(" / ").slice(0, 300)}”\n👉 Aprove ou edite em CRM → Agente IA.`, u: "#agente", tag: "rasc-" + r.id });
+  for (const f of (await ler("arquivos", "&data->>doCliente=eq.true")).filter((f) => novo(f.data.criado))) M.push({ t: "📎 Arquivo do cliente", b: `${nome(f.data.clienteId)} enviou "${f.data.nome}" pelo portal`, z: `📎 *${nome(f.data.clienteId)}* enviou um arquivo pelo portal: ${f.data.nome}` });
   for (const p of posts) if (novo(p.data.respondidoEm)) M.push({ t: p.data.status === "aprovado" ? "✅ Post aprovado" : "✏️ Cliente pediu ajuste", b: `${p.data.titulo} · ${nome(p.data.clienteId)}${p.data.status === "ajustar" && p.data.comentario ? " — " + String(p.data.comentario).slice(0, 80) : ""}`, u: "#posts", tag: "post-" + p.id });
   for (const b of briefs) if (novo(b.data.respondidoEm)) M.push({ t: "📝 Briefing respondido", b: nome(b.data.clienteId), u: "#c-" + b.data.clienteId, tag: "br-" + b.id });
   for (const p of props) {
@@ -454,6 +534,7 @@ Deno.serve(async (req) => {
     }
     await verificar(log);
     try { await backup(log); } catch (e) { log.push("backup falhou: " + (e as Error).message); }
+    try { await automacoesClientes(log); } catch (e) { log.push("automações: " + (e as Error).message); }
     return json({ ok: true, log });
   } catch (e) {
     return json({ error: String((e as Error)?.message || e) }, 500);
