@@ -2330,9 +2330,9 @@ enviar=function(){const {tipo,novo}=fCtx;if(tipo!=='despesa')return enviarB2();
   if(erro){$('#ferr').textContent=erro;return}
   if(novo){o.id=uid();o.criado=new Date().toISOString()}
   salvar('despesas',o);fechar();toast('Despesa salva.')};
-const despMes=m=>S.despesas.filter(d=>d.recorrente==='mensal'?(d.data||'').slice(0,7)<=m&&(!d.fimMes||d.fimMes>=m):(d.data||'').startsWith(m));
-const recMes=m=>S.pagamentos.filter(p=>p.status==='pago'&&(p.pagoEm||p.vencimento||'').startsWith(m)).reduce((s,p)=>s+(+p.valor||0),0);
-const somaD=L=>L.reduce((s,d)=>s+(+d.valor||0),0);
+function despMes(m){return S.despesas.filter(d=>d.recorrente==='mensal'?(d.data||'').slice(0,7)<=m&&(!d.fimMes||d.fimMes>=m):(d.data||'').startsWith(m))}
+function recMes(m){return S.pagamentos.filter(p=>p.status==='pago'&&(p.pagoEm||p.vencimento||'').startsWith(m)).reduce((s,p)=>s+(+p.valor||0),0)}
+function somaD(L){return L.reduce((s,d)=>s+(+d.valor||0),0)}
 /* tempo por trabalho */
 const tmSeg=t=>(+t.tempo||0)+(t.timerIni?Math.max(0,(Date.now()-new Date(t.timerIni))/1000):0);
 const tmFmt=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?h+'h'+String(m).padStart(2,'0'):m+'min'};
