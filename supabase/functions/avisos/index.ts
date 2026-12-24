@@ -132,6 +132,7 @@ async function retrato() {
   const despMes = desp.filter((d) => d.data.recorrente === "mensal" ? String(d.data.data || "").slice(0, 7) <= mes : String(d.data.data || "").startsWith(mes)).reduce((s, d) => s + v(d.data.valor), 0);
   const L: string[] = [`HOJE: ${dia} (${br().wd})`, `FINANCEIRO DO MÊS: recebido ${money(recMes)}; despesas ${money(despMes)}; lucro ${money(recMes - despMes)}`];
   L.push("PAGAMENTOS EM ABERTO (cliente | descrição | valor | vencimento):", ...pags.filter((p) => p.data.status !== "pago").sort((a, b) => String(a.data.vencimento).localeCompare(String(b.data.vencimento))).slice(0, 60).map((p) => `- [pag:${p.id}] ${nome(p.data.clienteId)} | ${p.data.descricao || ""} | ${money(p.data.valor)} | ${fd(p.data.vencimento)}${p.data.vencimento && p.data.vencimento < dia ? " (ATRASADO)" : ""}`));
+  L.push("PAGAMENTOS RECEBIDOS RECENTES (cliente | descrição | valor | pago em):", ...pags.filter((p) => p.data.status === "pago").sort((a, b) => String(b.data.pagoEm || "").localeCompare(String(a.data.pagoEm || ""))).slice(0, 25).map((p) => `- [pag:${p.id}] ${nome(p.data.clienteId)} | ${p.data.descricao || ""} | ${money(p.data.valor)} | ${fd(p.data.pagoEm)}`));
   L.push("AGENDA (próximos 14 dias e últimos 3):", ...agenda.filter((e) => e.data.data && e.data.data >= addD(dia, -3) && e.data.data <= addD(dia, 14)).sort((a, b) => (a.data.data + (a.data.hora || "")).localeCompare(b.data.data + (b.data.hora || ""))).map((e) => `- ${fd(e.data.data)} ${e.data.hora || ""} | ${e.data.titulo}${e.data.clienteId ? " | " + nome(e.data.clienteId) : ""}${e.data.local ? " | " + e.data.local : ""}`));
   L.push("TRABALHOS (título | cliente | etapa | prazo | valor):", ...trabs.slice(0, 80).map((t) => `- [trab:${t.id}] ${t.data.titulo} | ${nome(t.data.clienteId)} | ${(cols.find((c) => c[0] === t.data.status) || cols[0])[1]} | ${t.data.prazo ? fd(t.data.prazo) : "sem prazo"} | ${money(t.data.valor)}`));
   const ET: Record<string, string> = { lead: "Lead", contato: "Contato feito", proposta: "Proposta enviada", negociacao: "Negociação", fechado: "Cliente ativo", perdido: "Perdido" };
@@ -140,7 +141,7 @@ async function retrato() {
   L.push(`POSTS COM AJUSTE PEDIDO: ${posts.filter((p) => p.data.status === "ajustar").map((p) => p.data.titulo + " (" + nome(p.data.clienteId) + "): " + (p.data.comentario || "")).join("; ") || "nenhum"}`);
   L.push(`AVALIAÇÕES: ${avs.map((a) => nome(a.data.clienteId) + " " + a.data.nota + "/10" + (a.data.comentario ? " “" + a.data.comentario + "”" : "")).join("; ") || "nenhuma"}`);
   L.push(`BRIEFINGS RESPONDIDOS: ${briefs.filter((b) => b.data.respondidoEm).map((b) => nome(b.data.clienteId) + " em " + fd(b.data.respondidoEm)).join("; ") || "nenhum"}`);
-  L.push(`CONTRATOS: ${contratos.map((c) => (c.data.titulo || c.data.modelo || "Contrato") + " | " + nome(c.data.clienteId) + " | " + (c.data.status || "")).join("; ") || "nenhum"}`);
+  L.push(`CONTRATOS: ${contratos.map((c) => `[ct:${c.id}] ` + (c.data.titulo || c.data.modelo || "Contrato") + " | " + nome(c.data.clienteId) + " | " + (c.data.status || "")).join("; ") || "nenhum"}`);
   const ag = chats.filter((c) => c.data.agente);
   L.push(`AGENTE DE PROSPECÇÃO: ${cfg.agente?.ativo ? "ligado" : "desligado"}; fila aguardando envio ${fila.filter((f) => f.data.status === "pronto").length}; para aprovar ${fila.filter((f) => f.data.status === "aprovar").length}; enviados no total ${fila.filter((f) => f.data.status === "enviado").length}; conversas: ${ag.map((c) => (c.data.nome || c.id.split("@")[0]) + " (" + c.data.agente + ")").join("; ") || "nenhuma"}`);
   L.push(`WHATSAPP COM MENSAGENS NÃO LIDAS: ${chats.filter((c) => c.data.naoLidas > 0 && c.data.ultimaDe === "contato").slice(0, 20).map((c) => (c.data.clienteId ? nome(c.data.clienteId) : c.data.nome || c.id.split("@")[0]) + ": “" + String(c.data.ultima || "").slice(0, 80) + "”").join("; ") || "nenhuma"}`);
@@ -167,6 +168,13 @@ async function executar(a: Record<string, any>, ctx: Awaited<ReturnType<typeof r
   const agora = new Date().toISOString(), { dia } = br();
   const cl = (id: string) => ctx.cli.find((c) => c.id === id);
   const tipo = String(a.tipo || "");
+  if (tipo === "documento") {
+    const tok = (await ler("ag_cron", "&id=eq.token"))[0]?.data?.token;
+    const corpo = { tipo: a.doc || "recibo", pagamentoId: a.pagamentoId ? String(a.pagamentoId).replace(/^pag:/, "") : undefined, clienteId: a.clienteId ? String(a.clienteId).replace(/^cli:/, "") : undefined, cliente: a.cliente, valor: a.valor, descricao: a.descricao, data: a.data, metodo: a.metodo, contratoId: a.contratoId ? String(a.contratoId).replace(/^ct:/, "") : undefined, modelo: a.modelo, vars: a.vars };
+    const r = await fetch(`${SB}/functions/v1/documentos`, { method: "POST", headers: { "Content-Type": "application/json", "x-agente": String(tok) }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(60000) });
+    const j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error(j.error || "não consegui gerar o PDF");
+    return `📄 PDF enviado: ${j.nome}`;
+  }
   if (tipo === "receber") {
     const p = a.pagamentoId && ctx.pags.find((x) => x.id === a.pagamentoId);
     if (p) { await gravar("pagamentos", p.id, { ...p.data, status: "pago", pagoEm: a.data || dia, metodo: a.metodo || p.data.metodo || "Pix" }); return `Pagamento marcado como recebido ✅`; }
@@ -218,6 +226,7 @@ AÇÕES: se ele pedir para criar/registrar/alterar algo e der para deduzir os da
 - nota: {clienteId, texto}
 - etapa: {clienteId, etapa: lead|contato|proposta|negociacao|fechado|perdido}
 - trabalho: atualizar {trabalhoId, status? (chave do kanban), prazo?, valor?} ou criar {clienteId, titulo, servico?, prazo?, valor?}
+- documento (gera o PDF e manda aqui no WhatsApp, sem pedir confirmação): {doc: recibo|comprovante|contrato, pagamentoId? (de PAGAMENTOS RECEBIDOS), clienteId?, valor?, descricao?, data?, metodo?, contratoId?, modelo? (trafego|social|audiovisual|site|marketing|pacote, para contrato NOVO), vars? (ex.: {"v_gestao":"1500","meses":"6","inicio":"2027-01-10"})}. Recibo/comprovante: use o pagamento recebido que bate; se ele disser valor e cliente sem lançamento, mande clienteId+valor+descricao. Contrato: se já existe para o cliente use contratoId; senão modelo + clienteId (+ vars que ele disser). No "texto" diga algo curto tipo "Gerando o recibo… já te mando o PDF".
 TAREFAS DO DIA (sem pedir confirmação, grava direto): quando ele listar coisas para fazer ("hoje: ligar pro Lauro, editar vídeo do Jorge às 14h", "amanhã preciso mandar proposta"), devolva em "tarefas" cada item separado {titulo curto no infinitivo, data AAAA-MM-DD (padrão: hoje), hora HH:MM se ele disse}. Para marcar como feita ("feito o vídeo do Jorge", "já liguei pro Lauro") use "concluir" com os ids [tar:...]. Para adiar use "adiar":[{"id":"...","data":"AAAA-MM-DD"}]. Para apagar, "excluir":[ids]. No "texto", confirme de forma curta o que ficou registrado (pode listar).
 ENTENDA O CONTEXTO: leia as mensagens anteriores da conversa; respostas curtas como "todos", "tem sim", "e ontem?" se referem ao assunto anterior — nunca responda "não entendi" se dá para deduzir pelo contexto. Se ainda assim for ambíguo, faça UMA pergunta objetiva com as opções.
 Se faltar algo essencial (ex.: qual cliente, quando), pergunte em vez de montar a ação. Datas relativas ("quinta", "amanhã") calcule a partir de HOJE.
@@ -235,7 +244,7 @@ ${txt}`;
       for (const id of (Array.isArray(r.excluir) ? r.excluir : [])) { const t = ctx.tarefas.find((x) => x.id === String(id).replace(/^tar:/, "")); if (t) await apagar("tarefas", t.id); }
       if (r.acao && r.acao.tipo) {
         if (["receber", "cobranca", "despesa"].includes(String(r.acao.tipo))) { await gravar("push_estado", "pendente", { acao: r.acao, em: new Date().toISOString() }); if (!/confirm|\?\s*$/i.test(resp)) resp += "\n\nConfirma? (sim / não)"; }
-        else { try { const feito = await executar(r.acao, ctx); resp = (r.feito ? String(r.feito) : resp.replace(/\s*confirma\??\s*$/i, "")).trim() + (/✅/.test(resp) ? "" : "\n" + feito); } catch (e) { resp = "Não consegui registrar: " + (e as Error).message + ". Me passa de novo?"; } }
+        else { try { const feito = await executar(r.acao, ctx); if (r.acao.tipo === "documento") { resp = feito + " ✅"; } else resp = (r.feito ? String(r.feito) : resp.replace(/\s*confirma\??\s*$/i, "")).trim() + (/✅/.test(resp) ? "" : "\n" + feito); } catch (e) { resp = "Não consegui registrar: " + (e as Error).message + ". Me passa de novo?"; } }
       }
     } catch { resp = "A IA não respondeu agora 😕 tenta de novo em 1 minutinho."; }
     if (!resp) resp = "Não entendi bem. Pode falar de outro jeito?";
