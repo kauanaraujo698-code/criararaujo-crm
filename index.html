@@ -581,6 +581,21 @@ code.cp{display:inline-block;background:#151517;border:1px solid var(--ln);borde
 @media(max-width:760px){.bchips{margin:0 -14px 10px;padding:2px 14px 4px}.bchips .bseta{display:none}.board{max-height:none;cursor:auto}.board .col{max-height:calc(100dvh - 250px)}}
 .cfgtabs{display:flex;gap:6px;overflow-x:auto;margin:4px 0 14px;padding-bottom:4px;border-bottom:1px solid var(--ln);scrollbar-width:none}.cfgtabs::-webkit-scrollbar{display:none}.cfgtabs button{flex:none;background:none;border:0;border-bottom:2px solid transparent;color:var(--mu);padding:10px 12px;font:600 14px inherit;cursor:pointer}.cfgtabs button.on{color:var(--pri);border-bottom-color:var(--pri)}main .pn[hidden],main .g2[hidden]{display:none!important}
 .lnota{float:right;margin-left:6px;font:700 11px/1 inherit;padding:4px 7px;border-radius:999px;background:#26262a;color:var(--mu)}.lnota.q2{background:rgba(255,222,89,.15);color:var(--pri)}.lnota.q3{background:rgba(229,72,77,.18);color:#ff8a8e}
+.cbr{overflow:hidden}.cbr-top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:6px 0 4px}.cbr-meter{display:flex;align-items:center;gap:10px;min-width:240px;flex:1}.cbr-meter b{font:700 24px Oswald,sans-serif;color:var(--pri)}.cbr-meter small{display:block;color:var(--mu);font-size:11px}.cbr-meter .agbar{flex:1;margin:0}
+.cbr-stage{position:relative;height:620px;margin:8px -4px 6px;border-radius:16px;background:radial-gradient(ellipse at center,rgba(255,222,89,.10),rgba(255,222,89,.02) 45%,transparent 70%),#0b0b0d;border:1px solid var(--ln);overflow:hidden}
+.cbr-stage svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.cbr-stage line.l1{stroke:rgba(255,222,89,.22);stroke-width:1.2}.cbr-stage line.l1.on{stroke:rgba(255,222,89,.55)}.cbr-stage line.l2{stroke:rgba(120,170,255,.22);stroke-dasharray:3 5}.cbr-stage .pt{fill:#ffde59;filter:drop-shadow(0 0 4px #ffde59)}
+.cbr-core{position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle,#2a2410,#111);border:2px solid var(--pri);box-shadow:0 0 0 0 rgba(255,222,89,.5);animation:cbPulso 2.6s infinite;z-index:2}
+.cbr-core span{font-size:46px;line-height:1}.cbr-core small{font:600 11px inherit;color:var(--pri);margin-top:4px;text-align:center;max-width:100px}
+@keyframes cbPulso{0%{box-shadow:0 0 0 0 rgba(255,222,89,.45)}70%{box-shadow:0 0 0 26px rgba(255,222,89,0)}100%{box-shadow:0 0 0 0 rgba(255,222,89,0)}}
+.cbr-n{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 10px;border-radius:14px;background:#151517;border:1px solid var(--ln);color:inherit;text-decoration:none;cursor:pointer;width:122px;text-align:center;z-index:3;transition:border-color .2s,background .2s,box-shadow .2s;will-change:transform}
+.cbr-n:hover{border-color:var(--pri);box-shadow:0 6px 24px rgba(255,222,89,.18);z-index:5;background:#1c1b16}.cbr-n .ic{font-size:22px}.cbr-n b{font-size:12.5px;line-height:1.2}.cbr-n small{font-size:10.5px;color:var(--mu)}
+.cbr-n.k.on{border-color:rgba(255,222,89,.55)}.cbr-n.k.vz{border-style:dashed}.cbr-n.k.vz b{color:#bdbdbd}.cbr-n .ag{font-style:normal;color:var(--pri)}
+.cbr-n.d{width:112px;background:#11141b;border-color:rgba(120,170,255,.28)}.cbr-n.d b{font:700 15px Oswald,sans-serif;color:#9fc0ff}.cbr-n.d:hover{border-color:#9fc0ff;box-shadow:0 6px 24px rgba(120,170,255,.18)}
+.cbr-feed{margin-top:10px}.cbr-feed h4{margin:4px 0 8px}.cbr-ev{display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--ln);font-size:13.5px;animation:cbEntra .45s both}.cbr-ev small{color:var(--mu)}
+@keyframes cbEntra{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:none}}
+@media(max-width:700px){.cbr-stage{height:560px}.cbr-stage .cbr-n.d,.cbr-stage line.l2{display:none}.cbr-strip{display:flex!important}.cbr-n{width:96px;padding:6px 6px}.cbr-n.d{width:88px}.cbr-n b{font-size:10.5px}.cbr-n small{display:none}.cbr-n .ic{font-size:18px}.cbr-core{width:86px;height:86px;margin:-43px 0 0 -43px}.cbr-core span{font-size:32px}.cbr-core small{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.cbr-core{animation:none}.cbr-ev{animation:none}}
+.cbr-strip{display:none;gap:8px;overflow-x:auto;margin:8px -4px 0;padding-bottom:4px;scrollbar-width:none}.cbr-strip::-webkit-scrollbar{display:none}.cbr-strip a{flex:none;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:92px;padding:8px;border-radius:12px;background:#11141b;border:1px solid rgba(120,170,255,.28);color:inherit;text-decoration:none}.cbr-strip b{font:700 14px Oswald,sans-serif;color:#9fc0ff}.cbr-strip small{font-size:10px;color:var(--mu);text-align:center}
 </style>
 <div class="ov-bg" id="ov"><div class="md" id="md" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="tbtn" hidden>Desfazer</button></div>
@@ -4304,7 +4319,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
     await agCarregar()}catch(err){toast('Erro: '+(err.message||err))}});
 
 /* ===== Configurações em sub-abas ===== */
-const CFG_ABAS=[['empresa','Empresa e documentos',/seu negócio|^logo|dados da empresa|assinatura/i],['whats','WhatsApp e avisos',/notifica|whatsapp/i],['clientes','Clientes e automações',/briefing|agenda|avalia|automa/i],['ia','Inteligência artificial',/intelig|central de ia/i],['sistema','Sistema e backup',/saúde|backup|segurança/i]];
+const CFG_ABAS=[['cerebro','🧠 Cérebro',/cérebro/i],['empresa','Empresa e documentos',/seu negócio|^logo|dados da empresa|assinatura/i],['whats','WhatsApp e avisos',/notifica|whatsapp/i],['clientes','Clientes e automações',/briefing|agenda|avalia|automa/i],['ia','Inteligência artificial',/intelig|central de ia/i],['sistema','Sistema e backup',/saúde|backup|segurança/i]];
 var cfgAba=(()=>{try{return localStorage.getItem('crm-cfg-aba')||'empresa'}catch(e){return 'empresa'}})();
 const vAjB=vAjustes;vAjustes=function(){const h=vAjB.apply(this,arguments);const bar=`<div class="tabs cfgtabs">${CFG_ABAS.map(([k,l])=>`<button type="button" class="${cfgAba===k?'on':''}" data-act="cfg-aba" data-k="${k}">${l}</button>`).join('')}</div>`;
   const i=h.indexOf('</div></div>');return i>0?h.slice(0,i+12)+bar+h.slice(i+12):bar+h};
@@ -4353,6 +4368,63 @@ document.addEventListener('change',async e=>{const el=e.target;if(el.dataset.chg
 /* ===== Direct do Instagram a partir do WhatsApp ===== */
 function igNaoLidas(){try{return (IG.conv||[]).reduce((n,c)=>n+(+c.naoLidas||0),0)}catch(e){return 0}}
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act="ig-direct-ir"]');if(!el)return;try{IG.aba='direct'}catch(x){}});
+
+/* ===== 🧠 Cérebro do CRM: conhecimento editável + mapa vivo ===== */
+const CB_SEC=[['empresa','Sobre a empresa','🏢','Quem é a Criar Araújo, história, diferenciais, região que atende, horário…',1],['servicos','Serviços e preços','💼','Cada serviço, o que inclui, faixa de preço, prazos, pacotes…',1],['publico','Público e nichos','🎯','Quem é o cliente ideal, nichos que você atende, dores de cada um…',1],['tom','Tom de voz','🗣️','Como você fala: informal, emojis, palavras que usa ou evita…',1],['regras','Regras do agente','📏','O que o agente pode e não pode fazer, quando passar para você…',1],['objecoes','Objeções e respostas','🛡️','"Tá caro", "vou pensar", "já tenho alguém"… e como responder',1],['faq','Perguntas frequentes','❓','Perguntas que os clientes sempre fazem e as respostas',1],['processos','Processos','⚙️','Como funciona do fechamento à entrega: etapas, prazos, quem faz o quê',0],['metas','Metas e prioridades','🏁','Metas do mês/ano, foco atual, clientes prioritários',0],['notas','Anotações','📝','Qualquer coisa que valha lembrar (o assistente do WhatsApp também anota aqui)',0]];
+var CB={d:{},ok:false,busy:false,raf:0,t0:0,ang:0};
+async function cbCarregar(){if(CB.busy)return;CB.busy=true;try{if(typeof sb!=='undefined'&&sb&&sbUser){const {data}=await sb.from('registros').select('id,data').eq('col','cerebro');(data||[]).forEach(r=>CB.d[r.id]=r.data)}}catch(e){}CB.ok=true;CB.busy=false;if(rota()==='ajustes')render()}
+async function cbSalvar(id,d){CB.d[id]=d;try{if(typeof sb!=='undefined'&&sb&&sbUser)await sbSet('cerebro',id,d)}catch(e){toast('Erro ao salvar: '+(e.message||e));return false}return true}
+function cbVivos(){const at=S.clientes.filter(c=>c.etapa==='fechado').length,ld=S.clientes.filter(c=>!['fechado','perdido'].includes(c.etapa)).length;
+  const mes=hoje().slice(0,7),rec=S.pagamentos.filter(p=>p.status==='pago'&&String(p.pagoEm||'').startsWith(mes)).reduce((s,p)=>s+(+p.valor||0),0);
+  const tr=S.trabalhos.filter(t=>t.status!=='concluido').length,ch=(wa.chats||[]).length,ag=(S.config.agente||{}).ativo,ig=(typeof IG!=='undefined'&&IG.conv?IG.conv.length:0);
+  return [['clientes','Clientes ativos',at,'👥','#clientes'],['funil','Leads no funil',ld,'🧲','#funil'],['pagamentos','Recebido no mês',money(rec),'💰','#pagamentos'],['kanban','Trabalhos em andamento',tr,'🎬','#kanban'],['whatsapp','Conversas WhatsApp',ch,'💬','#whatsapp'],['agente','Agente IA',ag?'ligado':'desligado','🤖','#agente'],['instagram','Direct Instagram',ig,'📸','#instagram']]}
+function cbFeed(){const ev=[],add=(em,ic,t)=>{if(em)ev.push({em:String(em),ic,t})};
+  S.clientes.forEach(c=>add(c.criado,'🧲',`Novo contato: ${c.nome}`));S.pagamentos.filter(p=>p.status==='pago').forEach(p=>add(p.pagoEm,'💰',`Recebido ${money(p.valor)} – ${cliNome(p.clienteId)}`));
+  S.trabalhos.forEach(t=>{add(t.criado,'🎬',`Trabalho criado: ${t.titulo}`);if(t.status==='concluido')add(t.concluidoEm,'✅',`Entregue: ${t.titulo}`)});
+  (S.contratos||[]).forEach(c=>add(c.criado,'📑',`Contrato – ${cliNome(c.clienteId)}`));(S.agenda||[]).forEach(e=>add(e.criado,'📅',`Agendado: ${e.titulo}`));
+  (wa.chats||[]).forEach(c=>add(c.ultimaEm,c.ultimaDe==='contato'?'💬':'📤',`${c.ultimaDe==='contato'?'Mensagem de':'Você/agente para'} ${waNome(c)}`));
+  (S.arquivos||[]).filter(a=>a.doCliente).forEach(a=>add(a.criado,'📎',`${cliNome(a.clienteId)} enviou ${a.nome}`));
+  Object.entries(CB.d).forEach(([k,d])=>add(d.atualizado,'🧠',`Cérebro atualizado: ${d.titulo||k}${d.porWhats?' (pelo WhatsApp)':''}`));
+  return ev.filter(e=>!isNaN(new Date(e.em))).sort((a,b)=>b.em.localeCompare(a.em)).slice(0,14)}
+const cbRel=iso=>{const m=Math.round((Date.now()-new Date(iso))/6e4);return m<1?'agora':m<60?m+' min':m<1440?Math.round(m/60)+' h':Math.round(m/1440)+' d'};
+function cerebroPainel(){if(!CB.ok&&!CB.busy)setTimeout(cbCarregar,0);
+  const cheios=CB_SEC.filter(([k])=>String((CB.d[k]||{}).texto||'').trim()).length,pct=Math.round(cheios/CB_SEC.length*100);
+  const V=cbVivos();
+  return `<div class="pn cbr"><h3>🧠 Cérebro do CRM</h3><p class="sm mu" style="margin-top:-4px">Tudo o que o CRM sabe sobre o seu negócio, num lugar só. Clique num tema para ver e editar. O <b>agente</b>, o <b>Direct</b> e o <b>assistente do WhatsApp</b> usam o que estiver aqui (os temas com ✦). No WhatsApp, diga <i>"anota no cérebro que…"</i> e ele guarda sozinho.</p>
+  <div class="cbr-top"><div class="cbr-meter"><div><b>${pct}%</b><small>do cérebro preenchido</small></div><div class="agbar"><i style="width:${pct}%"></i></div></div><div class="sm mu">${cheios} de ${CB_SEC.length} temas · ${Object.keys(CB.d).length?'salvo na nuvem':'comece por “Sobre a empresa”'}</div></div>
+  <div class="cbr-strip">${V.map(([k,t,v,ic,href])=>`<a href="${href}"><span>${ic}</span><b>${esc(String(v))}</b><small>${esc(t)}</small></a>`).join('')}</div>
+  <div class="cbr-stage" id="cbrStage"><svg id="cbrSvg" aria-hidden="true"></svg><div class="cbr-core" id="cbrCore"><span>🧠</span><small>${esc(emp().razao||'Criar Araújo')}</small></div>
+   ${CB_SEC.map(([k,t,ic,,ag],i)=>{const tem=String((CB.d[k]||{}).texto||'').trim();return `<button type="button" class="cbr-n k ${tem?'on':'vz'}" data-act="cb-abrir" data-k="${k}" data-anel="1" data-i="${i}" title="${esc(t)}"><span class="ic">${ic}</span><b>${esc(t)}${ag?' <i class="ag">✦</i>':''}</b><small>${tem?String(tem).split('\n').length+' linha(s)':'vazio — clique'}</small></button>`}).join('')}
+   ${V.map(([k,t,v,ic,href],i)=>`<a class="cbr-n d" href="${href}" data-anel="2" data-i="${i}" data-k="${k}" title="${esc(t)}"><span class="ic">${ic}</span><b>${esc(String(v))}</b><small>${esc(t)}</small></a>`).join('')}
+  </div>
+  <div class="cbr-feed"><h4>⚡ Acontecendo no CRM</h4>${cbFeed().map((e,i)=>`<div class="cbr-ev" style="animation-delay:${i*60}ms"><span>${e.ic}</span><div>${esc(e.t)}</div><small>${cbRel(e.em)}</small></div>`).join('')||'<p class="sm mu">Ainda sem atividade.</p>'}</div></div>`}
+const ajR4=ajustesRotina;ajustesRotina=()=>cerebroPainel()+ajR4();
+function cbAnimar(){cancelAnimationFrame(CB.raf);const st=$('#cbrStage');if(!st||st.closest('[hidden]'))return;const svg=$('#cbrSvg');const nos=[...st.querySelectorAll('.cbr-n')].filter(n=>getComputedStyle(n).display!=='none');
+  const parts=[];let last=performance.now();
+  const passo=now=>{if(!st.isConnected||st.closest('[hidden]'))return;const dt=Math.min(50,now-last);last=now;CB.ang+=dt*0.00004;
+    const W=st.clientWidth,H=st.clientHeight,cx=W/2,cy=H/2,cel=W<560;const r1x=cel?W*0.36:Math.min(W*0.31,330),r1y=cel?H*0.38:H*0.30,r2x=cel?W*0.40:Math.min(W*0.45,480),r2y=cel?H/2-42:H/2-52;
+    let ln='';const pos=[];
+    nos.forEach(n=>{const anel=+n.dataset.anel,i=+n.dataset.i,tot=anel===1?CB_SEC.length:7;const a=(i/tot)*Math.PI*2+(anel===1?CB.ang:-CB.ang*0.7)+(anel===2?0.45:0);
+      const x=cx+Math.cos(a)*(anel===1?r1x:r2x),y=cy+Math.sin(a)*(anel===1?r1y:r2y)+Math.sin(now/900+i)*3;n.style.transform=`translate(${x-n.offsetWidth/2}px,${y-n.offsetHeight/2}px)`;pos.push([x,y,anel,n]);
+      ln+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" class="${anel===1?(n.classList.contains('on')?'l1 on':'l1'):'l2'}"/>`});
+    if(Math.random()<dt/260&&pos.length){const p=pos[Math.floor(Math.random()*pos.length)];parts.push({x:p[0],y:p[1],t:0,out:Math.random()<.5})}
+    let pc='';for(let j=parts.length-1;j>=0;j--){const q=parts[j];q.t+=dt/1400;if(q.t>=1){parts.splice(j,1);continue}const k=q.out?q.t:1-q.t;pc+=`<circle cx="${cx+(q.x-cx)*k}" cy="${cy+(q.y-cy)*k}" r="${2.2+Math.sin(q.t*Math.PI)*1.8}" class="pt"/>`}
+    svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=ln+pc;CB.raf=requestAnimationFrame(passo)};
+  CB.raf=requestAnimationFrame(passo)}
+const cfgApB=cfgAplicar;cfgAplicar=function(){cfgApB();if(rota()==='ajustes'&&cfgAba==='cerebro')setTimeout(cbAnimar,30);else cancelAnimationFrame(CB.raf)};
+function cbEditor(k){const sec=CB_SEC.find(x=>x[0]===k);if(!sec)return;const d=CB.d[k]||{};
+  abrir(`<h2>${sec[2]} ${esc(sec[1])}</h2><p class="sm mu" style="margin-top:-6px">${esc(sec[3])}${sec[4]?'<br><b style="color:var(--pri)">✦ O agente e o assistente usam este tema nas conversas.</b>':''}</p>
+  <textarea id="cbTxt" style="min-height:280px;font-size:14.5px;line-height:1.55" placeholder="Escreva em tópicos ou texto corrido…">${esc(d.texto||cbSugestao(k))}</textarea>
+  <p class="sm mu">${d.atualizado?'Última edição: '+esc(new Date(d.atualizado).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+(d.porWhats?' (pelo WhatsApp)':''):'Ainda não salvo — o texto acima é uma sugestão com o que o CRM já sabe.'}</p>
+  <div class="ft"><button class="btn g" data-act="fechar">Cancelar</button><button class="btn" data-act="cb-salvar" data-k="${k}">Salvar no cérebro</button></div>`)}
+function cbSugestao(k){const E=emp();
+  if(k==='empresa')return [`${E.razao||'Criar Araújo'} – agência de marketing e tecnologia em ${E.cidade||'Campinas/SP'}.`,`Responsável: ${E.rep||''}.`,E.contato?`Site: ${E.contato}.`:'',E.tel?`WhatsApp: ${E.tel}.`:'',(S.config.agente||{}).sobre||''].filter(Boolean).join('\n');
+  if(k==='servicos')return servicos().map(x=>'• '+x+': ').join('\n');
+  if(k==='publico')return [...new Set(S.clientes.map(c=>String(c.tags||'').split(',').map(t=>t.trim())).flat().filter(t=>t&&!/agente|instagram|lista/i.test(t)))].slice(0,12).map(x=>'• '+x).join('\n');
+  return ''}
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
+  if(a==='cb-abrir')cbEditor(el.dataset.k);
+  if(a==='cb-salvar'){const k=el.dataset.k,sec=CB_SEC.find(x=>x[0]===k);const t=$('#cbTxt').value.trim();el.disabled=true;if(await cbSalvar(k,{...(CB.d[k]||{}),titulo:sec[1],texto:t,atualizado:new Date().toISOString(),porWhats:false})){fechar();toast('🧠 Cérebro atualizado.');render()}else el.disabled=false}});
 }
 </script>
 </body>

@@ -124,6 +124,7 @@ async function retrato() {
   const { dia } = br(), mes = dia.slice(0, 7);
   const [cfgR, cli, trabs, pags, agenda, desp, posts, avs, fila, chats, contratos, briefs] = await Promise.all(["config", "clientes", "trabalhos", "pagamentos", "agenda", "despesas", "posts", "avaliacoes", "ag_fila", "wa_chats", "contratos", "briefings"].map((c) => ler(c)));
   const tarefas = await ler("tarefas");
+  const cerebro = await ler("cerebro");
   const cfg = cfgR[0]?.data || {};
   const cols: string[][] = Array.isArray(cfg.colunas) && cfg.colunas.length ? cfg.colunas : [["afazer", "Pré-produção"], ["andamento", "Gravação / produção"], ["revisao", "Edição / revisão"], ["concluido", "Entregue"]];
   const nome = (id: string) => { const d = cli.find((c) => c.id === id)?.data; if (!d) return "—"; return d.empresa && d.empresa !== d.nome ? `${d.empresa} (${d.nome})` : (d.nome || d.empresa || "—"); };
@@ -141,6 +142,7 @@ async function retrato() {
   L.push(`POSTS COM AJUSTE PEDIDO: ${posts.filter((p) => p.data.status === "ajustar").map((p) => p.data.titulo + " (" + nome(p.data.clienteId) + "): " + (p.data.comentario || "")).join("; ") || "nenhum"}`);
   L.push(`AVALIAÇÕES: ${avs.map((a) => nome(a.data.clienteId) + " " + a.data.nota + "/10" + (a.data.comentario ? " “" + a.data.comentario + "”" : "")).join("; ") || "nenhuma"}`);
   L.push(`BRIEFINGS RESPONDIDOS: ${briefs.filter((b) => b.data.respondidoEm).map((b) => nome(b.data.clienteId) + " em " + fd(b.data.respondidoEm)).join("; ") || "nenhum"}`);
+  if (cerebro.length) L.push("CÉREBRO DO NEGÓCIO (conhecimento do dono, por seção):", ...cerebro.filter((r) => String(r.data.texto || "").trim()).map((r) => `- [${r.id}] ${r.data.titulo || r.id}: ${String(r.data.texto).replace(/\s+/g, " ").slice(0, 600)}`));
   L.push(`CONTRATOS: ${contratos.map((c) => `[ct:${c.id}] ` + (c.data.titulo || c.data.modelo || "Contrato") + " | " + nome(c.data.clienteId) + " | " + (c.data.status || "")).join("; ") || "nenhum"}`);
   const ag = chats.filter((c) => c.data.agente);
   L.push(`AGENTE DE PROSPECÇÃO: ${cfg.agente?.ativo ? "ligado" : "desligado"}; fila aguardando envio ${fila.filter((f) => f.data.status === "pronto").length}; para aprovar ${fila.filter((f) => f.data.status === "aprovar").length}; enviados no total ${fila.filter((f) => f.data.status === "enviado").length}; conversas: ${ag.map((c) => (c.data.nome || c.id.split("@")[0]) + " (" + c.data.agente + ")").join("; ") || "nenhuma"}`);
@@ -168,6 +170,13 @@ async function executar(a: Record<string, any>, ctx: Awaited<ReturnType<typeof r
   const agora = new Date().toISOString(), { dia } = br();
   const cl = (id: string) => ctx.cli.find((c) => c.id === id);
   const tipo = String(a.tipo || "");
+  if (tipo === "cerebro") {
+    const SEC: Record<string, string> = { empresa: "Sobre a empresa", servicos: "Serviços e preços", publico: "Público e nichos", tom: "Tom de voz", regras: "Regras do agente", objecoes: "Objeções e respostas", faq: "Perguntas frequentes", processos: "Processos", metas: "Metas e prioridades", notas: "Anotações" };
+    const sec = SEC[String(a.secao)] ? String(a.secao) : "notas"; const atual = (await ler("cerebro", `&id=eq.${sec}`))[0]?.data || { titulo: SEC[sec], texto: "" };
+    const linha = String(a.texto || "").trim(); if (!linha) throw new Error("nada para anotar");
+    await gravar("cerebro", sec, { ...atual, titulo: atual.titulo || SEC[sec], texto: (String(atual.texto || "").trim() + "\n• " + linha).trim(), atualizado: agora, porWhats: true });
+    return `🧠 Anotado no Cérebro (${SEC[sec]}) ✅`;
+  }
   if (tipo === "documento") {
     const tok = (await ler("ag_cron", "&id=eq.token"))[0]?.data?.token;
     const corpo = { tipo: a.doc || "recibo", pagamentoId: a.pagamentoId ? String(a.pagamentoId).replace(/^pag:/, "") : undefined, clienteId: a.clienteId ? String(a.clienteId).replace(/^cli:/, "") : undefined, cliente: a.cliente, valor: a.valor, descricao: a.descricao, data: a.data, metodo: a.metodo, contratoId: a.contratoId ? String(a.contratoId).replace(/^ct:/, "") : undefined, modelo: a.modelo, vars: a.vars };
@@ -226,6 +235,7 @@ AÇÕES: se ele pedir para criar/registrar/alterar algo e der para deduzir os da
 - nota: {clienteId, texto}
 - etapa: {clienteId, etapa: lead|contato|proposta|negociacao|fechado|perdido}
 - trabalho: atualizar {trabalhoId, status? (chave do kanban), prazo?, valor?} ou criar {clienteId, titulo, servico?, prazo?, valor?}
+- cerebro (anota no Cérebro do CRM, sem pedir confirmação, quando ele disser "anota/guarda no cérebro…" ou passar uma regra/preço/informação do negócio para lembrar): {secao: empresa|servicos|publico|tom|regras|objecoes|faq|processos|metas|notas, texto}
 - documento (gera o PDF e manda aqui no WhatsApp, sem pedir confirmação): {doc: recibo|comprovante|contrato, pagamentoId? (de PAGAMENTOS RECEBIDOS), clienteId?, valor?, descricao?, data?, metodo?, contratoId?, modelo? (trafego|social|audiovisual|site|marketing|pacote, para contrato NOVO), vars? (ex.: {"v_gestao":"1500","meses":"6","inicio":"2027-01-10"})}. Recibo/comprovante: use o pagamento recebido que bate; se ele disser valor e cliente sem lançamento, mande clienteId+valor+descricao. Contrato: se já existe para o cliente use contratoId; senão modelo + clienteId (+ vars que ele disser). No "texto" diga algo curto tipo "Gerando o recibo… já te mando o PDF".
 TAREFAS DO DIA (sem pedir confirmação, grava direto): quando ele listar coisas para fazer ("hoje: ligar pro Lauro, editar vídeo do Jorge às 14h", "amanhã preciso mandar proposta"), devolva em "tarefas" cada item separado {titulo curto no infinitivo, data AAAA-MM-DD (padrão: hoje), hora HH:MM se ele disse}. Para marcar como feita ("feito o vídeo do Jorge", "já liguei pro Lauro") use "concluir" com os ids [tar:...]. Para adiar use "adiar":[{"id":"...","data":"AAAA-MM-DD"}]. Para apagar, "excluir":[ids]. No "texto", confirme de forma curta o que ficou registrado (pode listar).
 ENTENDA O CONTEXTO: leia as mensagens anteriores da conversa; respostas curtas como "todos", "tem sim", "e ontem?" se referem ao assunto anterior — nunca responda "não entendi" se dá para deduzir pelo contexto. Se ainda assim for ambíguo, faça UMA pergunta objetiva com as opções.

@@ -125,12 +125,19 @@ async function gemini(system: string, user: string, max = 1024, modelos: string[
   }
   throw new Error("IA indisponível");
 }
+// ---------- cérebro do CRM (conhecimento editável pelo dono) ----------
+let CEREBRO = "";
+const CEREBRO_AG = ["empresa", "servicos", "publico", "tom", "regras", "objecoes", "faq"];
+async function cerebroTxt() {
+  const rs = (await ler("cerebro")).filter((r) => CEREBRO_AG.includes(r.id) && String(r.data.texto || "").trim());
+  return rs.sort((a, b) => CEREBRO_AG.indexOf(a.id) - CEREBRO_AG.indexOf(b.id)).map((r) => `## ${r.data.titulo || r.id}\n${String(r.data.texto).trim().slice(0, 1500)}`).join("\n\n").slice(0, 6000);
+}
 function sistema(cfg: Record<string, any>, emp: Record<string, any>, livres: { k: string; txt: string }[]) {
   const quem = String(emp.rep || "Kauan").split(" ")[0], marca = emp.razao || "Criar Araújo";
   const tipo = cfg.tipo === "ligacao" ? "uma ligação rápida" : cfg.tipo === "ambos" ? "uma ligação ou reunião online (o lead escolhe)" : "uma reunião online";
   return `Você conversa no WhatsApp em nome de ${quem}, da ${marca} (marketing e tecnologia: tráfego pago, social media, audiovisual, sites e sistemas). As mensagens saem do número do ${quem}.
 OBJETIVO: entender o negócio e a dor do lead e marcar ${tipo} de ${cfg.dur || 30} minutos com o ${quem}.
-${cfg.sobre ? "INFORMAÇÕES EXTRAS: " + cfg.sobre + "\n" : ""}SERVIÇOS (use como base quando perguntarem "como funciona", "o que vocês fazem" ou sobre um item; explique UM item por vez, com suas palavras, curto, ligando ao negócio do lead, e pergunte qual faz mais sentido pra ele):
+${cfg.sobre ? "INFORMAÇÕES EXTRAS: " + cfg.sobre + "\n" : ""}${CEREBRO ? "CÉREBRO DO NEGÓCIO (informações oficiais do dono; siga com prioridade, sem copiar literalmente):\n" + CEREBRO + "\n" : ""}SERVIÇOS (use como base quando perguntarem "como funciona", "o que vocês fazem" ou sobre um item; explique UM item por vez, com suas palavras, curto, ligando ao negócio do lead, e pergunte qual faz mais sentido pra ele):
 - Vídeos para redes: gravamos e editamos vídeos curtos do negócio, feitos para prender a atenção no Reels, no TikTok e no Status.
 - Fotografia: fotos profissionais dos produtos, do espaço e da equipe, para mostrar o melhor do negócio.
 - Social media: cuidamos do Instagram do planejamento à postagem, com conteúdo frequente e com a cara da marca.
@@ -802,6 +809,7 @@ Deno.serve(async (req) => {
       ok = u.ok && (await u.json()).id === DONO;
     }
     if (!ok) return json({ error: "Não autorizado." }, 401);
+    try { CEREBRO = await cerebroTxt(); } catch { CEREBRO = ""; }
     const cfgRow = (await ler("config"))[0]?.data || {};
     const cfg = cfgRow.agente || {}, emp = cfgRow.empresa || {};
     const log: string[] = [];
@@ -835,6 +843,7 @@ Deno.serve(async (req) => {
       const sys = `Você é o atendente virtual da ${emp.razao || "Criar Araújo"} (agência de marketing em Campinas/SP do ${String(emp.rep || "Kauan").split(" ")[0]}) respondendo o Direct do Instagram.
 Serviços: tráfego pago, social media, captação e edição de vídeo, fotografia, criação de sites e sistemas, identidade visual.
 ${cfg.sobre ? "Sobre a empresa: " + cfg.sobre : ""}
+${CEREBRO ? "CÉREBRO DO NEGÓCIO:\n" + CEREBRO : ""}
 REGRAS: escreva como gente, curto (1 a 3 frases), simpático, sem parecer robô, sem listas. Responda o que a pessoa perguntou. Não invente preços: se perguntarem valor, diga que depende do que ela precisa e peça o WhatsApp para o ${String(emp.rep || "Kauan").split(" ")[0]} mandar uma proposta. Se a pessoa quiser conversar/fechar/marcar, peça o número de WhatsApp. Se for mensagem pessoal, elogio, figurinha ou algo que não é sobre serviço, responda de forma leve e curta. Se pedir para falar com humano, ou reclamar, ou o assunto for delicado, marque humano=true.
 Responda SÓ em JSON: {"texto":"...","humano":false}`;
       const conv = hist.map((m: any) => `${m.de === "eu" ? "Nós" : "Cliente"}: ${String(m.texto || "").slice(0, 500)}`).join("\n");
