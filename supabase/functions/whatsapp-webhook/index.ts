@@ -198,7 +198,7 @@ Deno.serve(async (req) => {
     if (assistente) {
       const tok = (await ler(user, "ag_cron", "token"))[0]?.data?.token;
       if (tok) {
-        const tarefa = fetch(`${SB}/functions/v1/avisos`, { method: "POST", headers: { "Content-Type": "application/json", "x-agente": String(tok) }, body: JSON.stringify({ acao: "perguntar", texto }), signal: AbortSignal.timeout(90000) }).catch((e) => console.error("assistente", e));
+        const tarefa = fetch(`${SB}/functions/v1/avisos`, { method: "POST", headers: { "Content-Type": "application/json", "x-agente": String(tok) }, body: JSON.stringify({ acao: "perguntar", texto, audio: midia && typeof midia === "object" && (midia as any).tipo === "audio" ? (midia as any).path : "", mime: midia && typeof midia === "object" ? (midia as any).mime : "" }), signal: AbortSignal.timeout(90000) }).catch((e) => console.error("assistente", e));
         const ER = (globalThis as any).EdgeRuntime;
         if (ER?.waitUntil) ER.waitUntil(tarefa); else await tarefa;
       }

@@ -170,6 +170,16 @@ async function executar(a: Record<string, any>, ctx: Awaited<ReturnType<typeof r
   const agora = new Date().toISOString(), { dia } = br();
   const cl = (id: string) => ctx.cli.find((c) => c.id === id);
   const tipo = String(a.tipo || "");
+  if (tipo === "agendar") {
+    const c = cl(String(a.clienteId || "").replace(/^cli:/, "")); if (!c) throw new Error("cliente não encontrado");
+    let chatId = ""; const fim = soDig(c.data.telefone).slice(-8);
+    const ch = fim ? (await ler("wa_chats")).find((x) => x.id.replace(/\D/g, "").endsWith(fim)) : undefined;
+    if (ch) chatId = ch.id; else { let n = soDig(c.data.telefone); if (!n) throw new Error("cliente sem telefone"); if (!n.startsWith("55")) n = "55" + n; chatId = n + "@c.us"; }
+    const q = String(a.quando || ""); const quando = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(q) ? q : q + ":00-03:00"); if (isNaN(+quando)) throw new Error("horário inválido");
+    if (+quando < Date.now()) throw new Error("esse horário já passou");
+    await gravar("wa_agendadas", "ag_" + uidA(), { chatId, texto: String(a.texto || "").trim(), quando: quando.toISOString(), status: "pendente", criado: agora, porWhats: true });
+    return `⏰ Agendado para ${quando.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} – ${c.data.empresa || c.data.nome} ✅`;
+  }
   if (tipo === "cerebro") {
     const SEC: Record<string, string> = { empresa: "Sobre a empresa", servicos: "Serviços e preços", publico: "Público e nichos", tom: "Tom de voz", regras: "Regras do agente", objecoes: "Objeções e respostas", faq: "Perguntas frequentes", processos: "Processos", metas: "Metas e prioridades", notas: "Anotações" };
     const sec = SEC[String(a.secao)] ? String(a.secao) : "notas"; const atual = (await ler("cerebro", `&id=eq.${sec}`))[0]?.data || { titulo: SEC[sec], texto: "" };
@@ -205,7 +215,7 @@ async function executar(a: Record<string, any>, ctx: Awaited<ReturnType<typeof r
   }
   throw new Error("ação desconhecida");
 }
-async function perguntar(texto: string, log: string[]) {
+async function perguntar(texto: string, log: string[], voz = false) {
   const ctx = await retrato(); const { txt, cfg } = ctx;
   if (!cfg.zap?.assistente) return;
   const chatId = await zapChat(cfg);
@@ -235,6 +245,7 @@ AÇÕES: se ele pedir para criar/registrar/alterar algo e der para deduzir os da
 - nota: {clienteId, texto}
 - etapa: {clienteId, etapa: lead|contato|proposta|negociacao|fechado|perdido}
 - trabalho: atualizar {trabalhoId, status? (chave do kanban), prazo?, valor?} ou criar {clienteId, titulo, servico?, prazo?, valor?}
+- agendar (agenda uma mensagem de WhatsApp para um cliente/lead, sem pedir confirmação): {clienteId, texto (a mensagem pronta, no tom dele), quando: "AAAA-MM-DDTHH:MM" no horário de Brasília}. Se ele não disser a hora, use 09:00.
 - cerebro (anota no Cérebro do CRM, sem pedir confirmação, quando ele disser "anota/guarda no cérebro…" ou passar uma regra/preço/informação do negócio para lembrar): {secao: empresa|servicos|publico|tom|regras|objecoes|faq|processos|metas|notas, texto}
 - documento (gera o PDF e manda aqui no WhatsApp, sem pedir confirmação): {doc: recibo|comprovante|contrato, pagamentoId? (de PAGAMENTOS RECEBIDOS), clienteId?, valor?, descricao?, data?, metodo?, contratoId?, modelo? (trafego|social|audiovisual|site|marketing|pacote, para contrato NOVO), vars? (ex.: {"v_gestao":"1500","meses":"6","inicio":"2027-01-10"})}. Recibo/comprovante: use o pagamento recebido que bate; se ele disser valor e cliente sem lançamento, mande clienteId+valor+descricao. Contrato: se já existe para o cliente use contratoId; senão modelo + clienteId (+ vars que ele disser). No "texto" diga algo curto tipo "Gerando o recibo… já te mando o PDF".
 TAREFAS DO DIA (sem pedir confirmação, grava direto): quando ele listar coisas para fazer ("hoje: ligar pro Lauro, editar vídeo do Jorge às 14h", "amanhã preciso mandar proposta"), devolva em "tarefas" cada item separado {titulo curto no infinitivo, data AAAA-MM-DD (padrão: hoje), hora HH:MM se ele disse}. Para marcar como feita ("feito o vídeo do Jorge", "já liguei pro Lauro") use "concluir" com os ids [tar:...]. Para adiar use "adiar":[{"id":"...","data":"AAAA-MM-DD"}]. Para apagar, "excluir":[ids]. No "texto", confirme de forma curta o que ficou registrado (pode listar).
@@ -259,11 +270,42 @@ ${txt}`;
     } catch { resp = "A IA não respondeu agora 😕 tenta de novo em 1 minutinho."; }
     if (!resp) resp = "Não entendi bem. Pode falar de outro jeito?";
   }
+  if (voz && resp) resp = `🎙️ _"${texto.slice(0, 160)}${texto.length > 160 ? "…" : ""}"_\n\n` + resp;
   resp = resp.replace(/\*\*(.+?)\*\*/g, "*$1*").replace(/^#+\s*/gm, "").replace(/^\s*[-*]\s+/gm, "• ");
   await zapEnviar(cfg, resp);
   log.push("assistente respondeu");
 }
 
+// ---------- comandos por voz ----------
+async function transcreverAudio(path: string, mime: string) {
+  const r = await fetch(`${SB}/storage/v1/object/wa-midia/${path.split("/").map(encodeURIComponent).join("/")}`, { headers: H });
+  if (!r.ok) throw new Error("áudio não encontrado");
+  const u = new Uint8Array(await r.arrayBuffer()); let b = ""; for (let i = 0; i < u.length; i += 32768) b += String.fromCharCode(...u.subarray(i, i + 32768));
+  const tok = (await ler("ag_cron", "&id=eq.token"))[0]?.data?.token;
+  const t = await fetch(`${SB}/functions/v1/ia`, { method: "POST", headers: { "Content-Type": "application/json", "x-agente": String(tok) }, body: JSON.stringify({ acao: "transcrever", audio: btoa(b), mime }), signal: AbortSignal.timeout(60000) });
+  const j = await t.json().catch(() => ({})); if (!t.ok || j.error) throw new Error(j.error || "transcrição falhou");
+  return String(j.texto || "").trim();
+}
+// ---------- mensagens agendadas ----------
+async function enviarAgendadas(log: string[]) {
+  const agora = new Date().toISOString();
+  const L = (await ler("wa_agendadas", "&data->>status=eq.pendente")).filter((x) => String(x.data.quando) <= agora).slice(0, 5);
+  for (const x of L) {
+    try {
+      const partes = String(x.data.texto || "").split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean).slice(0, 4); let em = "";
+      for (const [i, texto] of partes.entries()) {
+        if (i) await new Promise((r) => setTimeout(r, 1200 + Math.random() * 1200));
+        const r = await waha(`/api/sendText`, { method: "POST", body: JSON.stringify({ session: "default", chatId: x.data.chatId, text: texto.slice(0, 4000) }) });
+        if (!r.ok) throw new Error("WhatsApp: " + JSON.stringify(r.j).slice(0, 120));
+        const j = r.j, id = typeof j.id === "string" ? j.id : (j.id?._serialized || (j.key?.id && `true_${j.key.remoteJid}_${j.key.id}`) || "crm_" + uidA());
+        em = new Date().toISOString(); await gravar("wa_msgs", String(id).replace(/@s\.whatsapp\.net/, "@c.us"), { chatId: x.data.chatId, de: "eu", texto, em, crm: true, agendada: true });
+      }
+      const ch = (await ler("wa_chats", `&id=eq.${encodeURIComponent(x.data.chatId)}`))[0];
+      if (ch) await gravar("wa_chats", ch.id, { ...ch.data, ultima: partes[partes.length - 1], ultimaEm: em, ultimaDe: "eu" });
+      await gravar("wa_agendadas", x.id, { ...x.data, status: "enviada", enviadaEm: em }); log.push("agendada enviada " + x.id);
+    } catch (e) { await gravar("wa_agendadas", x.id, { ...x.data, status: "erro", erro: (e as Error).message }); }
+  }
+}
 // ---------- automações de clientes: boas-vindas (onboarding), datas especiais e renovação de contrato ----------
 const ONB_ITENS = "Logo em boa qualidade (PNG ou PDF)\nAcesso ao Instagram e Facebook da empresa\nFotos e vídeos do negócio e dos produtos\nCores e fontes da marca (se tiver)";
 const tok36 = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -531,7 +573,15 @@ Deno.serve(async (req) => {
     const corpo = await req.json().catch(() => ({}));
     const log: string[] = [];
     if (dono && corpo.acao === "chave") return json({ pub: (await ler("push_cfg", "&id=eq.vapid"))[0]?.data?.pub || "" });
-    if ((cron || dono) && corpo.acao === "perguntar") { await perguntar(String(corpo.texto || "").slice(0, 1000), log); return json({ ok: true, log }); }
+    if ((cron || dono) && corpo.acao === "perguntar") {
+      let texto = String(corpo.texto || "").slice(0, 1000);
+      if (corpo.audio) { // comando por voz: transcreve o áudio do dono
+        try { texto = await transcreverAudio(String(corpo.audio), String(corpo.mime || "audio/ogg")); } catch (e) { const cfgV = (await ler("config"))[0]?.data || {}; await zapEnviar(cfgV, "Não consegui entender o áudio 😕 (" + (e as Error).message + "). Pode mandar de novo ou escrever?"); return json({ ok: false }); }
+        if (!texto) { const cfgV = (await ler("config"))[0]?.data || {}; await zapEnviar(cfgV, "O áudio veio sem fala 🤔 Pode repetir?"); return json({ ok: false }); }
+        log.push("voz: " + texto.slice(0, 60));
+      }
+      await perguntar(texto, log, !!corpo.audio); return json({ ok: true, log });
+    }
     if (dono && corpo.acao === "zapteste") { const cfg = (await ler("config"))[0]?.data || {}; await zapEnviar(cfg, "✅ *Teste do CRM*\n\nPronto! Os avisos importantes do CRM vão chegar aqui, explicados.\n\n" + (cfg.zap?.assistente ? "Você também pode me perguntar qualquer coisa do CRM por esta conversa. Mande *ajuda* para ver exemplos." : "")); return json({ ok: true }); }
     if (dono && corpo.acao === "teste") { await enviarTodos([{ t: "🔔 Teste de notificação", b: "Tudo certo! Os avisos do CRM vão chegar aqui, mesmo com ele fechado.", u: "#hoje", tag: "teste" }], log); return json({ ok: true, log }); }
     if (dono && corpo.acao === "saude") { const s2 = await saude(); const ant = (await ler("push_estado", "&id=eq.saude"))[0]?.data || {}; return json({ ...s2, ciclo: ant.em || "" }); }
@@ -546,6 +596,7 @@ Deno.serve(async (req) => {
     await verificar(log);
     try { await backup(log); } catch (e) { log.push("backup falhou: " + (e as Error).message); }
     try { await automacoesClientes(log); } catch (e) { log.push("automações: " + (e as Error).message); }
+    try { await enviarAgendadas(log); } catch (e) { log.push("agendadas: " + (e as Error).message); }
     return json({ ok: true, log });
   } catch (e) {
     return json({ error: String((e as Error)?.message || e) }, 500);

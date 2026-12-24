@@ -523,7 +523,7 @@ Deno.serve(async (req) => {
     const corpo = await req.json().catch(() => ({}));
     if (typeof corpo.origem === "string" && /^[\w -]{2,30}$/.test(corpo.origem)) origem = (origem === "agente" ? "servidor: " : "") + corpo.origem;
     const acao = String(corpo.acao || "");
-    if (acao && !admin) return json({ error: "Ação administrativa restrita ao dono do CRM." }, 403);
+    if (acao && !admin && acao !== "transcrever") return json({ error: "Ação administrativa restrita ao dono do CRM." }, 403);
     if (acao === "transcrever") return json(await transcrever(user, String(corpo.audio || ""), String(corpo.mime || "")));
     if (acao === "painel") return json(await painel(user));
     if (acao === "cfg") { const c = validarCfg(corpo.cfg); await gravar(user, "ia_cfg", "cfg", c); return json({ ok: true, cfg: c }); }
