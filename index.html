@@ -570,6 +570,7 @@ code.cp{display:inline-block;background:#151517;border:1px solid var(--ln);borde
 @media(max-width:760px){.wacomp{gap:4px!important;padding:6px!important}.wacomp .ic{width:34px;height:34px;min-width:34px;min-height:34px;font-size:16px}.wacomp textarea{min-width:0;flex:1}.wacomp .btn[type=submit]{font-size:0!important;width:40px;min-width:40px;padding:0!important}.wacomp .btn[type=submit]::before{content:'➤';font-size:17px}}
 .wabloq{background:#3a2a10;color:#ffd58a;border-bottom:1px solid #5a4318;padding:8px 14px;font-size:13px;line-height:1.4}
 .nowl{display:flex;align-items:center;gap:10px;padding:8px 10px;border-top:1px solid var(--ln);cursor:pointer;flex-direction:row!important}.nowl:first-child{border-top:0}.nowl input{width:auto;min-height:0}.nown{flex:1;min-width:0;display:flex;flex-direction:column}.nown small{color:var(--mu,#888);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nown a{font-size:12px}.nows{font-weight:700;min-width:32px;text-align:right}
+.abres{margin-top:8px;padding:8px 10px;border:1px solid var(--ln);border-radius:10px;background:var(--zn)}.abr{display:grid;grid-template-columns:34px 1fr auto auto;gap:8px;align-items:center;margin:3px 0}.abr .agbar{margin:0}.abr.win b{color:var(--pri)}.tag.abv{margin-left:6px;font-size:10px;padding:1px 6px}.abx{display:flex;flex-direction:column;gap:6px;margin-top:6px}.abx[hidden]{display:none}@media(max-width:700px){.abr{grid-template-columns:22px 1fr auto}.abr span{white-space:nowrap}.abr .btn{grid-column:1/-1}}
 </style>
 <div class="ov-bg" id="ov"><div class="md" id="md" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="tbtn" hidden>Desfazer</button></div>
@@ -4077,6 +4078,7 @@ function agListasHTML(){const L=ag.listas||[];const hj=new Date().toLocaleDateSt
       <div class="sm mu">${env} de ${it.length} enviados · ${pend} na fila${err?` · ${err} sem WhatsApp/erro`:''}</div>
       <div class="agbar"><i style="width:${pct}%"></i></div>
       <div class="sm" style="margin-top:4px">Hoje: <b>${hoje}/${jan&&jan.max||0}</b>${prox?` · próximo envio ~${esc(prox)}`:''} · <span class="mu">Seg–sex ${esc(l.semana?.ini||'—')}–${esc(l.semana?.fim||'')} (${l.semana?.max||0}/dia) · Sáb/dom ${l.fds&&l.fds.max?esc(l.fds.ini)+'–'+esc(l.fds.fim)+' ('+l.fds.max+'/dia)':'não envia'}</span></div></div></div>
+      ${l.ab&&l.ab.ativo?agAbResumo(l,it):''}
       <div class="bar" style="margin-top:8px"><button class="btn g s" data-act="ag-lver" data-id="${esc(l.id)}">${ag.lAbre===l.id?'Ocultar contatos':'Ver contatos'}</button><button class="btn g s" data-act="ag-ledit" data-id="${esc(l.id)}">⚙ Definições</button><button class="btn ${l.ativo?'g':''} s" data-act="ag-lonoff" data-id="${esc(l.id)}">${l.ativo?'Pausar':'Retomar'}</button><button class="btn g s" data-act="ag-ldel" data-id="${esc(l.id)}">Excluir</button></div>
       ${ag.lAbre===l.id?agLContatos(it):''}</div>`}).join(''):'<p class="mu sm">Nenhuma lista ainda. Importe uma planilha (CSV) com nome, telefone e a mensagem.</p>'}</div>`}
 function agLForm(l){l=l||{};const s=l.semana||{ini:'09:00',fim:'18:00',max:20},f=l.fds||{ini:'08:00',fim:'12:00',max:15};
@@ -4087,6 +4089,12 @@ function agLForm(l){l=l||{};const s=l.semana||{ini:'09:00',fim:'18:00',max:20},f
   <label class="full">Contexto da campanha para o agente (o que o lead recebeu)<textarea name="contexto" style="min-height:70px">${esc(l.contexto||'')}</textarea></label>
   <label>Seg–sex: início<input name="sIni" type="time" value="${esc(s.ini)}"></label><label>Seg–sex: fim<input name="sFim" type="time" value="${esc(s.fim)}"></label><label>Seg–sex: mensagens/dia<input name="sMax" type="number" min="0" max="40" value="${esc(s.max)}"></label>
   <label>Sáb/dom: início<input name="fIni" type="time" value="${esc(f.ini)}"></label><label>Sáb/dom: fim<input name="fFim" type="time" value="${esc(f.fim)}"></label><label>Sáb/dom: mensagens/dia (0 = não envia)<input name="fMax" type="number" min="0" max="40" value="${esc(f.max)}"></label>
+  <div class="full abf"><label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="abOn" style="width:auto;min-height:0"${l.ab&&l.ab.ativo?' checked':''}> <b>Teste A/B de mensagens</b> <span class="sm mu">(metade recebe a A, metade a B — e o CRM mede qual traz mais respostas)</span></label>
+   <div class="abx"${l.ab&&l.ab.ativo?'':' hidden'}><p class="sm mu" style="margin:2px 0 6px">Use <b>{nome}</b> para o nome do negócio. Um parágrafo = troca só a 1ª mensagem. Separe por linha em branco para trocar a sequência toda (até 3 mensagens).</p>
+   <label class="full">Mensagem A<textarea name="abA" style="min-height:80px" placeholder="Oi, {nome}! Tudo bem? Aqui é o Kauan, da Criar Araújo 👋">${esc(l.ab?.a||'')}</textarea></label>
+   <label class="full">Mensagem B<textarea name="abB" style="min-height:80px" placeholder="Oi! É da {nome}? Kauan aqui, da Criar Araújo 😊">${esc(l.ab?.b||'')}</textarea></label>
+   <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="abAuto" style="width:auto;min-height:0"${!l.ab||l.ab.auto!==false?' checked':''}> Escolher a vencedora sozinho depois de <input name="abMin" type="number" min="5" max="100" value="${esc(l.ab?.min||15)}" style="width:70px"> envios de cada</label>
+   ${l.ab&&l.ab.vencedora?`<p class="sm">🏆 Vencedora atual: <b>${esc(l.ab.vencedora)}</b> (todo o resto da lista recebe ela) · <a href="#" data-act="ag-abreset" data-id="${esc(l.id)}">recomeçar teste</a></p>`:''}</div></div>
   </form><p class="sm mu">Os envios são espalhados ao longo do horário (com variação aleatória) para parecer natural e proteger o número. Telefones fixos sem WhatsApp são pulados sozinhos.</p>
   <div class="ft"><button class="btn g" data-act="fechar">Cancelar</button><button class="btn" data-act="ag-lsalvar" data-id="${esc(l.id||'')}">${l.id?'Salvar':'Importar e iniciar'}</button></div>`)}
 document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;if(!a.startsWith('ag-l'))return;
@@ -4099,6 +4107,8 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
   if(a==='ag-lsalvar'){const F=$('#agLF');const g=n=>F.querySelector(`[name=${n}]`)?.value.trim()||'';const nome=g('nome');if(!nome){toast('Dê um nome para a lista.');return}
     const im=g('imagem');if(im&&!/^https:\/\//i.test(im)){toast('A imagem precisa ser um link https://');return}
     const base={nome,imagem:im,contexto:g('contexto'),semana:{ini:g('sIni')||'09:00',fim:g('sFim')||'18:00',max:Math.max(0,Math.min(40,+g('sMax')||0))},fds:{ini:g('fIni')||'08:00',fim:g('fFim')||'12:00',max:Math.max(0,Math.min(40,+g('fMax')||0))}};
+    const abOn=F.querySelector('[name=abOn]')?.checked;if(abOn&&(!g('abA')||!g('abB'))){toast('Preencha as mensagens A e B (ou desligue o teste A/B).');return}
+    const abAnt=id?(ag.listas.find(x=>x.id===id)||{}).ab||{}:{};base.ab={...abAnt,ativo:!!abOn,a:g('abA'),b:g('abB'),auto:!!F.querySelector('[name=abAuto]')?.checked,min:Math.max(5,Math.min(100,+g('abMin')||15))};if(abAnt.a!==base.ab.a||abAnt.b!==base.ab.b){delete base.ab.vencedora}
     if(id){const l=ag.listas.find(x=>x.id===id);const {id:_,_c,...d}=l;await sbSet('ag_listas',id,{...d,...base});fechar();await agCarregar();toast('Lista salva.');return}
     const arq=F.querySelector('[name=csv]').files[0];if(!arq){toast('Escolha a planilha CSV.');return}
     const linhas=csvLer(await arq.text());const vistos=new Set(wa.chats.map(c=>String(c.chatId||'').replace(/\D/g,'').slice(-8)));ag.fila.forEach(f=>vistos.add(String(f.telefone||'').replace(/\D/g,'').slice(-8)));
@@ -4135,7 +4145,7 @@ function agLContatos(it){const f=ag.lf||'todos';const F=[['todos','Todos',()=>1]
   const ex=it.find(x=>x.status==='pronto')||it[0];
   return `<div class="agl-c">${ex&&ex.partes?`<details class="sm" style="margin:8px 0"><summary class="mu">Ver modelo da mensagem</summary><div class="mu" style="margin-top:4px">${ex.partes.map(x=>'💬 '+esc(x)).join('<br>')}</div></details>`:''}
    <div class="watags" style="padding:4px 0 6px">${F.map(([k,l,g])=>`<button class="tag${f===k?' pri':''}" data-act="ag-lf" data-k="${k}">${l} ${it.filter(g).length}</button>`).join('')}</div>
-   ${L.map(x=>`<div class="agc agc-s"><span class="agc-n" style="cursor:default">${ic(x)}<b>${esc(x.nome)}</b><small>${x.status==='enviado'?esc(fd(x.enviadoEm)):x.status==='erro'?esc(x.erro||''):esc(x.nicho||'')}</small></span>${x.status==='pronto'?`<button class="ic" title="Tirar da lista" data-act="ag-fdel" data-id="${esc(x.id)}">✕</button>`:x.chatId?`<button class="ic" title="Abrir conversa" data-act="lq-abrir" data-id="${esc(x.chatId)}">💬</button>`:''}</div>`).join('')||'<p class="mu sm">Nada aqui.</p>'}
+   ${L.map(x=>`<div class="agc agc-s"><span class="agc-n" style="cursor:default">${ic(x)}<b>${esc(x.nome)}</b>${x.variante?`<span class="tag abv">${esc(x.variante)}</span>`:''}${x.respondeu?'<span class="tag ok" title="respondeu">respondeu</span>':''}<small>${x.status==='enviado'?esc(fd(x.enviadoEm)):x.status==='erro'?esc(x.erro||''):esc(x.nicho||'')}</small></span>${x.status==='pronto'?`<button class="ic" title="Tirar da lista" data-act="ag-fdel" data-id="${esc(x.id)}">✕</button>`:x.chatId?`<button class="ic" title="Abrir conversa" data-act="lq-abrir" data-id="${esc(x.chatId)}">💬</button>`:''}</div>`).join('')||'<p class="mu sm">Nada aqui.</p>'}
    ${tot>L.length?`<div class="bar" style="justify-content:center;margin-top:8px"><button class="btn g s" data-act="ag-lmais">Mostrar mais (${tot-L.length})</button></div>`:''}</div>`}
 
 /* ===== WhatsApp: mídia, áudio, figurinhas, responder e reagir ===== */
@@ -4261,6 +4271,17 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
       fechar();ag.now=null;await agCarregar();ag.aba='listas';render();toast(`${nc} lead(s) no funil${nl?` · lista criada com ${nl} contato(s) — está PAUSADA: revise e toque em Retomar para começar`:''}.`)}
     catch(err){toast('Erro: '+(err.message||err));el.disabled=false}}
 });
+
+/* ===== Teste A/B das listas ===== */
+function agAbResumo(l,it){const st=v=>{const e=it.filter(x=>x.variante===v&&x.status==='enviado'),r=e.filter(x=>x.respondeu).length;return {n:e.length,r,p:e.length?Math.round(r/e.length*100):0}};const A=st('A'),B=st('B'),v=l.ab.vencedora;
+  const lin=(k,o)=>`<div class="abr${v===k?' win':''}"><b>${k}${v===k?' 🏆':''}</b><div class="agbar"><i style="width:${o.p}%"></i></div><span class="sm">${o.r}/${o.n} responderam · <b>${o.p}%</b></span>${!v?`<button class="btn g s" data-act="ag-abusar" data-id="${esc(l.id)}" data-k="${k}">Usar ${k}</button>`:''}</div>`;
+  return `<div class="abres"><div class="sm" style="margin-bottom:4px"><b>Teste A/B</b> <span class="mu">${v?`vencedora: ${v} — o resto da lista recebe ela`:l.ab.auto!==false?`escolhe a vencedora sozinho com ${l.ab.min||15} envios de cada (conta só quem recebeu há 6h+)`:'você escolhe a vencedora'}</span></div>${lin('A',A)}${lin('B',B)}<details class="sm" style="margin-top:4px"><summary class="mu">Ver as mensagens</summary><div class="mu" style="margin-top:4px"><b>A:</b> ${esc(l.ab.a).replace(/\n/g,'<br>')}<br><b>B:</b> ${esc(l.ab.b).replace(/\n/g,'<br>')}</div></details></div>`}
+document.addEventListener('change',e=>{if(e.target.name==='abOn'){const x=e.target.closest('.abf')?.querySelector('.abx');if(x)x.hidden=!e.target.checked}});
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;
+  if(a!=='ag-abusar'&&a!=='ag-abreset')return;e.preventDefault();const l=ag.listas.find(x=>x.id===id);if(!l)return;const {id:_,_c,...d}=l;
+  try{if(a==='ag-abusar'){if(!confirm(`Usar a mensagem ${el.dataset.k} no resto da lista?`))return;await sbSet('ag_listas',id,{...d,ab:{...d.ab,vencedora:el.dataset.k,vencidaEm:new Date().toISOString()}});toast(`Mensagem ${el.dataset.k} escolhida.`)}
+    else{const ab={...d.ab};delete ab.vencedora;await sbSet('ag_listas',id,{...d,ab});fechar();toast('Teste A/B recomeçado.')}
+    await agCarregar()}catch(err){toast('Erro: '+(err.message||err))}});
 }
 </script>
 </body>

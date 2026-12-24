@@ -544,6 +544,42 @@ async function contatoLista(f: Record<string, any>, lista: Record<string, any>, 
   await gravar("wa_chats", chatId, { ...(ja?.data || {}), nome: f.nome, numero: num, clienteId: cid, etiquetas: ["Agente", "Lista: " + (lista.nome || "")], naoLidas: 0, ultima: partes[partes.length - 1], ultimaEm: em, ultimaDe: "eu", agente: "ativo", agVisto: em, listaId: f.listaId, criado: ja?.data?.criado || em });
   return { chatId, em, cid, num };
 }
+// ---------- teste A/B de mensagens das listas ----------
+function abTexto(t: string, f: Record<string, any>) {
+  const nome = String(f.nome || "").split(/\s[|–-]\s/)[0].trim() || "tudo bem";
+  return String(t || "").replace(/\{nome\}/gi, nome).replace(/\{nicho\}/gi, String(f.nicho || "").toLowerCase()).replace(/\{cidade\}/gi, String(f.cidade || "Campinas"));
+}
+function abAplicar(f: Record<string, any>, l: Record<string, any>, itensLista: Row[]) {
+  const ab = l.ab || {}; if (!ab.ativo || !String(ab.a || "").trim() || !String(ab.b || "").trim()) return f;
+  let v = ab.vencedora as string;
+  if (v !== "A" && v !== "B") { const nA = itensLista.filter((x) => x.data.variante === "A" && x.data.status === "enviado").length, nB = itensLista.filter((x) => x.data.variante === "B" && x.data.status === "enviado").length; v = nA === nB ? (Math.random() < 0.5 ? "A" : "B") : nA < nB ? "A" : "B"; }
+  const txt = abTexto(v === "A" ? ab.a : ab.b, f); const ps = txt.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean).slice(0, 3);
+  const base = (Array.isArray(f.partes) && f.partes.length ? f.partes : String(f.texto || "").split(/\n\s*\n/)).map((x: unknown) => String(x || "").trim()).filter(Boolean);
+  return { ...f, variante: v, partes: ps.length > 1 ? ps : [ps[0], ...base.slice(1)].filter(Boolean) };
+}
+// marca quem respondeu e escolhe a vencedora sozinho (a cada 30 min)
+async function abAvaliar(log: string[]) {
+  const est = (await ler("ag_estado", "&id=eq.ab"))[0]?.data || {}; if (est.em && Date.now() - new Date(est.em).getTime() < 30 * 60000) return;
+  await gravar("ag_estado", "ab", { em: new Date().toISOString() });
+  for (const L of (await ler("ag_listas")).filter((x) => x.data.ab?.ativo)) {
+    const l = L.data, ab = l.ab; const itens = await ler("ag_fila", `&data->>listaId=eq.${encodeURIComponent(L.id)}&data->>status=eq.enviado`);
+    for (const it of itens.filter((x) => x.data.variante && !x.data.respondeu && x.data.chatId).slice(0, 80)) {
+      const ms = (await ler("wa_msgs", `&data->>chatId=eq.${encodeURIComponent(it.data.chatId)}&data->>de=neq.eu&data->>em=gt.${encodeURIComponent(it.data.enviadoEm || "")}`)).map((r) => r.data).filter((m) => m.texto && !eAuto(String(m.texto)));
+      if (ms.length) await gravar("ag_fila", it.id, { ...it.data, respondeu: ms.sort((a, b) => String(a.em).localeCompare(String(b.em)))[0].em });
+    }
+    if (ab.vencedora || !ab.auto) continue;
+    const fresh = await ler("ag_fila", `&data->>listaId=eq.${encodeURIComponent(L.id)}&data->>status=eq.enviado`);
+    const maduro = (x: Row) => x.data.enviadoEm && Date.now() - new Date(x.data.enviadoEm).getTime() > 6 * 3600000;
+    const st = (v: string) => { const e = fresh.filter((x) => x.data.variante === v && maduro(x)); const r = e.filter((x) => x.data.respondeu).length; return { n: e.length, r, p: e.length ? r / e.length : 0 }; };
+    const A = st("A"), B = st("B"), min = Math.max(5, Number(ab.min) || 15);
+    if (A.n < min || B.n < min) continue;
+    const dif = Math.abs(A.p - B.p); if (dif < 0.05 && (A.n < min * 2 || B.n < min * 2)) continue;
+    const venc = A.p >= B.p ? "A" : "B";
+    await gravar("ag_listas", L.id, { ...l, ab: { ...ab, vencedora: venc, vencidaEm: new Date().toISOString() } });
+    log.push(`A/B ${l.nome}: vencedora ${venc}`);
+    await avisarDono(`🏆 *Teste A/B da lista "${l.nome}"*\n\nMensagem A: ${A.r}/${A.n} responderam (${Math.round(A.p * 100)}%)\nMensagem B: ${B.r}/${B.n} responderam (${Math.round(B.p * 100)}%)\n\nA mensagem *${venc}* venceu e vai ser usada no resto da lista.`);
+  }
+}
 async function dispararListas(cfg: Record<string, any>, log: string[], emp: Record<string, any> = {}) {
   if (!cfg.ativo) return;
   const listas = (await ler("ag_listas")).filter((l) => l.data.ativo);
@@ -566,7 +602,7 @@ async function dispararListas(cfg: Record<string, any>, log: string[], emp: Reco
     if (!itens.length) { await gravar("ag_listas", L.id, { ...l, ativo: false, concluida: new Date().toISOString() }); log.push(`lista ${l.nome}: concluída`); await avisarDono(`✅ Lista de disparo "${l.nome}" concluída: todos os contatos foram chamados.`); continue; }
     let enviou = false;
     for (const it of itens.slice(0, 6)) {
-      const f = it.data;
+      const f = abAplicar(it.data, l, l.ab?.ativo ? await ler("ag_fila", `&data->>listaId=eq.${encodeURIComponent(L.id)}&data->>status=eq.enviado`) : []);
       try {
         const r = await contatoLista(f, l, emp);
         await gravar("ag_fila", it.id, { ...f, status: "enviado", enviadoEm: r.em, chatId: r.chatId, clienteId: r.cid });
@@ -773,6 +809,7 @@ Deno.serve(async (req) => {
     if (!J.dentro) {
       // listas de disparo têm janela própria (ex.: fim de semana 08–12)
       try { await dispararListas(cfg, log, emp); } catch (e) { log.push("listas: " + (e as Error).message); }
+      try { await abAvaliar(log); } catch (e) { log.push("a/b: " + (e as Error).message); }
       await gravar("ag_estado", "ultimo", { em: new Date().toISOString(), log: [...log, "fora do horário de conversa (" + J.ini + "–" + J.fim + (J.util ? ", dias úteis" : ", fim de semana") + ")"].slice(0, 6) }); return json({ ok: true, log: ["fora do horário", ...log] });
     }
     const agenda = (await ler("agenda")).filter((e) => e.data && e.data.data);
