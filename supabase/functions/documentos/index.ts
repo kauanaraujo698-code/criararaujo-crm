@@ -190,7 +190,6 @@ async function renderHtml(d: Doc, html: string) {
     const rr = runs(el, pt(12.5)); if (rr.some((r) => r.t.trim())) { d.y -= pt(6); d.texto(rr, ML, CW, pt(12.5 * 1.55), ctt ? "j" : "l"); d.y -= pt(6); }
   };
   for (const c of root.childNodes) if (c instanceof HTMLElement) bloco(c);
-  return await d.pdf.save();
 }
 
 async function imgBytes(src: string): Promise<Uint8Array | undefined> {
@@ -199,9 +198,12 @@ async function imgBytes(src: string): Promise<Uint8Array | undefined> {
     const r = await fetch(src, { signal: AbortSignal.timeout(10000) }); if (r.ok) return new Uint8Array(await r.arrayBuffer());
   } catch { /* sem imagem */ }
 }
-async function pdfDe(html: string, cfg: Record<string, any>) {
+async function pdfDe(html: string, cfg: Record<string, any>, ficha = false) {
   const d = new Doc(); await d.init(await imgBytes("https://crm.criararaujo.com.br/logo.png"), cfg.assinatura ? await imgBytes(String(cfg.assinatura)) : undefined);
-  return await renderHtml(d, html.replace(/src="data:[^"]*"/g, 'src="X"'));
+  await renderHtml(d, html.replace(/src="data:[^"]*"/g, 'src="X"'));
+  // recibo: uma folha só, na largura do papel e na altura do conteúdo (horizontal, igual ao CRM)
+  if (ficha && d.pdf.getPageCount() === 1) { const fim = Math.max(0, d.y - pt(36)); d.pg.setMediaBox(0, fim, PW, PH - fim); d.pg.setCropBox(0, fim, PW, PH - fim); }
+  return await d.pdf.save();
 }
 const nomeArq = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w\s.-]/g, "").replace(/\s+/g, " ").trim().slice(0, 90);
 
@@ -242,7 +244,7 @@ async function gerar(corpo: Record<string, any>) {
       nome = `Contrato ${(MOD as any)[mk].curto || (MOD as any)[mk].nome} - ${cl.data.empresa || cl.data.nome}`; resumo = nome + " (salvo como rascunho no CRM)";
     }
   } else throw new Error("tipo de documento inválido (recibo, comprovante ou contrato)");
-  return { pdf: await pdfDe(html, cfg), nome: nomeArq(nome) + ".pdf", resumo, cfg };
+  return { pdf: await pdfDe(html, cfg, tipo === "recibo" || tipo === "comprovante"), nome: nomeArq(nome) + ".pdf", resumo, cfg };
 }
 
 async function chatDono(cfg: Record<string, any>) {
