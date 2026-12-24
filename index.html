@@ -893,7 +893,7 @@ async function baixarPDF(html,nome){
   try{
     await libPDF();
     const el=wrap.firstElementChild;el.querySelectorAll('[contenteditable]').forEach(x=>x.removeAttribute('contenteditable'));
-    const w=window.html2pdf().set({margin:[0,0,8,0],filename:nome,image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:['tr','li','h2','.ass','.avoid']}}).from(el);
+    const w=window.html2pdf().set({margin:[0,0,8,0],filename:nome,image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0,width:794,windowWidth:794},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:['tr','li','h2','.ass','.avoid']}}).from(el);
     let dl=null;if(window.claude&&window.claude.use){try{dl=await window.claude.use('downloads')}catch(e){}}
     if(dl){const blob=await w.outputPdf('blob');await dl.save({filename:nome,data:blob})}else await w.save();
     toast('PDF pronto: '+nome);
@@ -1589,7 +1589,7 @@ function processarAssinatura(file){return new Promise((ok,er)=>{const img=new Im
     x.putImageData(d,0,0);const pd=8;x0=Math.max(0,x0-pd);y0=Math.max(0,y0-pd);x1=Math.min(W-1,x1+pd);y1=Math.min(H-1,y1+pd);
     const h2=140,w2=Math.max(1,Math.round((x1-x0)*h2/(y1-y0))),o=document.createElement('canvas');o.width=w2;o.height=h2;o.getContext('2d').drawImage(cv,x0,y0,x1-x0,y1-y0,0,0,w2,h2);ok(o.toDataURL('image/png'))};
   img.onerror=()=>{URL.revokeObjectURL(u);er(new Error('Imagem inválida.'))};img.src=u})}
-function ajustarPapel(){const cel=innerWidth<=700;document.querySelectorAll('.pv .paper').forEach(p=>{p.classList.toggle('fluido',cel);const w=p.parentElement.clientWidth;p.style.zoom=!cel&&w&&w<794?(w/794).toFixed(4):''})}
+function ajustarPapel(){document.querySelectorAll('.pv .paper').forEach(p=>{p.classList.remove('fluido');const w=p.parentElement.clientWidth;p.style.zoom=w&&w<794?(w/794).toFixed(4):''})}
 let rzT;window.addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(ajustarPapel,120)});
 
 /* ---------- render ---------- */
@@ -1755,7 +1755,7 @@ async function pdfBase64(html){
   const wrap=document.createElement('div');wrap.style.cssText='position:absolute;left:0;top:0;width:794px;background:#fff;z-index:-1;pointer-events:none';const sx=window.scrollX,sy=window.scrollY;window.scrollTo(0,0);
   wrap.innerHTML=`<div class="paper pdf">${html}</div>`;document.body.appendChild(wrap);
   try{await libPDF();const el=wrap.firstElementChild;el.querySelectorAll('[contenteditable]').forEach(x=>x.removeAttribute('contenteditable'));
-    const blob=await window.html2pdf().set({margin:[0,0,8,0],image:{type:'jpeg',quality:.92},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:['tr','li','h2','.assn','.avoid']}}).from(el).outputPdf('blob');
+    const blob=await window.html2pdf().set({margin:[0,0,8,0],image:{type:'jpeg',quality:.92},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0,width:794,windowWidth:794},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:['tr','li','h2','.assn','.avoid']}}).from(el).outputPdf('blob');
     const buf=new Uint8Array(await blob.arrayBuffer());let s='';for(let i=0;i<buf.length;i+=32768)s+=String.fromCharCode.apply(null,buf.subarray(i,i+32768));return btoa(s)}
   finally{wrap.remove();window.scrollTo(sx,sy)}
 }
