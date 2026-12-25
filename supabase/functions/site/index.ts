@@ -291,8 +291,8 @@ Deno.serve(async (req) => {
     if (req.method === "GET" && url.searchParams.get("r") === "horarios") return json({ ok: true, dias: await livres(), dur: DUR });
     if (req.method === "GET" && url.searchParams.get("r") === "vitrine") { // trabalhos publicados e depoimentos aprovados, para o site
       const cls = await ler("clientes"); const cn = (id: string) => cls.find((c) => c.id === id)?.data || {};
-      const tr = (await ler("trabalhos", "&data->>sitePublicado=eq.true")).filter((t) => t.data.siteLink).sort((a, b) => String(b.data.sitePublicadoEm || "").localeCompare(String(a.data.sitePublicadoEm || ""))).slice(0, 24)
-        .map((t) => ({ id: t.id, titulo: t.data.siteTitulo || t.data.titulo, cat: t.data.siteCat || "outros", cliente: t.data.siteMostrarNome !== false ? (cn(t.data.clienteId).empresa || cn(t.data.clienteId).nome || "") : "", desc: String(t.data.siteDesc || "").slice(0, 300), link: t.data.siteLink }));
+      const tr = (await ler("trabalhos", "&data->>sitePublicado=eq.true")).filter((t) => t.data.siteLink || (t.data.siteAntes && t.data.siteDepois)).sort((a, b) => String(b.data.sitePublicadoEm || "").localeCompare(String(a.data.sitePublicadoEm || ""))).slice(0, 24)
+        .map((t) => ({ id: t.id, titulo: t.data.siteTitulo || t.data.titulo, cat: t.data.siteCat || "outros", cliente: t.data.siteMostrarNome !== false ? (cn(t.data.clienteId).empresa || cn(t.data.clienteId).nome || "") : "", desc: String(t.data.siteDesc || "").slice(0, 300), link: t.data.siteLink || "", antes: t.data.siteAntes || "", depois: t.data.siteDepois || "" }));
       const dep = (await ler("depoimentos")).filter((d) => d.data.aprovado).sort((a, b) => String(b.data.em || "").localeCompare(String(a.data.em || ""))).slice(0, 12)
         .map((d) => ({ texto: String(d.data.texto || "").slice(0, 600), nome: d.data.nome || "", cargo: d.data.cargo || "", empresa: d.data.empresa || "" }));
       return new Response(JSON.stringify({ trabalhos: tr, depoimentos: dep }), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "public, max-age=300" } });
