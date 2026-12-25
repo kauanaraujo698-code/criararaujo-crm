@@ -2210,6 +2210,10 @@ function pixCopiaCola(valor,txid){const E=emp();if(!E.pix)return '';
   const f=(id,v)=>id+String(v.length).padStart(2,'0')+v;const tx=semAc(txid||'CRM').replace(/[^A-Za-z0-9]/g,'').slice(0,25)||'CRM';
   const p=f('00','01')+f('26',f('00','br.gov.bcb.pix')+f('01',chavePix(E.pix)))+f('52','0000')+f('53','986')+(valor?f('54',(+valor).toFixed(2)):'')+f('58','BR')+f('59',semAc(E.pixNome||E.razao||'Criar Araujo').toUpperCase().slice(0,25))+f('60',semAc(E.pixCidade||'Campinas').toUpperCase().slice(0,15))+f('62',f('05',tx))+'6304';
   return p+crc16(p)}
+async function reciboAuto(p){const c=cli(p.clienteId);if(!c)return;const chatId=waChatDo(c.id);if(!chatId){toast('Recibo não enviado: '+c.nome+' está sem WhatsApp cadastrado.');return}
+  try{await chamarFn('documentos',{tipo:'recibo',pagamentoId:p.id,chatId,legenda:`Oi ${pNome(c.responsavel||c.nome)}! Recebemos o seu pagamento de ${money(p.valor)}${p.descricao?' ('+p.descricao+')':''}. Obrigado! 🙏 Segue o recibo.`});
+    await salvarB('pagamentos',{...S.pagamentos.find(x=>x.id===p.id)||p,reciboEnviado:new Date().toISOString()});toast('Recibo enviado no WhatsApp de '+c.nome+'.')}
+  catch(e){toast('Não consegui enviar o recibo: '+(e.message||e))}}
 async function mandarPartes(cid,partes){for(let i=0;i<partes.length;i++){if(i)await new Promise(r=>setTimeout(r,900));const r=await waMandar(cid,partes[i]);if(r==='wa.me')return 'wa.me'}return 'crm'}
 async function cobrar(p){const c=cli(p.clienteId);if(!c)return;
   const pix=pixCopiaCola(p.valor,p.id);
@@ -2496,7 +2500,8 @@ async function pedirAval(cid,titulo){const c=cli(cid);if(!c)return;const l=await
   const txt=(S.config.msgNps||MSG_NPS_PAD).replace(/\{nome\}/g,pNome(c.responsavel||c.nome)).replace(/\{trabalho\}/g,titulo||'o seu trabalho').replace(/\{link\}/g,l);
   try{await mandarPartes(cid,txt.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean));toast('Pedido de avaliação enviado no WhatsApp.')}catch(e){cpTxt(txt,'Sem WhatsApp do cliente: mensagem copiada.')}}
 const salvarB=salvar;
-salvar=async function(col,obj){const ant=col==='trabalhos'?trab(obj.id):null;await salvarB(col,obj);
+salvar=async function(col,obj){const ant=col==='trabalhos'?trab(obj.id):null;const antP=col==='pagamentos'?S.pagamentos.find(x=>x.id===obj.id):null;await salvarB(col,obj);
+  if(col==='pagamentos'&&obj.status==='pago'&&(!antP||antP.status!=='pago')&&!obj.reciboEnviado&&S.config.reciboAuto!==false&&modo==='nuvem')reciboAuto(obj);
   if(col==='trabalhos'&&obj.status==='concluido'&&(!ant||ant.status!=='concluido')){
     if(obj.timerIni){const s=tmSeg(obj);await salvarB('trabalhos',{...obj,tempo:Math.round(s),timerIni:''})}
     if(S.config.npsAuto&&!obj.avalPedida&&iaServidor()){await salvarB('trabalhos',{...trab(obj.id),avalPedida:hoje()});pedirAval(obj.clienteId,obj.titulo)}}};
@@ -2512,6 +2517,7 @@ function abaPortal(id){const c=cli(id);const A=S.avaliacoes.filter(a=>a.clienteI
   ${A.length?A.map(a=>`<div class="li"><div><b style="font-family:Oswald,sans-serif;font-size:22px;color:${a.nota>=9?'var(--ok)':a.nota>=7?'var(--pri)':'var(--bad)'}">${esc(a.nota)}</b><span class="sm mu"> · ${esc(fd(a.em))}</span>${a.comentario?`<div class="sm">“${esc(a.comentario)}”</div>`:''}</div></div>`).join(''):'<p class="mu sm">Nenhuma avaliação ainda.</p>'}</div></div>`}
 function ajustesNovos(){return `<div class="pn" style="margin-top:14px"><h3>Avaliação de satisfação</h3>
   <label class="sm mu" style="display:block"><input type="checkbox" style="width:auto;min-height:0;margin-right:6px;vertical-align:middle" id="npsAuto"${S.config.npsAuto?' checked':''}> Pedir avaliação no WhatsApp automaticamente quando um trabalho for marcado como entregue</label>
+  <label class="sm mu" style="display:block;margin-top:6px"><input type="checkbox" style="width:auto;min-height:0;margin-right:6px;vertical-align:middle" id="reciboAuto"${S.config.reciboAuto===false?'':' checked'}> Mandar o recibo em PDF no WhatsApp do cliente quando um pagamento for marcado como pago</label>
   <label class="sm mu" style="display:block;margin-top:10px">Link de avaliação no Google (aparece para quem der 9 ou 10)<input id="gReview" value="${esc(S.config.googleReview||'')}" placeholder="https://g.page/r/…/review"></label>
   <label class="sm mu" style="display:block;margin-top:10px">Mensagem (use {nome}, {trabalho}, {link}; linha em branco = mensagem separada)<textarea id="msgNps" style="min-height:110px">${esc(S.config.msgNps||MSG_NPS_PAD)}</textarea></label>
   <div class="bar" style="justify-content:flex-end;margin-top:8px"><button class="btn" data-act="nps-salvar">Salvar</button></div></div>`}
@@ -2590,7 +2596,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
   if(a==='pt-env'){const c=cli(id),l=await linkPortal(c);const txt=`Oi ${pNome(c.responsavel||c.nome)}! 😊\n\nCriei uma página só sua pra acompanhar tudo do nosso trabalho: andamento, posts pra aprovar, arquivos e pagamentos.\n\n${l}`;try{await mandarPartes(id,txt.split(/\n\n/));toast('Link do portal enviado.')}catch(x){cpTxt(txt,'Sem WhatsApp do cliente: mensagem copiada.')}}
   if(a==='av-copy')cpTxt(await linkAval(cli(id)),'Link de avaliação copiado.');
   if(a==='av-env')pedirAval(id);
-  if(a==='nps-salvar'){const g=$('#gReview').value.trim();if(g&&!/^https:\/\//i.test(g)){toast('O link do Google precisa começar com https://');return}await salvarConfig({npsAuto:$('#npsAuto').checked,googleReview:g,msgNps:$('#msgNps').value});toast('Avaliação salva.')}
+  if(a==='nps-salvar'){const g=$('#gReview').value.trim();if(g&&!/^https:\/\//i.test(g)){toast('O link do Google precisa começar com https://');return}await salvarConfig({reciboAuto:!!($('#reciboAuto')||{}).checked,npsAuto:$('#npsAuto').checked,googleReview:g,msgNps:$('#msgNps').value});toast('Avaliação salva.')}
   if(a==='lq-abrir'){location.hash='whatsapp';wa.atual=id;wa.msgs=[];await waMsgs();render();const c=$('#waMsgs');if(c)c.scrollTop=c.scrollHeight}
   if(a==='mn-nicho'){mnNicho=el.dataset.k;render()}
   if(a==='mn-copy')cpTxt($('#mn_'+el.dataset.k).value,'Copiado.');
