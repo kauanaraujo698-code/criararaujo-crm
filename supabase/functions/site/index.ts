@@ -38,6 +38,30 @@ async function avisarDono(texto: string) {
     if (chatId) await waha(`/api/sendText`, { method: "POST", body: JSON.stringify({ session: SESSAO, chatId, text: texto.slice(0, 4000) }) });
   } catch (e) { console.error("avisarDono", (e as Error).message); }
 }
+// ---------- configuração editável no CRM (aba Leads do site) ----------
+type Cfg = { sobre?: string; autoResp?: boolean; msgLead?: string; msgAgenda?: string; resumo?: boolean };
+let CFG: Cfg | null = null, CFG_EM = 0;
+async function cfgSite(): Promise<Cfg> { if (!CFG || Date.now() - CFG_EM > 60000) { CFG = (await ler("site_cfg", "&id=eq.assistente"))[0]?.data || {}; CFG_EM = Date.now(); } return CFG!; }
+const hojeBR = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+async function conta(campo: "chats" | "leads" | "agend") {
+  try { const d = hojeBR(); const o = (await ler("site_stats", `&id=eq.${d}`))[0]?.data || {}; o[campo] = (Number(o[campo]) || 0) + 1; await gravar("site_stats", d, o); } catch { /* estatística não bloqueia */ }
+}
+const preenche = (t: string, v: Record<string, string>) => t.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "");
+async function zapLead(tel: string, texto: string) {
+  try {
+    let num = tel.replace(/\D/g, "").replace(/^0+/, ""); if (num.length < 10) return; if (!num.startsWith("55")) num = "55" + num;
+    let chatId = "";
+    for (const t of [num, num.length === 13 ? num.slice(0, 4) + num.slice(5) : num.slice(0, 4) + "9" + num.slice(4)]) {
+      const ex = await waha(`/api/contacts/check-exists?phone=${t}&session=${SESSAO}`);
+      if (ex.ok && ex.j.numberExists !== false) { chatId = String(ex.j.chatId || t + "@c.us").replace(/@s\.whatsapp\.net$/, "@c.us"); break; }
+    }
+    if (!chatId) return;
+    const r = await waha(`/api/sendText`, { method: "POST", body: JSON.stringify({ session: SESSAO, chatId, text: texto.slice(0, 2000) }) });
+    if (r.ok) { const x = r.j || {}; const id = typeof x.id === "string" ? x.id : (x.id?._serialized || "site_" + uid()); await gravar("wa_msgs", String(id).replace(/@s\.whatsapp\.net/, "@c.us"), { chatId, de: "eu", texto, em: new Date().toISOString(), crm: true, site: true }); }
+  } catch (e) { console.error("zapLead", (e as Error).message); }
+}
+const MSG_LEAD = "Oi{nome_}! Aqui é o Kauan, da Criar Araújo 👋 Vi que você falou com o assistente do nosso site. Me conta um pouco mais sobre o seu negócio e o que você precisa, que eu já te ajudo por aqui.";
+const MSG_AGENDA = "Oi{nome_}! Aqui é o Kauan, da Criar Araújo. Sua conversa está confirmada para {quando} (15 min). Eu te chamo por aqui nesse horário. Se precisar remarcar, é só me avisar 🙂";
 // ---------- leads no CRM (funil: clientes, etapa "lead", origem "Site") ----------
 const dig = (t: string) => t.replace(/\D/g, "").replace(/^0+/, "").replace(/^55(?=\d{10,11}$)/, "");
 async function lead(nome: string, tel: string, emp: string, nota: string, id0 = ""): Promise<string> {
@@ -53,6 +77,7 @@ async function lead(nome: string, tel: string, emp: string, nota: string, id0 = 
     return row.id;
   }
   const id = "site_" + uid();
+  if (!nota.startsWith("Conversa no assistente")) await conta("leads");
   await gravar("clientes", id, { nome: nome || "Lead do site", empresa: emp, telefone: tel, etapa: "lead", origem: "Site", tags: "site", obs: linha, criado: new Date().toISOString() });
   return id;
 }
@@ -105,14 +130,16 @@ async function central(system: string, messages: { role: string; content: string
   if (!r.ok || !j.text) throw new Error(j.error || "ia " + r.status);
   return String(j.text);
 }
-const SYS = `Você é o assistente virtual do site da Criar Araújo, agência de marketing de Campinas/SP com atendimento online para Campinas e região.
+const SOBRE_PAD = `Criar Araújo: agência de marketing de Campinas/SP com atendimento online para Campinas e região.
 Serviços: produção audiovisual (reels, institucionais, vídeos de imóveis, com roteiro, captação e edição), tráfego pago (Meta Ads e Google Ads, levando clientes para o WhatsApp), social media (planejamento, conteúdo e gestão mensal do perfil), sites e sistemas sob medida (sites, cardápios digitais, CRMs, sistemas de gestão) e identidade visual.
 Atende principalmente imobiliárias, clínicas e restaurantes/hamburguerias, mas trabalha com outros negócios.
 Processo: conversa inicial pelo WhatsApp → proposta por escrito em até 48h → contrato digital e briefing → planejamento → produção com prévias → entrega e acompanhamento.
 Prazos: reels ficam prontos em 3 a 7 dias úteis após a gravação. Captação presencial em Campinas e região; tráfego, social media e sites atendem qualquer cidade.
-A verba dos anúncios é paga direto ao Google/Meta, à parte da gestão. Não há preço tabelado: o valor depende do escopo e sai na proposta.
+A verba dos anúncios é paga direto ao Google/Meta, à parte da gestão. Não há preço tabelado: o valor depende do escopo e sai na proposta.`;
+const REGRAS = `Você é o assistente virtual do site da Criar Araújo. Use só as informações acima.
 Regras: responda em português do Brasil, em no máximo 3 frases curtas, com tom simpático e direto. Nunca invente preços, números de resultado, clientes ou prazos que não estão aqui. Se não souber, diga que o Kauan responde isso pessoalmente.
 Quando a pessoa demonstrar interesse ou pedir orçamento, convide a falar no WhatsApp (19) 99339-2003 ou a marcar uma conversa de 15 minutos pelo botão "Marcar conversa" do site. Se a pessoa quiser que o Kauan entre em contato, peça o nome e o WhatsApp com DDD; quando ela informar, agradeça e diga que o Kauan vai chamar em breve. Não fale de assuntos fora da Criar Araújo e do marketing do negócio da pessoa.`;
+const sysDe = (c: Cfg) => `${(c.sobre || "").trim() || SOBRE_PAD}\n\n${REGRAS}`;
 const ips = new Map<string, number[]>();
 function limite(ip: string, n: number, janela: number) { const t = Date.now(), a = (ips.get(ip) || []).filter((x) => t - x < janela); if (a.length >= n) return false; a.push(t); ips.set(ip, a); return true; }
 const limpa = (s: unknown, n: number) => String(s ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
@@ -138,12 +165,31 @@ Deno.serve(async (req) => {
       await gravar("agenda", "site_" + uid(), { titulo: "Call do site – " + nome + (emp ? " (" + emp + ")" : ""), tipo: "reuniao", data: dia, hora, duracao: DUR, local: "Ligação / WhatsApp " + tel, obs: `Marcado pelo site.\nWhatsApp: ${tel}\nEmpresa: ${emp || "-"}\nAssunto: ${assunto || "-"}`, clienteId: cid, criado: new Date().toISOString(), origem: "site" });
       const wd = DS[new Date(dia + "T12:00:00Z").getUTCDay()];
       await avisarDono(`📅 *Nova conversa marcada pelo site*\n\n👤 ${nome}${emp ? " – " + emp : ""}\n🗓️ ${wd} ${dia.slice(8, 10)}/${dia.slice(5, 7)} às ${hora} (${DUR} min)\n📞 wa.me/${wa}\n📝 ${assunto || "-"}`);
+      await conta("agend");
+      const cf = await cfgSite();
+      if (cf.autoResp !== false) await zapLead(tel, preenche(cf.msgAgenda || MSG_AGENDA, { nome: nome.split(" ")[0], nome_: " " + nome.split(" ")[0], quando: `${wd} ${dia.slice(8, 10)}/${dia.slice(5, 7)} às ${hora}` }));
+      return json({ ok: true });
+    }
+    if (c.r === "resumo") { // chamado pelo pg_cron toda segunda
+      const tk = String((await ler("ag_cron", "&id=eq.token"))[0]?.data?.token || "");
+      if (!tk || req.headers.get("x-agente") !== tk) return json({ error: "Não autorizado." }, 401);
+      const cf = await cfgSite(); if (cf.resumo === false) return json({ ok: true, pulado: true });
+      const ini = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+      const st = (await ler("site_stats", `&id=gte.${ini}`)).reduce((a, r) => { a.chats += +r.data.chats || 0; a.leads += +r.data.leads || 0; a.agend += +r.data.agend || 0; return a; }, { chats: 0, leads: 0, agend: 0 });
+      const novos = (await ler("clientes")).filter((r) => (r.data.origem === "Site" || /\bsite\b/.test(String(r.data.tags || ""))) && String(r.data.criado || "") >= ini);
+      const prox = (await ler("agenda")).filter((r) => r.data.origem === "site" && String(r.data.data || "") >= hojeBR()).sort((a, b) => (a.data.data + a.data.hora).localeCompare(b.data.data + b.data.hora));
+      const txt = `📊 *Resumo da semana do site*\n\n💬 Conversas no assistente: ${st.chats}\n🙋 Novos leads: ${st.leads}\n📅 Conversas marcadas: ${st.agend}` +
+        (novos.length ? `\n\n*Leads novos:*\n${novos.slice(0, 10).map((r) => `• ${r.data.nome}${r.data.empresa ? " – " + r.data.empresa : ""} (${r.data.telefone || "-"})`).join("\n")}` : "") +
+        (prox.length ? `\n\n*Próximas conversas:*\n${prox.slice(0, 5).map((r) => `• ${r.data.data.slice(8, 10)}/${r.data.data.slice(5, 7)} ${r.data.hora} – ${String(r.data.titulo).replace("Call do site – ", "")}`).join("\n")}` : "") +
+        `\n\nDetalhes no CRM, em Funil › Leads do site.`;
+      await avisarDono(txt);
       return json({ ok: true });
     }
     if (c.r === "chat") {
       if (!limite("ch" + ip, 20, 3600_000)) return json({ text: "Vamos continuar pelo WhatsApp? É só chamar no (19) 99339-2003 que o Kauan responde." });
       const msgs = (Array.isArray(c.msgs) ? c.msgs : []).slice(-10).map((m: any) => ({ role: m?.role === "assistant" ? "assistant" : "user", content: limpa(m?.content, 600) })).filter((m: any) => m.content);
       if (!msgs.length || msgs[msgs.length - 1].role !== "user") return json({ error: "Mensagem vazia." }, 400);
+      if (msgs.filter((m: any) => m.role === "user").length === 1) await conta("chats");
       const sid = /^[a-z0-9]{6,24}$/.test(String(c.sid || "")) ? String(c.sid) : "";
       const todos = msgs.filter((m: any) => m.role === "user").map((m: any) => m.content).join(" \n ");
       const fone = (todos.match(/(?:\+?55[\s.-]?)?\(?\d{2}\)?[\s.-]?9?\d{4}[\s.-]?\d{4}/) || [""])[0];
@@ -156,11 +202,12 @@ Deno.serve(async (req) => {
           const novo = !ss.cid;
           ss.cid = await lead(nome, fone.trim(), ss.emp || "", `Conversa no assistente do site (${limpa(c.pg, 80) || "/"}):\n${conversa}`, ss.cid || "");
           await gravar("site_sess", sid, { ...ss, em: new Date().toISOString() });
-          if (novo) await avisarDono(`💬 *Novo contato pelo assistente do site*\n\n👤 ${nome || "Sem nome"}${ss.emp ? " – " + ss.emp : ""}\n📞 wa.me/55${dig(fone)}\n📝 ${todos.slice(0, 300)}\n\nJá está no funil do CRM como lead.`);
+          if (novo) { await conta("leads"); const cf = await cfgSite(); if (cf.autoResp !== false) await zapLead(fone, preenche(cf.msgLead || MSG_LEAD, { nome: nome.split(" ")[0], nome_: nome ? " " + nome.split(" ")[0] : "" })); }
+          if (novo) await avisarDono(`💬 *Novo contato pelo assistente do site*\n\n👤 ${nome || "Sem nome"}${ss.emp ? " – " + ss.emp : ""}\n📞 wa.me/55${dig(fone)}\n📝 ${todos.slice(0, 300)}\n\nJá está no funil do CRM como lead e recebeu a primeira mensagem automática.`);
         } catch (e) { console.error("lead chat", (e as Error).message); }
       };
       if (sid && fone && dig(fone).length >= 10) { const p = captura(); try { (globalThis as any).EdgeRuntime?.waitUntil?.(p); } catch { /* sem waitUntil */ } }
-      try { return json({ text: (await rapido(SYS, msgs)).trim() }); }
+      try { return json({ text: (await rapido(sysDe(await cfgSite()), msgs)).trim() }); }
       catch (e) { console.error("chat", (e as Error).message); return json({ text: "Agora não consegui responder por aqui. Chame no WhatsApp (19) 99339-2003 que o Kauan te atende." }); }
     }
     return json({ error: "Ação desconhecida." }, 400);
