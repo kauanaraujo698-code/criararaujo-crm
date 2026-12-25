@@ -39,32 +39,43 @@ async function avisarDono(texto: string) {
   } catch (e) { console.error("avisarDono", (e as Error).message); }
 }
 // ---------- configuração editável no CRM (aba Leads do site) ----------
-type Cfg = { sobre?: string; autoResp?: boolean; msgLead?: string; msgAgenda?: string; resumo?: boolean };
+type Cfg = { sobre?: string; autoResp?: boolean; msgLead?: string; msgAgenda?: string; resumo?: boolean; followup?: boolean; msgFU?: string };
 let CFG: Cfg | null = null, CFG_EM = 0;
 async function cfgSite(): Promise<Cfg> { if (!CFG || Date.now() - CFG_EM > 60000) { CFG = (await ler("site_cfg", "&id=eq.assistente"))[0]?.data || {}; CFG_EM = Date.now(); } return CFG!; }
 const hojeBR = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
-async function conta(campo: "chats" | "leads" | "agend") {
-  try { const d = hojeBR(); const o = (await ler("site_stats", `&id=eq.${d}`))[0]?.data || {}; o[campo] = (Number(o[campo]) || 0) + 1; await gravar("site_stats", d, o); } catch { /* estatística não bloqueia */ }
+async function conta(campo: string, sub = "") {
+  try { const d = hojeBR(); const o = (await ler("site_stats", `&id=eq.${d}`))[0]?.data || {}; o[campo] = (Number(o[campo]) || 0) + 1; if (sub) { o.origens ||= {}; o.origens[sub] = (Number(o.origens[sub]) || 0) + 1; } await gravar("site_stats", d, o); } catch { /* estatística não bloqueia */ }
 }
 const preenche = (t: string, v: Record<string, string>) => t.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "");
-async function zapLead(tel: string, texto: string) {
+async function zapLead(tel: string, texto: string, nome = "", cid = ""): Promise<string> {
   try {
-    let num = tel.replace(/\D/g, "").replace(/^0+/, ""); if (num.length < 10) return; if (!num.startsWith("55")) num = "55" + num;
+    let num = tel.replace(/\D/g, "").replace(/^0+/, ""); if (num.length < 10) return ""; if (!num.startsWith("55")) num = "55" + num;
     let chatId = "";
     for (const t of [num, num.length === 13 ? num.slice(0, 4) + num.slice(5) : num.slice(0, 4) + "9" + num.slice(4)]) {
       const ex = await waha(`/api/contacts/check-exists?phone=${t}&session=${SESSAO}`);
       if (ex.ok && ex.j.numberExists !== false) { chatId = String(ex.j.chatId || t + "@c.us").replace(/@s\.whatsapp\.net$/, "@c.us"); break; }
     }
-    if (!chatId) return;
+    if (!chatId) return "";
+    return await zapEnviar(chatId, texto, nome, cid);
+  } catch (e) { console.error("zapLead", (e as Error).message); return ""; }
+}
+async function zapEnviar(chatId: string, texto: string, nome = "", cid = ""): Promise<string> {
+  try {
     const r = await waha(`/api/sendText`, { method: "POST", body: JSON.stringify({ session: SESSAO, chatId, text: texto.slice(0, 2000) }) });
-    if (r.ok) { const x = r.j || {}; const id = typeof x.id === "string" ? x.id : (x.id?._serialized || "site_" + uid()); await gravar("wa_msgs", String(id).replace(/@s\.whatsapp\.net/, "@c.us"), { chatId, de: "eu", texto, em: new Date().toISOString(), crm: true, site: true }); }
-  } catch (e) { console.error("zapLead", (e as Error).message); }
+    if (!r.ok) return "";
+    const x = r.j || {}; const id = typeof x.id === "string" ? x.id : (x.id?._serialized || "site_" + uid()); const em = new Date().toISOString();
+    await gravar("wa_msgs", String(id).replace(/@s\.whatsapp\.net/, "@c.us"), { chatId, de: "eu", texto, em, crm: true, site: true });
+    const ch = (await ler("wa_chats", `&id=eq.${encodeURIComponent(chatId)}`))[0]?.data || {};
+    const et = new Set<string>([...(Array.isArray(ch.etiquetas) ? ch.etiquetas : []), "Site"]);
+    await gravar("wa_chats", chatId, { ...ch, nome: ch.nome || nome || chatId.split("@")[0], numero: ch.numero || chatId.split("@")[0], clienteId: ch.clienteId || cid, etiquetas: [...et], ultima: texto, ultimaEm: em, ultimaDe: "eu" });
+    return chatId;
+  } catch (e) { console.error("zapEnviar", (e as Error).message); return ""; }
 }
 const MSG_LEAD = "Oi{nome_}! Aqui é o Kauan, da Criar Araújo 👋 Vi que você falou com o assistente do nosso site. Me conta um pouco mais sobre o seu negócio e o que você precisa, que eu já te ajudo por aqui.";
 const MSG_AGENDA = "Oi{nome_}! Aqui é o Kauan, da Criar Araújo. Sua conversa está confirmada para {quando} (15 min). Eu te chamo por aqui nesse horário. Se precisar remarcar, é só me avisar 🙂";
 // ---------- leads no CRM (funil: clientes, etapa "lead", origem "Site") ----------
 const dig = (t: string) => t.replace(/\D/g, "").replace(/^0+/, "").replace(/^55(?=\d{10,11}$)/, "");
-async function lead(nome: string, tel: string, emp: string, nota: string, id0 = ""): Promise<string> {
+async function lead(nome: string, tel: string, emp: string, nota: string, id0 = "", extra: Record<string, unknown> = {}): Promise<string> {
   const quando = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
   const linha = `[${quando} · site] ${nota}`;
   let row: Row | undefined;
@@ -73,14 +84,26 @@ async function lead(nome: string, tel: string, emp: string, nota: string, id0 = 
   if (!row && d.length >= 10) row = (await ler("clientes")).find((c) => { const x = dig(String(c.data?.telefone || "")); return x && (x === d || x.slice(-8) === d.slice(-8) && x.slice(0, 2) === d.slice(0, 2)); });
   if (row) {
     const o = row.data || {};
-    await gravar("clientes", row.id, { ...o, nome: o.nome || nome, empresa: o.empresa || emp, telefone: o.telefone || tel, obs: ((o.obs ? o.obs + "\n\n" : "") + linha).slice(-8000) });
+    const tg = [...new Set([...String(o.tags || "").split(","), ...String(extra.tags || "").split(",")].map((x) => x.trim()).filter(Boolean))].join(", ");
+    await gravar("clientes", row.id, { ...o, ...extra, tags: tg, nome: o.nome || nome, empresa: o.empresa || emp, telefone: o.telefone || tel, obs: ((o.obs ? o.obs + "\n\n" : "") + linha).slice(-8000) });
     return row.id;
   }
   const id = "site_" + uid();
   if (!nota.startsWith("Conversa no assistente")) await conta("leads");
-  await gravar("clientes", id, { nome: nome || "Lead do site", empresa: emp, telefone: tel, etapa: "lead", origem: "Site", tags: "site", obs: linha, criado: new Date().toISOString() });
+  await gravar("clientes", id, { ...extra, nome: nome || "Lead do site", empresa: emp, telefone: tel, etapa: "lead", origem: "Site", tags: ["site", ...String(extra.tags || "").split(",")].map((x) => x.trim()).filter(Boolean).join(", "), obs: linha, criado: new Date().toISOString() });
   return id;
 }
+// ---------- ficha do lead pela IA ----------
+async function ficha(texto: string): Promise<{ nome: string; empresa: string; segmento: string; servico: string; urgencia: string; resumo: string }> {
+  const vazio = { nome: "", empresa: "", segmento: "", servico: "", urgencia: "", resumo: "" };
+  try {
+    const ex = await rapido('Leia o que um visitante escreveu no site de uma agência de marketing e responda só JSON: {"nome":"nome da pessoa ou vazio","empresa":"nome da empresa ou vazio","segmento":"tipo de negócio em 1 a 3 palavras ou vazio","servico":"um de: audiovisual, tráfego pago, social media, site/sistema, identidade visual, vários, não informado","urgencia":"alta, média ou baixa","resumo":"o que a pessoa quer, em até 20 palavras"}. Não invente: se não houver a informação, deixe vazio.', [{ role: "user", content: texto.slice(0, 2500) }]);
+    const j = JSON.parse(ex.slice(ex.indexOf("{"), ex.lastIndexOf("}") + 1));
+    return { nome: limpa(j.nome, 80), empresa: limpa(j.empresa, 80), segmento: limpa(j.segmento, 40), servico: limpa(j.servico, 40), urgencia: limpa(j.urgencia, 10), resumo: limpa(j.resumo, 200) };
+  } catch { return vazio; }
+}
+const fichaTxt = (f: Awaited<ReturnType<typeof ficha>>) => [f.segmento && "Segmento: " + f.segmento, f.servico && "Interesse: " + f.servico, f.urgencia && "Urgência: " + f.urgencia, f.resumo && "Resumo: " + f.resumo].filter(Boolean).join(" · ");
+const fichaTags = (f: Awaited<ReturnType<typeof ficha>>) => [f.segmento, f.servico && f.servico !== "não informado" ? f.servico : "", f.urgencia === "alta" ? "urgente" : ""].filter(Boolean).join(", ");
 // ---------- horários ----------
 const SLOTS = ["09:30", "10:30", "11:30", "14:00", "15:00", "16:00", "17:00"], DUR = 15;
 const DS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
@@ -140,6 +163,69 @@ const REGRAS = `Você é o assistente virtual do site da Criar Araújo. Use só 
 Regras: responda em português do Brasil, em no máximo 3 frases curtas, com tom simpático e direto. Nunca invente preços, números de resultado, clientes ou prazos que não estão aqui. Se não souber, diga que o Kauan responde isso pessoalmente.
 Quando a pessoa demonstrar interesse ou pedir orçamento, convide a falar no WhatsApp (19) 99339-2003 ou a marcar uma conversa de 15 minutos pelo botão "Marcar conversa" do site. Se a pessoa quiser que o Kauan entre em contato, peça o nome e o WhatsApp com DDD; quando ela informar, agradeça e diga que o Kauan vai chamar em breve. Não fale de assuntos fora da Criar Araújo e do marketing do negócio da pessoa.`;
 const sysDe = (c: Cfg) => `${(c.sobre || "").trim() || SOBRE_PAD}\n\n${REGRAS}`;
+// ---------- rotina (pg_cron): follow-up e remarcar/cancelar ----------
+const MSG_FU = "Oi{nome_}! Passando para saber se ficou alguma dúvida 🙂 Se quiser, me conta rapidinho sobre o seu negócio que eu te mando umas ideias. Ou, se preferir, marcamos uma conversa de 15 min.";
+async function respostas(chatId: string, desde: string) {
+  const r = await fetch(`${SB}/rest/v1/registros?select=id,data&user_id=eq.${DONO}&col=eq.wa_msgs&data->>chatId=eq.${encodeURIComponent(chatId)}&data->>de=eq.contato&data->>em=gt.${encodeURIComponent(desde)}&order=data->>em.asc&limit=20`, { headers: H });
+  return (r.ok ? await r.json() : []) as Row[];
+}
+function horarioComercial() { const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", weekday: "short", hour: "2-digit", hour12: false }).formatToParts(new Date()).map((x) => [x.type, x.value])); const h = Number(p.hour) % 24; return !["Sat", "Sun"].includes(p.weekday) && h >= 9 && h < 19; }
+async function rotina() {
+  const log: string[] = [], cf = await cfgSite(), agora = Date.now();
+  // follow-up 24h depois da primeira mensagem automática, se o lead não respondeu
+  if (cf.followup !== false && horarioComercial()) {
+    const cls = (await ler("clientes")).filter((r) => r.data.origem === "Site" && r.data.waChat && r.data.autoEm && Number(r.data.siteFU || 0) === 0);
+    for (const cl of cls.slice(0, 10)) {
+      const t = Date.parse(cl.data.autoEm); if (!(agora - t > 24 * 3600e3 && agora - t < 7 * 86400e3)) continue;
+      const resp = await respostas(cl.data.waChat, cl.data.autoEm);
+      if (resp.length) { await gravar("clientes", cl.id, { ...cl.data, siteFU: -1 }); continue; }
+      const nome = String(cl.data.nome || "").split(" ")[0];
+      const ok = await zapEnviar(cl.data.waChat, preenche(cf.msgFU || MSG_FU, { nome, nome_: nome && nome !== "Lead" ? " " + nome : "" }), cl.data.nome, cl.id);
+      if (ok) { await gravar("clientes", cl.id, { ...cl.data, siteFU: 1, fuEm: new Date().toISOString(), obs: (String(cl.data.obs || "") + "\n\n[site] Follow-up automático enviado.").slice(-8000) }); log.push("fu " + cl.id); }
+    }
+  }
+  // remarcar ou cancelar conversa marcada pelo site, respondendo a confirmação no WhatsApp
+  const hj = hojeBR();
+  const ags = (await ler("agenda")).filter((r) => r.data.origem === "site" && r.data.waChat && !r.data.cancelado && String(r.data.data || "") >= hj);
+  for (const ag of ags) {
+    const e = ag.data, msgs = await respostas(e.waChat, e.agVisto || e.confEm || e.criado || "2000");
+    if (!msgs.length) continue;
+    let mud = false;
+    for (const m of msgs) {
+      const t = String(m.data.texto || "").toLowerCase(); e.agVisto = m.data.em; mud = true;
+      const nome = String(e.titulo || "").replace("Call do site – ", "").split(" (")[0];
+      if (e.remarcar && Array.isArray(e.remarcar.ops)) {
+        const n = (t.match(/^\s*(\d)\b/) || [])[1]; const op = n ? e.remarcar.ops[Number(n) - 1] : null;
+        if (op && (await livres()).find((d) => d.dia === op.dia)?.horas.includes(op.hora)) {
+          const antes = `${e.data.split("-").reverse().join("/")} ${e.hora}`;
+          e.data = op.dia; e.hora = op.hora; delete e.remarcar; e.lembrete = null;
+          e.obs = (String(e.obs || "") + `\nRemarcada pelo cliente no WhatsApp (antes: ${antes}).`).slice(-4000);
+          const q = `${DS[new Date(op.dia + "T12:00:00Z").getUTCDay()]} ${op.dia.slice(8, 10)}/${op.dia.slice(5, 7)} às ${op.hora}`;
+          await zapEnviar(e.waChat, `Prontinho! Remarquei para ${q}. Até lá 🙂`);
+          await avisarDono(`🔁 *Conversa do site remarcada pelo cliente*\n\n👤 ${nome}\nAntes: ${antes}\nAgora: ${q}`);
+          log.push("remarcou " + ag.id); continue;
+        }
+        if (n) { await zapEnviar(e.waChat, "Esse horário acabou de ser ocupado 😕 Responda com outro número da lista, por favor."); continue; }
+      }
+      if (/cancel|desmarc|n[aã]o vou (poder|conseguir)|n[aã]o (posso|consigo) mais/.test(t)) {
+        e.cancelado = true; e.horaOriginal = e.hora; e.hora = ""; e.titulo = "[Cancelada] " + String(e.titulo || ""); delete e.remarcar;
+        await zapEnviar(e.waChat, "Tudo bem, cancelei a nossa conversa. Quando quiser remarcar, é só me chamar por aqui 🙂");
+        await avisarDono(`❌ *Conversa do site cancelada pelo cliente*\n\n👤 ${nome}\n🗓️ ${e.data.split("-").reverse().join("/")} ${e.horaOriginal}\n💬 "${String(m.data.texto || "").slice(0, 200)}"`);
+        log.push("cancelou " + ag.id); break;
+      }
+      if (/remarc|outro hor|outro dia|mudar (o )?hor|trocar (o )?hor|adiar|reagend/.test(t)) {
+        const ops: { dia: string; hora: string }[] = [];
+        for (const d of await livres()) for (const h of d.horas) if (ops.length < 6 && !(d.dia === e.data && h === e.hora)) ops.push({ dia: d.dia, hora: h });
+        if (!ops.length) { await zapEnviar(e.waChat, "Sem horários livres nos próximos dias agora. O Kauan vai te chamar para combinar 🙂"); await avisarDono(`🔁 ${nome} quer remarcar a conversa do site, mas não há horários livres. Combine com ele.`); continue; }
+        e.remarcar = { ops, em: new Date().toISOString() };
+        await zapEnviar(e.waChat, "Claro! Responda com o número do horário que fica melhor:\n\n" + ops.map((o, i) => `${i + 1}) ${DS[new Date(o.dia + "T12:00:00Z").getUTCDay()]} ${o.dia.slice(8, 10)}/${o.dia.slice(5, 7)} às ${o.hora}`).join("\n"));
+        log.push("ofereceu " + ag.id);
+      }
+    }
+    if (mud) await gravar("agenda", ag.id, e);
+  }
+  return { ok: true, log };
+}
 const ips = new Map<string, number[]>();
 function limite(ip: string, n: number, janela: number) { const t = Date.now(), a = (ips.get(ip) || []).filter((x) => t - x < janela); if (a.length >= n) return false; a.push(t); ips.set(ip, a); return true; }
 const limpa = (s: unknown, n: number) => String(s ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
@@ -161,13 +247,18 @@ Deno.serve(async (req) => {
       const ok = (await livres()).find((d) => d.dia === dia)?.horas.includes(hora);
       if (!ok) return json({ error: "Esse horário acabou de ser ocupado. Escolha outro." }, 409);
       const n = tel.replace(/\D/g, "").replace(/^0+/, ""), wa = n.startsWith("55") ? n : "55" + n;
-      const cid = await lead(nome, tel, emp, `Marcou conversa de ${DUR} min para ${dia.split("-").reverse().join("/")} às ${hora}. Assunto: ${assunto || "-"}`).catch(() => "");
-      await gravar("agenda", "site_" + uid(), { titulo: "Call do site – " + nome + (emp ? " (" + emp + ")" : ""), tipo: "reuniao", data: dia, hora, duracao: DUR, local: "Ligação / WhatsApp " + tel, obs: `Marcado pelo site.\nWhatsApp: ${tel}\nEmpresa: ${emp || "-"}\nAssunto: ${assunto || "-"}`, clienteId: cid, criado: new Date().toISOString(), origem: "site" });
+      const fc = assunto ? await ficha(`${emp ? "Empresa: " + emp + ". " : ""}${assunto}`) : null;
+      const cid = await lead(nome, tel, emp, `Marcou conversa de ${DUR} min para ${dia.split("-").reverse().join("/")} às ${hora}. Assunto: ${assunto || "-"}${fc && fichaTxt(fc) ? "\nFicha IA: " + fichaTxt(fc) : ""}`, "", fc ? { tags: fichaTags(fc) } : {}).catch(() => "");
+      const agId = "site_" + uid();
+      await gravar("agenda", agId, { titulo: "Call do site – " + nome + (emp ? " (" + emp + ")" : ""), tipo: "reuniao", data: dia, hora, duracao: DUR, local: "Ligação / WhatsApp " + tel, obs: `Marcado pelo site.\nWhatsApp: ${tel}\nEmpresa: ${emp || "-"}\nAssunto: ${assunto || "-"}`, clienteId: cid, criado: new Date().toISOString(), origem: "site" });
       const wd = DS[new Date(dia + "T12:00:00Z").getUTCDay()];
-      await avisarDono(`📅 *Nova conversa marcada pelo site*\n\n👤 ${nome}${emp ? " – " + emp : ""}\n🗓️ ${wd} ${dia.slice(8, 10)}/${dia.slice(5, 7)} às ${hora} (${DUR} min)\n📞 wa.me/${wa}\n📝 ${assunto || "-"}`);
+      await avisarDono(`📅 *Nova conversa marcada pelo site*\n\n👤 ${nome}${emp ? " – " + emp : ""}\n🗓️ ${wd} ${dia.slice(8, 10)}/${dia.slice(5, 7)} às ${hora} (${DUR} min)\n📞 wa.me/${wa}\n📝 ${assunto || "-"}${fc && fichaTxt(fc) ? "\n🧠 " + fichaTxt(fc) : ""}`);
       await conta("agend");
       const cf = await cfgSite();
-      if (cf.autoResp !== false) await zapLead(tel, preenche(cf.msgAgenda || MSG_AGENDA, { nome: nome.split(" ")[0], nome_: " " + nome.split(" ")[0], quando: `${wd} ${dia.slice(8, 10)}/${dia.slice(5, 7)} às ${hora}` }));
+      if (cf.autoResp !== false) {
+        const chatId = await zapLead(tel, preenche(cf.msgAgenda || MSG_AGENDA, { nome: nome.split(" ")[0], nome_: " " + nome.split(" ")[0], quando: `${wd} ${dia.slice(8, 10)}/${dia.slice(5, 7)} às ${hora}` }), nome, cid);
+        if (chatId) { const e = (await ler("agenda", `&id=eq.${agId}`))[0]?.data || {}; await gravar("agenda", agId, { ...e, waChat: chatId, confEm: new Date().toISOString() }); }
+      }
       return json({ ok: true });
     }
     if (c.r === "resumo") { // chamado pelo pg_cron toda segunda
@@ -175,15 +266,35 @@ Deno.serve(async (req) => {
       if (!tk || req.headers.get("x-agente") !== tk) return json({ error: "Não autorizado." }, 401);
       const cf = await cfgSite(); if (cf.resumo === false) return json({ ok: true, pulado: true });
       const ini = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
-      const st = (await ler("site_stats", `&id=gte.${ini}`)).reduce((a, r) => { a.chats += +r.data.chats || 0; a.leads += +r.data.leads || 0; a.agend += +r.data.agend || 0; return a; }, { chats: 0, leads: 0, agend: 0 });
+      const st = (await ler("site_stats", `&id=gte.${ini}`)).reduce((a, r) => { a.chats += +r.data.chats || 0; a.leads += +r.data.leads || 0; a.agend += +r.data.agend || 0; a.vis += +r.data.visitas || 0; for (const [k, v] of Object.entries(r.data.origens || {})) a.or[k] = (a.or[k] || 0) + Number(v); return a; }, { chats: 0, leads: 0, agend: 0, vis: 0, or: {} as Record<string, number> });
+      const ors = Object.entries(st.or).sort((x, y) => y[1] - x[1]).slice(0, 5).map(([k, v]) => `${k} ${v}`).join(" · ");
       const novos = (await ler("clientes")).filter((r) => (r.data.origem === "Site" || /\bsite\b/.test(String(r.data.tags || ""))) && String(r.data.criado || "") >= ini);
       const prox = (await ler("agenda")).filter((r) => r.data.origem === "site" && String(r.data.data || "") >= hojeBR()).sort((a, b) => (a.data.data + a.data.hora).localeCompare(b.data.data + b.data.hora));
-      const txt = `📊 *Resumo da semana do site*\n\n💬 Conversas no assistente: ${st.chats}\n🙋 Novos leads: ${st.leads}\n📅 Conversas marcadas: ${st.agend}` +
+      const txt = `📊 *Resumo da semana do site*\n\n👀 Visitas: ${st.vis}${ors ? "\n   De onde vieram: " + ors : ""}\n💬 Conversas no assistente: ${st.chats}\n🙋 Novos leads: ${st.leads}\n📅 Conversas marcadas: ${st.agend}` +
         (novos.length ? `\n\n*Leads novos:*\n${novos.slice(0, 10).map((r) => `• ${r.data.nome}${r.data.empresa ? " – " + r.data.empresa : ""} (${r.data.telefone || "-"})`).join("\n")}` : "") +
         (prox.length ? `\n\n*Próximas conversas:*\n${prox.slice(0, 5).map((r) => `• ${r.data.data.slice(8, 10)}/${r.data.data.slice(5, 7)} ${r.data.hora} – ${String(r.data.titulo).replace("Call do site – ", "")}`).join("\n")}` : "") +
         `\n\nDetalhes no CRM, em Funil › Leads do site.`;
       await avisarDono(txt);
       return json({ ok: true });
+    }
+    if (c.r === "visita") {
+      if (!limite("vi" + ip, 30, 3600_000)) return json({ ok: true });
+      const ref = limpa(c.ref, 300).toLowerCase(), q = limpa(c.q, 400).toLowerCase();
+      let o = "Direto";
+      if (/gclid=|gbraid=|wbraid=|utm_medium=(cpc|ppc|paid)/.test(q) && !/fbclid|utm_source=(facebook|instagram|meta)/.test(q)) o = "Anúncio Google";
+      else if (/fbclid|utm_source=(facebook|instagram|meta|ig)/.test(q)) o = "Instagram/Facebook";
+      else if (/utm_source=whatsapp/.test(q) || /whatsapp|wa\.me/.test(ref)) o = "WhatsApp";
+      else if (/google\./.test(ref)) o = "Google";
+      else if (/instagram|facebook|fb\.|l\.instagram/.test(ref)) o = "Instagram/Facebook";
+      else if (/bing\.|yahoo\.|duckduckgo/.test(ref)) o = "Outros buscadores";
+      else if (ref && !/criararaujo\.com\.br/.test(ref)) o = "Outros sites";
+      await conta("visitas", o);
+      return json({ ok: true });
+    }
+    if (c.r === "cron") { // pg_cron a cada 5 min: follow-up dos leads do site e remarcar/cancelar pelo WhatsApp
+      const tk = String((await ler("ag_cron", "&id=eq.token"))[0]?.data?.token || "");
+      if (!tk || req.headers.get("x-agente") !== tk) return json({ error: "Não autorizado." }, 401);
+      return json(await rotina());
     }
     if (c.r === "chat") {
       if (!limite("ch" + ip, 20, 3600_000)) return json({ text: "Vamos continuar pelo WhatsApp? É só chamar no (19) 99339-2003 que o Kauan responde." });
@@ -196,14 +307,20 @@ Deno.serve(async (req) => {
       const captura = async () => {
         try {
           const ss = (await ler("site_sess", `&id=eq.${sid}`))[0]?.data || {};
-          let nome = "";
-          try { const ex = await rapido('Extraia do texto o nome da pessoa e o nome da empresa dela, se houver. Responda só JSON: {"nome":"","empresa":""}', [{ role: "user", content: todos.slice(0, 2000) }]); const j = JSON.parse(ex.slice(ex.indexOf("{"), ex.lastIndexOf("}") + 1)); nome = limpa(j.nome, 80); ss.emp = ss.emp || limpa(j.empresa, 80); } catch { /* sem nome */ }
+          const fc = await ficha(todos);
+          const nome = fc.nome; ss.emp = ss.emp || fc.empresa;
           const conversa = msgs.map((m: any) => (m.role === "user" ? "Visitante: " : "Assistente: ") + m.content).join("\n");
           const novo = !ss.cid;
-          ss.cid = await lead(nome, fone.trim(), ss.emp || "", `Conversa no assistente do site (${limpa(c.pg, 80) || "/"}):\n${conversa}`, ss.cid || "");
+          ss.cid = await lead(nome, fone.trim(), ss.emp || "", `Conversa no assistente do site (${limpa(c.pg, 80) || "/"}):\n${conversa}${fichaTxt(fc) ? "\nFicha IA: " + fichaTxt(fc) : ""}`, ss.cid || "", { tags: fichaTags(fc) });
           await gravar("site_sess", sid, { ...ss, em: new Date().toISOString() });
-          if (novo) { await conta("leads"); const cf = await cfgSite(); if (cf.autoResp !== false) await zapLead(fone, preenche(cf.msgLead || MSG_LEAD, { nome: nome.split(" ")[0], nome_: nome ? " " + nome.split(" ")[0] : "" })); }
-          if (novo) await avisarDono(`💬 *Novo contato pelo assistente do site*\n\n👤 ${nome || "Sem nome"}${ss.emp ? " – " + ss.emp : ""}\n📞 wa.me/55${dig(fone)}\n📝 ${todos.slice(0, 300)}\n\nJá está no funil do CRM como lead e recebeu a primeira mensagem automática.`);
+          if (novo) {
+            await conta("leads"); const cf = await cfgSite();
+            if (cf.autoResp !== false) {
+              const chatId = await zapLead(fone, preenche(cf.msgLead || MSG_LEAD, { nome: nome.split(" ")[0], nome_: nome ? " " + nome.split(" ")[0] : "" }), nome, ss.cid);
+              if (chatId) { const cl = (await ler("clientes", `&id=eq.${ss.cid}`))[0]?.data || {}; await gravar("clientes", ss.cid, { ...cl, waChat: chatId, autoEm: new Date().toISOString(), siteFU: 0 }); }
+            }
+            await avisarDono(`💬 *Novo contato pelo assistente do site*\n\n👤 ${nome || "Sem nome"}${ss.emp ? " – " + ss.emp : ""}\n📞 wa.me/55${dig(fone)}${fichaTxt(fc) ? "\n🧠 " + fichaTxt(fc) : ""}\n📝 ${todos.slice(0, 300)}\n\nJá está no funil do CRM como lead${cf.autoResp !== false ? " e recebeu a primeira mensagem automática" : ""}.`);
+          }
         } catch (e) { console.error("lead chat", (e as Error).message); }
       };
       if (sid && fone && dig(fone).length >= 10) { const p = captura(); try { (globalThis as any).EdgeRuntime?.waitUntil?.(p); } catch { /* sem waitUntil */ } }
