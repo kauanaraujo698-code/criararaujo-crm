@@ -38,6 +38,24 @@ async function avisarDono(texto: string) {
     if (chatId) await waha(`/api/sendText`, { method: "POST", body: JSON.stringify({ session: SESSAO, chatId, text: texto.slice(0, 4000) }) });
   } catch (e) { console.error("avisarDono", (e as Error).message); }
 }
+// ---------- leads no CRM (funil: clientes, etapa "lead", origem "Site") ----------
+const dig = (t: string) => t.replace(/\D/g, "").replace(/^0+/, "").replace(/^55(?=\d{10,11}$)/, "");
+async function lead(nome: string, tel: string, emp: string, nota: string, id0 = ""): Promise<string> {
+  const quando = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
+  const linha = `[${quando} · site] ${nota}`;
+  let row: Row | undefined;
+  if (id0) row = (await ler("clientes", `&id=eq.${encodeURIComponent(id0)}`))[0];
+  const d = dig(tel);
+  if (!row && d.length >= 10) row = (await ler("clientes")).find((c) => { const x = dig(String(c.data?.telefone || "")); return x && (x === d || x.slice(-8) === d.slice(-8) && x.slice(0, 2) === d.slice(0, 2)); });
+  if (row) {
+    const o = row.data || {};
+    await gravar("clientes", row.id, { ...o, nome: o.nome || nome, empresa: o.empresa || emp, telefone: o.telefone || tel, obs: ((o.obs ? o.obs + "\n\n" : "") + linha).slice(-8000) });
+    return row.id;
+  }
+  const id = "site_" + uid();
+  await gravar("clientes", id, { nome: nome || "Lead do site", empresa: emp, telefone: tel, etapa: "lead", origem: "Site", tags: "site", obs: linha, criado: new Date().toISOString() });
+  return id;
+}
 // ---------- horários ----------
 const SLOTS = ["09:30", "10:30", "11:30", "14:00", "15:00", "16:00", "17:00"], DUR = 15;
 const DS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
@@ -66,10 +84,23 @@ async function livres() {
   return out;
 }
 // ---------- assistente ----------
+const RAPIDOS = (Deno.env.get("GEMINI_MODEL") || "gemini-flash-lite-latest,gemini-2.5-flash-lite").split(",").map((x) => x.trim()).filter(Boolean);
+async function rapido(system: string, messages: { role: string; content: string }[]): Promise<string> {
+  const key = Deno.env.get("GEMINI_API_KEY") || "";
+  if (key) for (const m of RAPIDOS.slice(0, 2)) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, signal: AbortSignal.timeout(9000),
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: messages.map((x) => ({ role: x.role === "assistant" ? "model" : "user", parts: [{ text: x.content }] })), generationConfig: { temperature: 0.5, maxOutputTokens: 220 } }) }).catch(() => null);
+    if (!r || !r.ok) continue;
+    const j = await r.json().catch(() => ({}));
+    const t = (j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("").trim();
+    if (t) return t;
+  }
+  return central(system, messages, "rapida");
+}
 let TOK = "";
-async function central(system: string, messages: { role: string; content: string }[]) {
+async function central(system: string, messages: { role: string; content: string }[], tarefa = "") {
   if (!TOK) TOK = String((await ler("ag_cron", "&id=eq.token"))[0]?.data?.token || "");
-  const r = await fetch(`${SB}/functions/v1/ia`, { method: "POST", headers: { "Content-Type": "application/json", "x-agente": TOK }, body: JSON.stringify({ system, messages, max: 400, origem: "site" }), signal: AbortSignal.timeout(60000) });
+  const r = await fetch(`${SB}/functions/v1/ia`, { method: "POST", headers: { "Content-Type": "application/json", "x-agente": TOK }, body: JSON.stringify({ system, messages, max: 400, origem: "site", ...(tarefa ? { tarefa } : {}) }), signal: AbortSignal.timeout(60000) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.text) throw new Error(j.error || "ia " + r.status);
   return String(j.text);
@@ -81,7 +112,7 @@ Processo: conversa inicial pelo WhatsApp → proposta por escrito em até 48h �
 Prazos: reels ficam prontos em 3 a 7 dias úteis após a gravação. Captação presencial em Campinas e região; tráfego, social media e sites atendem qualquer cidade.
 A verba dos anúncios é paga direto ao Google/Meta, à parte da gestão. Não há preço tabelado: o valor depende do escopo e sai na proposta.
 Regras: responda em português do Brasil, em no máximo 3 frases curtas, com tom simpático e direto. Nunca invente preços, números de resultado, clientes ou prazos que não estão aqui. Se não souber, diga que o Kauan responde isso pessoalmente.
-Quando a pessoa demonstrar interesse ou pedir orçamento, convide a falar no WhatsApp (19) 99339-2003 ou a marcar uma conversa de 15 minutos pelo botão "Marcar conversa" do site. Não fale de assuntos fora da Criar Araújo e do marketing do negócio da pessoa.`;
+Quando a pessoa demonstrar interesse ou pedir orçamento, convide a falar no WhatsApp (19) 99339-2003 ou a marcar uma conversa de 15 minutos pelo botão "Marcar conversa" do site. Se a pessoa quiser que o Kauan entre em contato, peça o nome e o WhatsApp com DDD; quando ela informar, agradeça e diga que o Kauan vai chamar em breve. Não fale de assuntos fora da Criar Araújo e do marketing do negócio da pessoa.`;
 const ips = new Map<string, number[]>();
 function limite(ip: string, n: number, janela: number) { const t = Date.now(), a = (ips.get(ip) || []).filter((x) => t - x < janela); if (a.length >= n) return false; a.push(t); ips.set(ip, a); return true; }
 const limpa = (s: unknown, n: number) => String(s ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
@@ -103,7 +134,8 @@ Deno.serve(async (req) => {
       const ok = (await livres()).find((d) => d.dia === dia)?.horas.includes(hora);
       if (!ok) return json({ error: "Esse horário acabou de ser ocupado. Escolha outro." }, 409);
       const n = tel.replace(/\D/g, "").replace(/^0+/, ""), wa = n.startsWith("55") ? n : "55" + n;
-      await gravar("agenda", "site_" + uid(), { titulo: "Call do site – " + nome + (emp ? " (" + emp + ")" : ""), tipo: "reuniao", data: dia, hora, duracao: DUR, local: "Ligação / WhatsApp " + tel, obs: `Marcado pelo site.\nWhatsApp: ${tel}\nEmpresa: ${emp || "-"}\nAssunto: ${assunto || "-"}`, criado: new Date().toISOString(), origem: "site" });
+      const cid = await lead(nome, tel, emp, `Marcou conversa de ${DUR} min para ${dia.split("-").reverse().join("/")} às ${hora}. Assunto: ${assunto || "-"}`).catch(() => "");
+      await gravar("agenda", "site_" + uid(), { titulo: "Call do site – " + nome + (emp ? " (" + emp + ")" : ""), tipo: "reuniao", data: dia, hora, duracao: DUR, local: "Ligação / WhatsApp " + tel, obs: `Marcado pelo site.\nWhatsApp: ${tel}\nEmpresa: ${emp || "-"}\nAssunto: ${assunto || "-"}`, clienteId: cid, criado: new Date().toISOString(), origem: "site" });
       const wd = DS[new Date(dia + "T12:00:00Z").getUTCDay()];
       await avisarDono(`📅 *Nova conversa marcada pelo site*\n\n👤 ${nome}${emp ? " – " + emp : ""}\n🗓️ ${wd} ${dia.slice(8, 10)}/${dia.slice(5, 7)} às ${hora} (${DUR} min)\n📞 wa.me/${wa}\n📝 ${assunto || "-"}`);
       return json({ ok: true });
@@ -112,7 +144,23 @@ Deno.serve(async (req) => {
       if (!limite("ch" + ip, 20, 3600_000)) return json({ text: "Vamos continuar pelo WhatsApp? É só chamar no (19) 99339-2003 que o Kauan responde." });
       const msgs = (Array.isArray(c.msgs) ? c.msgs : []).slice(-10).map((m: any) => ({ role: m?.role === "assistant" ? "assistant" : "user", content: limpa(m?.content, 600) })).filter((m: any) => m.content);
       if (!msgs.length || msgs[msgs.length - 1].role !== "user") return json({ error: "Mensagem vazia." }, 400);
-      try { return json({ text: (await central(SYS, msgs)).trim() }); }
+      const sid = /^[a-z0-9]{6,24}$/.test(String(c.sid || "")) ? String(c.sid) : "";
+      const todos = msgs.filter((m: any) => m.role === "user").map((m: any) => m.content).join(" \n ");
+      const fone = (todos.match(/(?:\+?55[\s.-]?)?\(?\d{2}\)?[\s.-]?9?\d{4}[\s.-]?\d{4}/) || [""])[0];
+      const captura = async () => {
+        try {
+          const ss = (await ler("site_sess", `&id=eq.${sid}`))[0]?.data || {};
+          let nome = "";
+          try { const ex = await rapido('Extraia do texto o nome da pessoa e o nome da empresa dela, se houver. Responda só JSON: {"nome":"","empresa":""}', [{ role: "user", content: todos.slice(0, 2000) }]); const j = JSON.parse(ex.slice(ex.indexOf("{"), ex.lastIndexOf("}") + 1)); nome = limpa(j.nome, 80); ss.emp = ss.emp || limpa(j.empresa, 80); } catch { /* sem nome */ }
+          const conversa = msgs.map((m: any) => (m.role === "user" ? "Visitante: " : "Assistente: ") + m.content).join("\n");
+          const novo = !ss.cid;
+          ss.cid = await lead(nome, fone.trim(), ss.emp || "", `Conversa no assistente do site (${limpa(c.pg, 80) || "/"}):\n${conversa}`, ss.cid || "");
+          await gravar("site_sess", sid, { ...ss, em: new Date().toISOString() });
+          if (novo) await avisarDono(`💬 *Novo contato pelo assistente do site*\n\n👤 ${nome || "Sem nome"}${ss.emp ? " – " + ss.emp : ""}\n📞 wa.me/55${dig(fone)}\n📝 ${todos.slice(0, 300)}\n\nJá está no funil do CRM como lead.`);
+        } catch (e) { console.error("lead chat", (e as Error).message); }
+      };
+      if (sid && fone && dig(fone).length >= 10) { const p = captura(); try { (globalThis as any).EdgeRuntime?.waitUntil?.(p); } catch { /* sem waitUntil */ } }
+      try { return json({ text: (await rapido(SYS, msgs)).trim() }); }
       catch (e) { console.error("chat", (e as Error).message); return json({ text: "Agora não consegui responder por aqui. Chame no WhatsApp (19) 99339-2003 que o Kauan te atende." }); }
     }
     return json({ error: "Ação desconhecida." }, 400);
