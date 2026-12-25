@@ -30,6 +30,10 @@ async function gravar(user: string, col: string, id: string, data: unknown) {
   if (!r.ok) throw new Error("Falha ao salvar");
 }
 import { portalAuth } from "./portal.ts";
+async function avisarDono(user: string, texto: string) {
+  try { const tk = (await q1(`select=data&user_id=eq.${user}&col=eq.ag_cron&id=eq.token`))?.data?.token; if (!tk) return;
+    await fetch(`${SB}/functions/v1/site`, { method: "POST", headers: { "Content-Type": "application/json", "x-agente": String(tk) }, body: JSON.stringify({ r: "avisar", texto }) }); } catch { /* aviso não bloqueia */ }
+}
 const icsTxt = (s: unknown) => String(s ?? "").replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -111,6 +115,29 @@ Deno.serve(async (req) => {
       return json({ ok: true, status: "aceita", entrada, pix: entrada > 0 ? pix : null, txid: pub.txid });
     }
     // ---------- Portal: documentos, checklist de boas-vindas e envio de arquivos ----------
+    if (corpo.acao === "portalSite" || corpo.acao === "portalDepoimento") {
+      const c = await q1(`select=user_id,id,data&col=eq.clientes&data->>portalToken=eq.${t}`);
+      if (!c) return json({ error: "Link inválido ou expirado." }, 404);
+      const quem = c.data.empresa || c.data.nome;
+      if (corpo.acao === "portalSite") {
+        const id = String(corpo.id || ""); if (!/^[\w-]{3,80}$/.test(id)) return json({ error: "Trabalho inválido." }, 400);
+        const tr = await q1(`select=id,data&user_id=eq.${c.user_id}&col=eq.trabalhos&id=eq.${encodeURIComponent(id)}`);
+        if (!tr || tr.data.clienteId !== c.id || !tr.data.sitePedido) return json({ error: "Pedido não encontrado." }, 404);
+        const ok = corpo.ok === true, em = new Date().toISOString();
+        await gravar(c.user_id, "trabalhos", tr.id, { ...tr.data, sitePedido: false, siteAutorizado: ok, siteRecusado: !ok, sitePublicado: ok, sitePublicadoEm: ok ? em : "", siteAutorizadoEm: em });
+        await avisarDono(c.user_id, ok ? `🌐 *${quem} autorizou* mostrar "${tr.data.titulo}" no portfólio do site. Já está publicado.` : `🚫 ${quem} preferiu não mostrar "${tr.data.titulo}" no site.`);
+        return json({ ok: true });
+      }
+      const texto = String(corpo.texto || "").trim().slice(0, 800), nome = String(corpo.nome || "").trim().slice(0, 80), cargo = String(corpo.cargo || "").trim().slice(0, 80);
+      if (texto.length < 15) return json({ error: "Escreva um pouco mais sobre a sua experiência." }, 400);
+      if (!nome) return json({ error: "Coloque seu nome." }, 400);
+      if (corpo.autorizo !== true) return json({ error: "Marque a autorização para publicarmos." }, 400);
+      const em = new Date().toISOString();
+      await gravar(c.user_id, "depoimentos", "dp_" + uid(), { clienteId: c.id, texto, nome, cargo, empresa: quem, em, aprovado: false, autorizado: true });
+      await gravar(c.user_id, "clientes", c.id, { ...c.data, depPedido: false, depEnviadoEm: em });
+      await avisarDono(c.user_id, `💬 *Novo depoimento de ${quem}*\n\n"${texto.slice(0, 400)}"\n— ${nome}${cargo ? ", " + cargo : ""}\n\nAprove no CRM (Funil › Marketing da agência) para aparecer no site.`);
+      return json({ ok: true });
+    }
     if (corpo.acao === "portalDoc" || corpo.acao === "portalOnb" || corpo.acao === "portalUpload") {
       const c = await q1(`select=user_id,id,data&col=eq.clientes&data->>portalToken=eq.${t}`);
       if (!c) return json({ error: "Link inválido ou expirado." }, 404);
@@ -181,7 +208,9 @@ Deno.serve(async (req) => {
       if (semProj) porProjeto.push({ titulo: "Mensalidades e outros", valor: 0, pago: semProj, aberto: 0, concluido: false });
       const financeiro = { pagoMes: porMesMap[mesAtual] || 0, mesAtual, porMes, porProjeto, totalPago: (pagosAll as any[]).reduce((s, p) => s + (+p.valor || 0), 0), totalAberto: (de("pagamentos") as any[]).filter((p) => p.status !== "pago").reduce((s, p) => s + (+p.valor || 0), 0) };
       const temLogin = !!c.data.portalSenha;
-      return json({ financeiro, temLogin, login: c.data.portalLogin || "", recibos, contratos, onb, cliente: c.data.nome, trabalhos, pagamentos, pagos, posts, arquivos, aprovar: c.data.aprovToken || "", briefing: c.data.briefToken || "", aval: c.data.avalToken || "", pix: e.pix ? { chave: e.pix, nome: e.pixNome || e.razao || "Criar Araujo", cidade: e.pixCidade || "Campinas" } : null, contato: e.tel || "" });
+      const pedidosSite = TR.filter((x) => x.sitePedido && !x.siteAutorizado).map((x) => ({ id: x.id, titulo: x.siteTitulo || x.titulo, link: x.siteLink || "" }));
+      const depPedido = !!c.data.depPedido;
+      return json({ pedidosSite, depPedido, financeiro, temLogin, login: c.data.portalLogin || "", recibos, contratos, onb, cliente: c.data.nome, trabalhos, pagamentos, pagos, posts, arquivos, aprovar: c.data.aprovToken || "", briefing: c.data.briefToken || "", aval: c.data.avalToken || "", pix: e.pix ? { chave: e.pix, nome: e.pixNome || e.razao || "Criar Araujo", cidade: e.pixCidade || "Campinas" } : null, contato: e.tel || "" });
     }
     // ---------- Avaliação ----------
     if (corpo.acao === "aval" || corpo.acao === "avaliar") {
