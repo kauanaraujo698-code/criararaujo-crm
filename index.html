@@ -122,6 +122,7 @@ main{padding:22px clamp(14px,2.4vw,32px) 60px;max-width:1400px;width:100%}
   <a href="#clientes" data-v="clientes"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-6"/></svg>Clientes</a>
   <a href="#clientes" data-v="clientes" class="sub" data-g="clientes">Lista de clientes</a>
   <a href="#contratos" data-v="contratos" class="sub" data-g="clientes">Contratos</a>
+  <a href="#planos" data-v="planos" class="sub" data-g="clientes">Planos mensais</a>
   <a href="#pagamentos" data-v="pagamentos" class="sub" data-g="clientes">Pagamentos</a>
   <a href="#lucro" data-v="lucro" class="sub" data-g="clientes">Lucro e despesas</a>
   <a href="#contas" data-v="contas" class="sub" data-g="clientes">Contas dos clientes</a>
@@ -635,7 +636,7 @@ const pad=n=>String(n).padStart(2,'0');
 const dstr=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const hoje=()=>dstr(new Date());
 const fd=s=>s?String(s).slice(0,10).split('-').reverse().join('/'):'—';
-const COLS=['propostas','clientes','trabalhos','pagamentos','notas','arquivos','contratos','relatorios','contas','pesquisas','agenda','posts','briefings','despesas','avaliacoes','tarefas','rv_perfis','rv_pesquisas','rv_roteiros'];
+const COLS=['propostas','clientes','trabalhos','pagamentos','notas','arquivos','contratos','relatorios','contas','pesquisas','agenda','posts','briefings','despesas','avaliacoes','tarefas','rv_perfis','rv_pesquisas','rv_roteiros','planos'];
 const S={propostas:[],rv_perfis:[],rv_pesquisas:[],rv_roteiros:[],tarefas:[],despesas:[],avaliacoes:[],agenda:[],posts:[],briefings:[],clientes:[],trabalhos:[],pagamentos:[],notas:[],arquivos:[],contratos:[],relatorios:[],contas:[],pesquisas:[],config:{moeda:'BRL',nome:'Criar Araújo CRM',servicos:'Produção audiovisual, Tráfego pago, Social media, Logotipo e identidade visual, Fotografia, Edição de vídeo'}};
 const ETAPAS_PAD=[['lead','Lead'],['contato','Contato feito'],['proposta','Proposta enviada'],['negociacao','Negociação'],['fechado','Cliente ativo'],['perdido','Perdido']];
 const ETAPAS=ETAPAS_PAD.map(x=>x.slice());
@@ -728,12 +729,13 @@ function confirmar(msg,ok){abrir(`<h2>Confirmar</h2><p>${esc(msg)}</p><div class
 /* ---------- formulários ---------- */
 const opts=(arr,v,vazio)=>(vazio!==undefined?`<option value="">${esc(vazio)}</option>`:'')+arr.map(([k,l])=>`<option value="${esc(k)}"${k===v?' selected':''}>${esc(l)}</option>`).join('');
 const F={
-  cliente:{t:'cliente',campos:()=>[['nome','Nome*','text',1],['empresa','Empresa'],['responsavel','Responsável / representante'],['cpfResponsavel','CPF do responsável'],['email','E-mail','email'],['telefone','Telefone / WhatsApp','tel'],['documento','CPF / CNPJ / RUC'],['aniversario','Aniversário do responsável','date'],['fundacao','Data de fundação da empresa','date'],['cidade','Cidade'],['endereco','Endereço','text',0,1],['origem','Como chegou','sel',0,0,ORI,'—'],['etapa','Etapa do funil','sel',0,0,ETAPAS],['valor','Valor estimado do negócio','number'],['mensalidade','Mensalidade fixa (R$) — gera a cobrança todo mês','number'],['diaVenc','Dia do vencimento da mensalidade','number'],['servicoMensal','Serviço da mensalidade (ex.: Social media)','text',0,1],['tags','Etiquetas (separadas por vírgula)','text',0,1],['obs','Observações','area',0,1]]},
+  cliente:{t:'cliente',campos:()=>[['nome','Nome*','text',1],['empresa','Empresa'],['responsavel','Responsável / representante'],['cpfResponsavel','CPF do responsável'],['email','E-mail','email'],['telefone','Telefone / WhatsApp','tel'],['documento','CPF / CNPJ / RUC'],['aniversario','Aniversário do responsável','date'],['fundacao','Data de fundação da empresa','date'],['cidade','Cidade'],['endereco','Endereço','text',0,1],['origem','Como chegou','sel',0,0,ORI,'—'],['etapa','Etapa do funil','sel',0,0,ETAPAS],['valor','Valor estimado do negócio','number'],['mensalidade','Mensalidade fixa (R$) — gera a cobrança todo mês','number'],['diaVenc','Dia do vencimento da mensalidade','number'],['servicoMensal','Serviço da mensalidade (ex.: Social media)','text',0,1],['tags','Etiquetas (separadas por vírgula)','text',0,1],['planoId','Plano mensal','sel',0,0,(S.planos||[]).map(p=>[p.id,p.nome+' – '+money(p.valor)+'/mês']),'Sem plano'],['planoInicio','Plano começa em','date'],['planoStatus','Situação do plano','sel',0,0,[['ativo','Ativo'],['pausado','Pausado']]],['obs','Observações','area',0,1]]},
   trabalho:{t:'trabalho',campos:()=>[['clienteId','Cliente*','sel',1,1,S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1])),'Escolha…'],['titulo','Título do trabalho*','text',1,1],['servico','Tipo de serviço','sel',0,0,servicos().map(s=>[s,s]),'—'],['status','Status','sel',0,0,ST],['prioridade','Prioridade','sel',0,0,PRI],['prazo','Prazo','date'],['inicio','Data de início','date'],['valor','Valor do trabalho','number'],['descricao','Descrição / o que foi feito','area',0,1],['aprovLink','Link do vídeo ou arte para o cliente aprovar (Drive, YouTube ou arquivo)','text',0,1],['aprovStatus','Aprovação do cliente','sel',0,0,[['aprovacao','Aguardando aprovação'],['ajustar','Ajuste pedido'],['aprovado','Aprovado']],'— não enviado']]},
   pagamento:{t:'pagamento',campos:()=>[['clienteId','Cliente*','sel',1,1,S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1])),'Escolha…'],['trabalhoId','Trabalho relacionado','sel',0,1,S.trabalhos.map(t=>[t.id,cliNome(t.clienteId)+' — '+t.titulo]),'Nenhum'],['descricao','Descrição','text',0,1],['valor','Valor*','number',1],['vencimento','Vencimento','date'],['status','Status','sel',0,0,[['pendente','Pendente'],['pago','Pago']]],['pagoEm','Pago em','date'],['metodo','Forma de pagamento','sel',0,0,MET,'—'],['parcelas','Repetir (nº de parcelas mensais)','number']]},
   link:{t:'link',campos:()=>[['nome','Nome*','text',1,1],['link','Endereço (https://…)*','url',1,1]]}
 };
-const TIT={cliente:'cliente',trabalho:'trabalho',pagamento:'pagamento',link:'link externo'};
+F.plano={t:'plano',campos:()=>[['nome','Nome do plano*','text',1],['servico','Serviço','text'],['valor','Valor mensal*','number',1],['diaVenc','Dia de vencimento da cobrança (1 a 28)','number'],['entregas','O que entra todo mês (um item por linha, ex.: 12 posts)','area',0,1],['descricao','Observações do plano','area',0,1]]};
+const TIT={plano:'plano',cliente:'cliente',trabalho:'trabalho',pagamento:'pagamento',link:'link externo'};
 let fCtx=null;
 function form(tipo,obj,def){
   const novo=!obj;obj=obj||{...def};fCtx={tipo,obj,novo};
@@ -759,6 +761,7 @@ function enviar(){
     if(novo&&n>1){const base=o.vencimento||hoje();for(let i=0;i<n;i++){const d=new Date(base+'T12:00');d.setMonth(d.getMonth()+i);salvar('pagamentos',{...o,id:uid(),descricao:(o.descricao||'Parcela')+` (${i+1}/${n})`,vencimento:dstr(d),status:i===0?o.status:'pendente',pagoEm:i===0?o.pagoEm:''})}}
     else salvar('pagamentos',o)}
   if(tipo==='conta')salvar('contas',o);
+  if(tipo==='plano'){o.diaVenc=Math.max(1,Math.min(28,parseInt(o.diaVenc)||10));salvar('planos',o)}
   if(tipo==='link'){salvar('arquivos',{id:o.id,clienteId:obj.clienteId,trabalhoId:obj.trabalhoId||'',nome:o.nome,link:o.link,tipo:'link',criado:o.criado})}
   fechar();toast(novo?'Salvo.':'Alterações salvas.');
 }
@@ -1650,8 +1653,29 @@ let rzT;window.addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(a
 
 /* ---------- render ---------- */
 function rota(){return (location.hash||'#painel').slice(1)}
-const GRUPOS={funil:[['funil','Funil'],['kanban','Kanban'],['prospeccao','Prospecção'],['whatsapp','WhatsApp'],['agente','Agente IA'],['site','Leads do site'],['modelos','Modelos por nicho']],clientes:[['clientes','Clientes'],['contratos','Contratos'],['pagamentos','Pagamentos'],['lucro','Lucro e despesas'],['contas','Contas dos clientes'],['posts','Calendário de posts']]};
+const GRUPOS={funil:[['funil','Funil'],['kanban','Kanban'],['prospeccao','Prospecção'],['whatsapp','WhatsApp'],['agente','Agente IA'],['site','Leads do site'],['modelos','Modelos por nicho']],clientes:[['clientes','Clientes'],['contratos','Contratos'],['planos','Planos mensais'],['pagamentos','Pagamentos'],['lucro','Lucro e despesas'],['contas','Contas dos clientes'],['posts','Calendário de posts']]};
 let ultMain='',renderPend=false,mainSujo=false,mainObs=null;document.addEventListener('visibilitychange',()=>{if(!document.hidden&&renderPend){renderPend=false;render()}});
+
+/* ===== Planos mensais ===== */
+const MESN=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+function vPlanos(){const P=S.planos||[],mes=hoje().slice(0,7);
+  const cl=p=>S.clientes.filter(c=>c.planoId===p.id);const ativos=p=>cl(p).filter(c=>c.planoStatus!=='pausado');
+  const mrr=P.reduce((s,p)=>s+ativos(p).length*(+p.valor||0),0);
+  return `<div class="hd"><div><h2>Planos mensais</h2><p>Monte os pacotes que você vende. Ao colocar um plano num cliente, o CRM cria sozinho, todo começo de mês, o trabalho com as entregas e a cobrança do mês.</p></div><div class="bar"><button class="btn" data-act="novo-plano">+ Novo plano</button></div></div>
+  <div class="kp" style="margin-bottom:14px"><div class="pn"><small>Receita mensal dos planos</small><b>${money(mrr)}</b><small>${P.reduce((s,p)=>s+ativos(p).length,0)} cliente(s) com plano ativo</small></div><div class="pn"><small>Planos cadastrados</small><b>${P.length}</b><small>&nbsp;</small></div></div>
+  ${P.length?`<div class="g2">${P.map(p=>`<div class="pn"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><h3 style="margin:0">${esc(p.nome)}</h3><div class="sm mu">${esc(p.servico||'')}</div></div><b style="font-size:18px">${money(p.valor)}<span class="sm mu">/mês</span></b></div>
+   ${p.entregas?`<ul style="margin:10px 0;padding-left:18px">${String(p.entregas).split('\n').filter(x=>x.trim()).map(x=>`<li>${esc(x.trim())}</li>`).join('')}</ul>`:''}
+   <div class="sm mu">Cobrança todo dia ${esc(p.diaVenc||10)}</div>
+   <div style="margin-top:10px">${cl(p).length?cl(p).map(c=>`<div class="li"><div><a href="#c-${esc(c.id)}"><b>${esc(c.nome)}</b></a><div class="sm mu">${c.planoStatus==='pausado'?'pausado':'ativo'}${c.planoInicio?' · desde '+esc(fd(c.planoInicio)):''}${(c.planoMeses||[]).includes(mes)?' · mês gerado ✓':''}</div></div>${c.planoStatus!=='pausado'&&!(c.planoMeses||[]).includes(mes)?`<button class="btn g s" data-act="plano-gerar" data-id="${esc(c.id)}">Gerar este mês</button>`:''}</div>`).join(''):'<p class="sm mu">Nenhum cliente neste plano. Escolha o plano no cadastro do cliente.</p>'}</div>
+   <div class="ft" style="margin-top:10px"><button class="btn g s" data-act="edit-plano" data-id="${esc(p.id)}">Editar</button></div></div>`).join('')}</div>`:vazio('Nenhum plano cadastrado ainda. Ex.: Social Media Básico – 12 posts e 4 reels por mês.','novo-plano','+ Criar primeiro plano')}`}
+async function gerarPlanoMes(c,mes){const p=(S.planos||[]).find(x=>x.id===c.planoId);if(!p)throw new Error('Plano não encontrado.');
+  const [y,m]=mes.split('-').map(Number),nm=MESN[m-1],ult=new Date(y,m,0).getDate(),dv=String(Math.min(+p.diaVenc||10,ult)).padStart(2,'0');
+  const tid=uid();
+  await salvar('trabalhos',{id:tid,clienteId:c.id,titulo:`${p.nome} – ${nm}`,servico:p.servico||p.nome,status:(S.config.colunas||[['afazer']])[0][0]||'afazer',valor:+p.valor||0,prazo:`${mes}-${String(ult).padStart(2,'0')}`,descricao:`Entregas do mês (${p.nome}):\n${String(p.entregas||'').split('\n').filter(x=>x.trim()).map(x=>'• '+x.trim()).join('\n')}`,origem:'plano',planoId:p.id,planoMes:mes,criado:new Date().toISOString()});
+  await salvar('pagamentos',{id:uid(),clienteId:c.id,trabalhoId:tid,descricao:`${p.nome} – ${nm}/${y}`,valor:+p.valor||0,vencimento:`${mes}-${dv}`,status:'pendente',origem:'plano',planoId:p.id,planoMes:mes,criado:new Date().toISOString()});
+  await salvar('clientes',{...cli(c.id),planoMeses:[...new Set([...(cli(c.id).planoMeses||[]),mes])]});}
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-act="plano-gerar"]');if(!el)return;const c=cli(el.dataset.id);if(!c)return;el.disabled=true;
+  try{await gerarPlanoMes(c,hoje().slice(0,7));toast('Trabalho e cobrança do mês criados.');render()}catch(x){toast(x.message);el.disabled=false}});
 
 /* ===== Leads do site (criararaujo.com.br) ===== */
 const SITE={cfg:null,stats:[],ok:false,carregando:false};
@@ -1729,7 +1753,7 @@ function render(){
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.classList.contains('sub')?a.dataset.v===v0:a.dataset.v===v));document.querySelectorAll('#nav a.sub').forEach(a=>a.classList.toggle('vis',a.dataset.g===grp));
   const ae=document.activeElement,aid=ae&&ae.id,sel=ae&&ae.selectionStart,keep={};
   document.querySelectorAll('[data-keep]').forEach(e=>keep[e.id]=e.value);
-  const V={propostas:vPropostas,painel:vPainel,clientes:vClientes,funil:vFunil,kanban:vKanban,pagamentos:vPagamentos,arquivos:vArquivos,ajustes:vAjustes,contratos:vContratos,relatorios:vRelatorios,contas:vContas,recibos:()=>{pagAba='recibos';return vPagamentos()},tendencias:vPainel,ia:vIA,prospeccao:vProspeccao,whatsapp:vWhatsApp,hoje:()=>depoisHd(vHoje(),blocoTarefas()+blocoQuentes()),agenda:vAgenda,posts:vPosts,lucro:vLucro,modelos:vModelos,agente:vAgente,site:vSite,instagram:vInstagram,radar:vRadar};
+  const V={propostas:vPropostas,painel:vPainel,clientes:vClientes,funil:vFunil,kanban:vKanban,pagamentos:vPagamentos,arquivos:vArquivos,ajustes:vAjustes,contratos:vContratos,relatorios:vRelatorios,contas:vContas,recibos:()=>{pagAba='recibos';return vPagamentos()},tendencias:vPainel,ia:vIA,prospeccao:vProspeccao,whatsapp:vWhatsApp,hoje:()=>depoisHd(vHoje(),blocoTarefas()+blocoQuentes()),agenda:vAgenda,posts:vPosts,lucro:vLucro,modelos:vModelos,agente:vAgente,site:vSite,planos:vPlanos,instagram:vInstagram,radar:vRadar};
   const novoMain=(grp&&!r.startsWith('c-')?`<nav class="subt">${GRUPOS[grp].map(([k,l])=>`<a href="#${k}"${k===v0?' class="on"':''}>${l}</a>`).join('')}</nav>`:'')+(r.startsWith('c-')?vCliente(r.slice(2)):(V[r]||vPainel)());
   if(novoMain!==ultMain||mainSujo||!$('#main').firstChild){$('#main').innerHTML=novoMain;ultMain=novoMain;if(!mainObs){mainObs=new MutationObserver(()=>{mainSujo=true});mainObs.observe($('#main'),{subtree:true,childList:true,attributes:true,characterData:true})}mainObs.takeRecords();mainSujo=false}
   for(const k in keep){const e=document.getElementById(k);if(e)e.value=keep[k]}
@@ -1803,6 +1827,9 @@ document.addEventListener('click',e=>{
   if(a==='cobrar'){const t=trab(id);form('pagamento',null,{clienteId:t.clienteId,trabalhoId:t.id,descricao:t.titulo,valor:t.valor||'',status:'pendente',vencimento:hoje()})}
   if(a==='edit-pag')form('pagamento',S.pagamentos.find(p=>p.id===id));
   if(a==='del-pagamento')excluirSimples('pagamentos',id,'Pagamento');
+  if(a==='del-plano'){if(S.clientes.some(c=>c.planoId===id&&c.planoStatus!=='pausado')){toast('Tire ou pause este plano nos clientes antes de excluir.');return}excluirSimples('planos',id,'Plano')}
+  if(a==='novo-plano')form('plano');
+  if(a==='edit-plano'){const p=(S.planos||[]).find(x=>x.id===id);if(p)form('plano',p)}
   if(a==='pagar'){const p=S.pagamentos.find(x=>x.id===id);salvar('pagamentos',{...p,status:'pago',pagoEm:hoje()});toast('Pagamento marcado como pago.',()=>salvar('pagamentos',p))}
   if(a==='aba'){aba=el.dataset.k;render()}
   if(a==='add-nota'){const t=$('#notaTxt');const v=t.value.trim();if(!v){t.focus();return}t.value='';salvar('notas',{id:uid(),clienteId:el.dataset.cli,texto:v,criado:new Date().toISOString()})}

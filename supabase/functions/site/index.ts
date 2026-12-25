@@ -224,6 +224,29 @@ async function rotina() {
     }
     if (mud) await gravar("agenda", ag.id, e);
   }
+  // planos mensais: cria o trabalho e a cobrança do mês para cada cliente com plano ativo
+  try {
+    const mes = hj.slice(0, 7);
+    const planos = await ler("planos");
+    if (planos.length) {
+      const cls = (await ler("clientes")).filter((c) => c.data.planoId && c.data.planoStatus !== "pausado" && (!c.data.planoInicio || String(c.data.planoInicio) <= hj) && !(c.data.planoMeses || []).includes(mes));
+      if (cls.length) {
+        const MESN = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+        const cfgC = (await ler("config"))[0]?.data || {}; const col0 = (Array.isArray(cfgC.colunas) && cfgC.colunas[0]?.[0]) || "afazer";
+        const feitos: string[] = [];
+        for (const c of cls.slice(0, 20)) {
+          const p = planos.find((x) => x.id === c.data.planoId)?.data; if (!p) continue;
+          const [y, m] = mes.split("-").map(Number), nm = MESN[m - 1], ult = new Date(y, m, 0).getDate(), dv = String(Math.min(Number(p.diaVenc) || 10, ult)).padStart(2, "0");
+          const tid = "pl_" + uid(), em = new Date().toISOString();
+          await gravar("trabalhos", tid, { clienteId: c.id, titulo: `${p.nome} – ${nm}`, servico: p.servico || p.nome, status: col0, valor: Number(p.valor) || 0, prazo: `${mes}-${String(ult).padStart(2, "0")}`, descricao: `Entregas do mês (${p.nome}):\n${String(p.entregas || "").split("\n").filter((x: string) => x.trim()).map((x: string) => "• " + x.trim()).join("\n")}`, origem: "plano", planoId: c.data.planoId, planoMes: mes, criado: em });
+          await gravar("pagamentos", "pp_" + uid(), { clienteId: c.id, trabalhoId: tid, descricao: `${p.nome} – ${nm}/${y}`, valor: Number(p.valor) || 0, vencimento: `${mes}-${dv}`, status: "pendente", origem: "plano", planoId: c.data.planoId, planoMes: mes, criado: em });
+          await gravar("clientes", c.id, { ...c.data, planoMeses: [...new Set([...(c.data.planoMeses || []), mes])] });
+          feitos.push(`• ${c.data.empresa || c.data.nome}: ${p.nome} (${Number(p.valor || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}, vence dia ${dv})`);
+        }
+        if (feitos.length) { await avisarDono(`🗓️ *Planos do mês criados*\n\nTrabalho e cobrança de ${MESN[Number(mes.slice(5, 7)) - 1]} gerados para:\n${feitos.join("\n")}`); log.push("planos " + feitos.length); }
+      }
+    }
+  } catch (e) { console.error("planos", (e as Error).message); }
   // lembrete de publicação: posts aprovados com data de hoje (a partir das 8h)
   try {
     const hBR = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", hour: "2-digit", hour12: false }).format(new Date())) % 24;
