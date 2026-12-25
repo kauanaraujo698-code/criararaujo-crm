@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Aprovação de posts · Criar Araújo</title>
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Aprovação · Criar Araújo</title>
 <meta name="robots" content="noindex">
 <style>:root{--bg:#0f0f10;--pn:#18181a;--ln:#2a2a2e;--ink:#f4f4f5;--mu:#a1a1aa;--pri:#FFDE59;--ok:#3ddc84;--bad:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
@@ -30,18 +30,23 @@ async function api(b){const r=await fetch(URL_F,{method:'POST',headers:{'Content
 const TAG={aprovacao:['ag','Aguardando sua aprovação'],ajustar:['aj','Ajuste pedido'],aprovado:['ok','Aprovado']};
 async function carregar(){const m=document.getElementById('m');
   try{const d=await api({acao:'listar'});
-    m.innerHTML=`<h1>Olá, ${esc(d.cliente)}! 👋</h1><p class="mu">Confira os posts abaixo. Aprove, peça ajuste ou deixe um comentário. Nos vídeos, dá para marcar o momento exato do comentário.</p>`+(d.posts.length?d.posts.map(p=>{const tg=TAG[p.status]||['','—'];const lk=okUrl(p.link);
-      return `<div class="card"><span class="tag ${tg[0]}">${tg[1]}</span><span class="tag">${esc(p.rede||'')} · ${esc(p.formato||'')}</span><span class="tag">${esc(fd(p.data))}</span>
+    const cardHtml=p=>{const tg=TAG[p.status]||['','—'];const lk=okUrl(p.link);
+      return `<div class="card"><span class="tag ${tg[0]}">${tg[1]}</span><span class="tag">${esc([p.rede,p.formato].filter(Boolean).join(' · '))}</span><span class="tag">${esc(fd(p.data))}</span>
       <h3 style="margin:10px 0 4px">${esc(p.titulo)}</h3>${midia(lk,p.id)}${lk?`<a class="lk" style="display:inline-block;margin-top:8px" href="${esc(lk)}" target="_blank" rel="noopener">Abrir em outra aba ↗</a>`:''}${p.legenda?`<div class="leg">${esc(p.legenda)}</div>`:''}
       ${(p.comentarios||[]).length?`<div class="th">${p.comentarios.map(c=>`<div class="cm${c.de==='eu'?' eu':''}"><small>${c.de==='eu'?'Criar Araújo':'Você'} · ${esc(c.em?new Date(c.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'')}</small>${linkTempo(c.texto,p.id)}</div>`).join('')}</div>`:''}
       <textarea id="c_${esc(p.id)}" placeholder="Comentário (opcional para aprovar, obrigatório para ajuste). No vídeo, use o botão ⏱ para marcar o momento."></textarea>
-      <div class="bar"><button class="ap" data-a="aprovar" data-id="${esc(p.id)}">✅ Aprovar</button><button class="aj2" data-a="ajustar" data-id="${esc(p.id)}">✏️ Pedir ajuste</button><button class="aj2" data-a="comentar" data-id="${esc(p.id)}">💬 Só comentar</button></div></div>`}).join(''):'<div class="card">Nenhum post aguardando aprovação no momento. 🙌</div>');
+      <div class="bar"><button class="ap" data-a="aprovar" data-id="${esc(p.id)}" data-tipo="${p.tipo||''}">✅ Aprovar</button><button class="aj2" data-a="ajustar" data-id="${esc(p.id)}" data-tipo="${p.tipo||''}">✏️ Pedir ajuste</button><button class="aj2" data-a="comentar" data-id="${esc(p.id)}" data-tipo="${p.tipo||''}">💬 Só comentar</button></div></div>`};
+    const T=d.trabalhos||[],P=d.posts||[];
+    m.innerHTML=`<h1>Olá, ${esc(d.cliente)}! 👋</h1><p class="mu">Confira abaixo. Aprove, peça ajuste ou deixe um comentário. Nos vídeos, dá para marcar o momento exato do comentário.</p>`+
+      (T.length?`<h2 style="font-size:18px;margin:22px 0 4px">🎬 Vídeos e trabalhos</h2>`+T.map(cardHtml).join(''):'')+
+      (P.length?`<h2 style="font-size:18px;margin:22px 0 4px">📅 Posts</h2>`+P.map(cardHtml).join(''):'')+
+      (!T.length&&!P.length?'<div class="card">Nada aguardando aprovação no momento. 🙌</div>':'');
   }catch(e){m.innerHTML=`<div class="card">${esc(e.message)}</div>`}}
 document.addEventListener('click',e=>{const k=e.target.closest('[data-mk]');if(k){const v=document.getElementById('v_'+k.dataset.mk),ta=document.getElementById('c_'+k.dataset.mk);if(v&&ta){v.pause();ta.value=(ta.value?ta.value.replace(/\s*$/,'\n'):'')+'['+mmss(v.currentTime)+'] ';ta.focus();}return}
   const j=e.target.closest('[data-ir]');if(j){const v=document.getElementById('v_'+j.dataset.ir);if(v){v.currentTime=+j.dataset.s;v.play().catch(()=>{});v.scrollIntoView({behavior:'smooth',block:'center'})}}});
 document.addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b)return;const c=document.getElementById('c_'+b.dataset.id).value.trim();
   if(b.dataset.a==='ajustar'&&!c){alert('Escreva o que precisa ajustar.');return}
   if(b.dataset.a==='comentar'&&!c){alert('Escreva o comentário.');return}
-  b.disabled=true;b.textContent='Enviando…';try{await api({acao:b.dataset.a,id:b.dataset.id,comentario:c});await carregar()}catch(err){alert(err.message);b.disabled=false}});
+  b.disabled=true;b.textContent='Enviando…';try{await api({acao:b.dataset.a,id:b.dataset.id,tipo:b.dataset.tipo||'',comentario:c});await carregar()}catch(err){alert(err.message);b.disabled=false}});
 if(t)carregar();else document.getElementById('m').innerHTML='<div class="card">Link inválido.</div>';
 </script></body></html>

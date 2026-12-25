@@ -1,4 +1,4 @@
-// Edge Function "aprovacao" – página pública para o cliente aprovar posts (sem login).
+// Edge Function "aprovacao" – página pública para o cliente aprovar posts e trabalhos (sem login).
 // Acesso só com o token do link (gerado no CRM). Publicada com "Verify JWT" desligado.
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, apikey, authorization, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const SB = Deno.env.get("SUPABASE_URL")!;
@@ -29,7 +29,8 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
   try {
-    const { t, acao, id, comentario } = await req.json();
+    const { t, acao, id, comentario, tipo } = await req.json();
+    const trab = tipo === "trab";
     if (!/^[a-f0-9]{36}$/.test(String(t || ""))) return json({ error: "Link inválido." }, 400);
     const cr = await fetch(`${SB}/rest/v1/registros?select=user_id,id,data&col=eq.clientes&data->>aprovToken=eq.${t}&limit=1`, { headers: H });
     const cl = cr.ok ? (await cr.json())[0] : null;
@@ -41,24 +42,32 @@ Deno.serve(async (req) => {
       const vis = posts.filter((p) => ["aprovacao", "ajustar", "aprovado"].includes(String(p.data.status)))
         .map((p) => ({ id: p.id, data: p.data.data, rede: p.data.rede, formato: p.data.formato, titulo: p.data.titulo, legenda: p.data.legenda, link: p.data.link, status: p.data.status, comentario: p.data.comentario, comentarios: Array.isArray(p.data.comentarios) ? p.data.comentarios.slice(-30) : (p.data.comentario ? [{ de: "cliente", texto: p.data.comentario, em: p.data.respondidoEm || "" }] : []) }))
         .sort((a, b) => String(a.data).localeCompare(String(b.data)));
-      return json({ cliente: cl.data.nome, posts: vis });
+      const tr = await fetch(`${SB}/rest/v1/registros?user_id=eq.${cl.user_id}&col=eq.trabalhos&data->>clienteId=eq.${encodeURIComponent(cl.id)}&select=id,data`, { headers: H });
+      const trabs = ((tr.ok ? await tr.json() : []) as { id: string; data: Record<string, any> }[])
+        .filter((x) => ["aprovacao", "ajustar", "aprovado"].includes(String(x.data.aprovStatus)) && x.data.aprovLink)
+        .map((x) => ({ id: x.id, tipo: "trab", data: String(x.data.aprovEnviadoEm || x.data.prazo || "").slice(0, 10), formato: x.data.servico || "Vídeo", titulo: x.data.titulo, link: x.data.aprovLink, status: x.data.aprovStatus, comentarios: Array.isArray(x.data.aprovComentarios) ? x.data.aprovComentarios.slice(-30) : [] }))
+        .sort((a, b) => (a.status === "aprovado" ? 1 : 0) - (b.status === "aprovado" ? 1 : 0));
+      return json({ cliente: cl.data.nome, posts: vis, trabalhos: trabs });
     }
     if (acao === "aprovar" || acao === "ajustar" || acao === "comentar") {
-      if (!/^[\w-]{3,80}$/.test(String(id || ""))) return json({ error: "Post inválido." }, 400);
-      const pr = await fetch(`${base}&id=eq.${encodeURIComponent(id)}&data->>clienteId=eq.${encodeURIComponent(cl.id)}&select=id,data`, { headers: H });
+      if (!/^[\w-]{3,80}$/.test(String(id || ""))) return json({ error: "Item inválido." }, 400);
+      const baseX = trab ? `${SB}/rest/v1/registros?user_id=eq.${cl.user_id}&col=eq.trabalhos` : base;
+      const pr = await fetch(`${baseX}&id=eq.${encodeURIComponent(id)}&data->>clienteId=eq.${encodeURIComponent(cl.id)}&select=id,data`, { headers: H });
       const p = pr.ok ? (await pr.json())[0] : null;
-      if (!p || !["aprovacao", "ajustar", "aprovado"].includes(String(p.data.status))) return json({ error: "Este post não está disponível para aprovação." }, 404);
+      const stAtual = p ? String(trab ? p.data.aprovStatus : p.data.status) : "";
+      if (!p || !["aprovacao", "ajustar", "aprovado"].includes(stAtual)) return json({ error: "Este item não está disponível para aprovação." }, 404);
       const txt = String(comentario || "").trim().slice(0, 2000);
       if (acao === "comentar" && !txt) return json({ error: "Escreva o comentário." }, 400);
       const em = new Date().toISOString();
-      const hist = Array.isArray(p.data.comentarios) ? p.data.comentarios.slice(-60) : (p.data.comentario ? [{ de: "cliente", texto: p.data.comentario, em: p.data.respondidoEm || em }] : []);
+      const fC = trab ? "aprovComentarios" : "comentarios", fc = trab ? "aprovComentario" : "comentario", fS = trab ? "aprovStatus" : "status";
+      const hist = Array.isArray(p.data[fC]) ? p.data[fC].slice(-60) : (p.data[fc] ? [{ de: "cliente", texto: p.data[fc], em: p.data.respondidoEm || em }] : []);
       if (txt || acao !== "comentar") hist.push({ de: "cliente", texto: txt || (acao === "aprovar" ? "✅ Aprovado" : ""), em, acao });
-      const data = { ...p.data, status: acao === "comentar" ? p.data.status : acao === "aprovar" ? "aprovado" : "ajustar", comentario: txt || p.data.comentario || "", comentarios: hist.filter((x: any) => x.texto), respondidoEm: em };
-      const w = await fetch(`${base}&id=eq.${encodeURIComponent(id)}`, { method: "PATCH", headers: { ...H, Prefer: "return=minimal" }, body: JSON.stringify({ data, atualizado: new Date().toISOString() }) });
+      const data = { ...p.data, [fS]: acao === "comentar" ? stAtual : acao === "aprovar" ? "aprovado" : "ajustar", [fc]: txt || p.data[fc] || "", [fC]: hist.filter((x: any) => x.texto), [trab ? "aprovRespondidoEm" : "respondidoEm"]: em };
+      const w = await fetch(`${baseX}&id=eq.${encodeURIComponent(id)}`, { method: "PATCH", headers: { ...H, Prefer: "return=minimal" }, body: JSON.stringify({ data, atualizado: new Date().toISOString() }) });
       if (!w.ok) return json({ error: "Não foi possível salvar." }, 500);
-      const ic = acao === "aprovar" ? "✅ *Post aprovado*" : acao === "ajustar" ? "✏️ *Cliente pediu ajuste*" : "💬 *Novo comentário na aprovação*";
-      await avisar(cl.user_id, `${ic}\n\n👤 ${cl.data.empresa || cl.data.nome}\n📌 ${p.data.titulo || "Post"}${txt ? `\n💬 "${txt.slice(0, 500)}"` : ""}`);
-      return json({ ok: true, status: data.status });
+      const ic = acao === "aprovar" ? (trab ? "✅ *Vídeo/trabalho aprovado*" : "✅ *Post aprovado*") : acao === "ajustar" ? "✏️ *Cliente pediu ajuste*" : "💬 *Novo comentário na aprovação*";
+      await avisar(cl.user_id, `${ic}\n\n👤 ${cl.data.empresa || cl.data.nome}\n📌 ${p.data.titulo || (trab ? "Trabalho" : "Post")}${txt ? `\n💬 "${txt.slice(0, 500)}"` : ""}`);
+      return json({ ok: true, status: data[fS] });
     }
     return json({ error: "Ação desconhecida." }, 400);
   } catch (e) {
