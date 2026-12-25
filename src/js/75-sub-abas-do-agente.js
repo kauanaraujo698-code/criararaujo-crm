@@ -1,0 +1,26 @@
+/* ===== Sub-abas do agente ===== */
+function agListasResumo(){const L=(ag.listas||[]).filter(l=>l.ativo);if(!L.length)return '';const hj=new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});const fds=[0,6].includes(new Date().getDay());
+  return `<div class="pn" style="margin-top:14px"><div class="bar" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">Listas rodando</h3><button class="btn g s" data-act="ag-aba" data-k="listas">Ver listas</button></div>${L.map(l=>{const it=ag.fila.filter(f=>f.listaId===l.id),env=it.filter(f=>f.status==='enviado').length,e=ag.lest[l.id]||{},hoje=e.dia===hj?(e.enviados||0):0,jan=fds?l.fds:l.semana,pct=it.length?Math.round(env/it.length*100):0;return `<div class="li" style="display:block"><div class="bar" style="justify-content:space-between"><b>${esc(l.nome)}</b><span class="sm mu">hoje ${hoje}/${jan&&jan.max||0} · ${env}/${it.length}</span></div><div class="agbar"><i style="width:${pct}%"></i></div></div>`}).join('')}</div>`}
+const AG_CF=[['todas','Todas'],['humano','Precisa de você'],['ativo','Conversando'],['agendado','Agendados'],['parado','Encerradas']];
+function agConversasHTML(CH){const f=ag.cf||'todas',q=norm(ag.cq||'');let L=CH.filter(x=>(f==='todas'||x.agente===f||(f==='parado'&&x.agente==='pausado'))&&(!q||norm(waNome(x)+' '+(x.agResumo||'')).includes(q)));const pg=ag.cp||1,tot=L.length;L=L.slice(0,pg*25);
+  return `<div class="pn"><div class="watags" style="padding:0 0 8px">${AG_CF.map(([k,l])=>{const n=k==='todas'?CH.length:CH.filter(x=>x.agente===k||(k==='parado'&&x.agente==='pausado')).length;return `<button class="tag${f===k?' pri':''}" data-act="ag-cf" data-k="${k}">${l} ${n}</button>`}).join('')}</div>
+   <input id="agCq" data-keep placeholder="Buscar conversa" value="${esc(ag.cq||'')}" style="margin-bottom:8px">
+   ${L.length?L.map(x=>{const e=AG_EST[x.agente]||[x.agente,''];return `<div class="agc"><button class="agc-n" data-act="lq-abrir" data-id="${esc(x.chatId)}"><b>${esc(waNome(x))}</b><span class="tag ${e[1]}">${esc(e[0])}</span>${x.agente==='ativo'&&+x.agFu?`<span class="tag">FU ${+x.agFu}/3</span>`:''}<small>${esc(x.agResumo||String(x.ultima||''))}</small></button>${x.agente==='ativo'?`<button class="ic" title="Pausar agente nesta conversa" data-act="ag-chat" data-k="pausado" data-id="${esc(x.chatId)}">⏸</button>`:`<button class="ic" title="Retomar agente" data-act="ag-chat" data-k="ativo" data-id="${esc(x.chatId)}">▶</button>`}</div>`}).join(''):'<p class="mu sm">Nenhuma conversa aqui.</p>'}
+   ${tot>L.length?`<div class="bar" style="justify-content:center;margin-top:8px"><button class="btn g s" data-act="ag-cmais">Mostrar mais (${tot-L.length})</button></div>`:''}</div>`}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
+  if(a==='ag-aba'){ag.aba=el.dataset.k;ag.cp=1;render();window.scrollTo({top:0})}
+  if(a==='ag-cf'){ag.cf=el.dataset.k;ag.cp=1;render()}
+  if(a==='ag-cmais'){ag.cp=(ag.cp||1)+1;render()}
+  if(a==='ag-lf'){ag.lf=el.dataset.k;ag.lp=1;render()}
+  if(a==='ag-lmais'){ag.lp=(ag.lp||1)+1;render()}
+});
+document.addEventListener('input',e=>{if(e.target.id==='agCq'){ag.cq=e.target.value;clearTimeout(ag._t);ag._t=setTimeout(()=>{render();const i=$('#agCq');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)}});
+
+function agLContatos(it){const f=ag.lf||'todos';const F=[['todos','Todos',()=>1],['pronto','Na fila',x=>x.status==='pronto'],['enviado','Enviados',x=>x.status==='enviado'],['erro','Sem WhatsApp/erro',x=>x.status==='erro']];const fn=(F.find(x=>x[0]===f)||F[0])[2];
+  let L=it.filter(fn).sort((a,b)=>(+a.ordem||0)-(+b.ordem||0));const tot=L.length,pg=ag.lp||1;L=L.slice(0,pg*25);
+  const ic=x=>x.status==='enviado'?'<span class="ok" title="enviado">✓</span>':x.status==='erro'?'<span title="'+esc(x.erro||'')+'" style="color:var(--wa)">⚠</span>':'<span class="mu" title="na fila">•</span>';
+  const ex=it.find(x=>x.status==='pronto')||it[0];
+  return `<div class="agl-c">${ex&&ex.partes?`<details class="sm" style="margin:8px 0"><summary class="mu">Ver modelo da mensagem</summary><div class="mu" style="margin-top:4px">${ex.partes.map(x=>'💬 '+esc(x)).join('<br>')}</div></details>`:''}
+   <div class="watags" style="padding:4px 0 6px">${F.map(([k,l,g])=>`<button class="tag${f===k?' pri':''}" data-act="ag-lf" data-k="${k}">${l} ${it.filter(g).length}</button>`).join('')}</div>
+   ${L.map(x=>`<div class="agc agc-s"><span class="agc-n" style="cursor:default">${ic(x)}<b>${esc(x.nome)}</b>${x.variante?`<span class="tag abv">${esc(x.variante)}</span>`:''}${x.respondeu?'<span class="tag ok" title="respondeu">respondeu</span>':''}<small>${x.status==='enviado'?esc(fd(x.enviadoEm)):x.status==='erro'?esc(x.erro||''):esc(x.nicho||'')}</small></span>${x.status==='pronto'?`<button class="ic" title="Tirar da lista" data-act="ag-fdel" data-id="${esc(x.id)}">✕</button>`:x.chatId?`<button class="ic" title="Abrir conversa" data-act="lq-abrir" data-id="${esc(x.chatId)}">💬</button>`:''}</div>`).join('')||'<p class="mu sm">Nada aqui.</p>'}
+   ${tot>L.length?`<div class="bar" style="justify-content:center;margin-top:8px"><button class="btn g s" data-act="ag-lmais">Mostrar mais (${tot-L.length})</button></div>`:''}</div>`}

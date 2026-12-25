@@ -1,0 +1,15 @@
+.top{background:var(--strip);border-bottom:2px solid var(--pri);color:#fff;display:flex;align-items:center;gap:12px;padding:10px max(2vw,14px);position:sticky;top:0;z-index:20}
+.top h1{font-size:20px;flex:1;display:flex;align-items:center;gap:12px;letter-spacing:.02em}
+.top h1 img{height:44px;width:auto;display:block}
+.qa{display:flex;gap:6px;flex-wrap:wrap}
+.qa button{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:8px;padding:7px 11px;min-height:38px;cursor:pointer;font-weight:500;font-size:14px}
+.qa button:hover{background:rgba(255,255,255,.24)}
+.modo{font-size:12px;opacity:.85;white-space:nowrap}
+.shell{display:grid;grid-template-columns:210px minmax(0,1fr);min-height:calc(100vh - 58px)}
+nav.side{overflow-y:auto;border-right:1px solid var(--ln);background:var(--pn);padding:14px 10px;display:flex;flex-direction:column;gap:2px;position:sticky;top:58px;height:calc(100vh - 58px)}
+nav.side a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:var(--ink);text-decoration:none;font-weight:500;min-height:42px}
+nav.side a svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8}
+nav.side a:hover{background:var(--zn)}
+nav.side a.on{background:var(--pri);color:#111}
+main{padding:22px clamp(14px,2.4vw,32px) 60px;max-width:1400px;width:100%}
+@media(max-width:760px){.shell{display:block}nav.side{position:sticky;top:58px;z-index:15;height:auto;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--ln);padding:6px}nav.side a{flex:none;padding:8px 12px}.modo{display:none}.qa .lb{display:none}}

@@ -1,0 +1,19 @@
+/* ---------- ajustes extras ---------- */
+function vAjustesExtra(){
+  const E=emp();
+  return `${ajustesRotina()}
+  <div class="g2" style="margin-top:14px"><div class="pn"><h3>Dados da empresa (contratos e recibos)</h3><form id="empF" class="fm">
+    <label>Razão social<input name="razao" value="${esc(E.razao)}"></label><label>CNPJ (número)<input name="cnpjNum" value="${esc(E.cnpjNum)}"></label>
+    <label>Responsável<input name="rep" value="${esc(E.rep)}"></label><label>CPF do responsável<input name="cpfRep" value="${esc(E.cpfRep)}" placeholder="000.000.000-00"></label>
+    <label class="full">Endereço completo (rua, nº, bairro, cidade/UF, CEP)<input name="end" value="${esc(E.end)}"></label>
+    <label>Telefone<input name="tel" value="${esc(E.tel)}"></label><label>Site / contato<input name="contato" value="${esc(E.contato)}"></label>
+    <label>CNPJ (linha da assinatura)<input name="cnpj" value="${esc(E.cnpj)}"></label><label>Cidade (foro e data)<input name="cidade" value="${esc(E.cidade)}"></label>
+    <label>Chave Pix (para cobranças)<input name="pix" value="${esc(E.pix||'')}" placeholder="CNPJ, e-mail, celular +55… ou chave aleatória"></label><label>Nome do recebedor no Pix<input name="pixNome" value="${esc(E.pixNome||'')}" placeholder="Como aparece no banco"></label>
+    <label>Cidade do Pix<input name="pixCidade" value="${esc(E.pixCidade||'')}" placeholder="Campinas"></label>
+    <input type="hidden" name="nome" value="${esc(E.nome)}"><input type="hidden" name="doc" value="${esc(E.doc)}">
+    <label class="full">Mensagem do recibo<textarea name="msgRecibo">${esc(S.config.msgRecibo||MSG_REC)}</textarea></label></form><div class="ft"><button class="btn" data-act="salvar-emp">Salvar dados</button></div></div>
+  <div class="pn"><h3>Assinatura (contratos e recibos)</h3><div style="background:#fff;border-radius:10px;padding:12px;text-align:center;min-height:90px;display:grid;place-items:center">${S.config.assinatura?`<img src="${esc(S.config.assinatura)}" alt="Sua assinatura" style="max-height:80px;max-width:100%">`:'<span style="color:#777" class="sm">Nenhuma assinatura enviada.</span>'}</div><p class="sm mu">Envie uma foto ou imagem da sua assinatura (fundo branco ou transparente). O fundo é removido sozinho e ela aparece na sua parte dos contratos e recibos. Fica salva só na sua conta.</p><div class="bar"><label class="btn" style="display:inline-flex;align-items:center">Enviar assinatura<input type="file" id="sigUp" accept="image/*" hidden></label>${S.config.assinatura?'<button class="btn g" data-act="tirar-sig">Remover</button>':''}</div></div>
+  <div class="pn"><h3>Inteligência artificial</h3>${iaServidor()?'<p class="sm">IA gratuita ligada: <b>Google Gemini</b>, rodando no seu servidor Supabase. Funciona em qualquer aparelho em que você entrar, sem configurar nada.</p><div class="ft"><button class="btn" data-act="ia-testar">Testar IA</button></div><p id="iaTeste" class="sm"></p>':sampleFn?'<p class="sm">Aqui no Claude, a IA usa o seu próprio Claude. Nada a configurar.</p>':`<p class="sm mu">Para usar a Criar IA e o agente de tendências no site/app, crie uma chave em <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> (cobrança por uso, à parte da assinatura do Claude). A chave fica salva só neste aparelho.</p>
+    <div class="fm" style="grid-template-columns:1fr"><label>Chave da API da Anthropic<input type="password" id="iaKey" autocomplete="off" placeholder="${lsGet(KEY_LS)?'•••••••• (salva)':'sk-ant-…'}"></label><label>Modelo<input id="iaMod" value="${esc(lsGet(MOD_LS)||'claude-sonnet-5-5')}"></label></div>
+    <div class="ft"><button class="btn g" data-act="ia-tirar">Remover chave</button><button class="btn" data-act="ia-salvar">Salvar</button></div>`}</div></div>`;
+}

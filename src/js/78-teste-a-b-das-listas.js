@@ -1,0 +1,10 @@
+/* ===== Teste A/B das listas ===== */
+function agAbResumo(l,it){const st=v=>{const e=it.filter(x=>x.variante===v&&x.status==='enviado'),r=e.filter(x=>x.respondeu).length;return {n:e.length,r,p:e.length?Math.round(r/e.length*100):0}};const A=st('A'),B=st('B'),v=l.ab.vencedora;
+  const lin=(k,o)=>`<div class="abr${v===k?' win':''}"><b>${k}${v===k?' 🏆':''}</b><div class="agbar"><i style="width:${o.p}%"></i></div><span class="sm">${o.r}/${o.n} responderam · <b>${o.p}%</b></span>${!v?`<button class="btn g s" data-act="ag-abusar" data-id="${esc(l.id)}" data-k="${k}">Usar ${k}</button>`:''}</div>`;
+  return `<div class="abres"><div class="sm" style="margin-bottom:4px"><b>Teste A/B</b> <span class="mu">${v?`vencedora: ${v} — o resto da lista recebe ela`:l.ab.auto!==false?`escolhe a vencedora sozinho com ${l.ab.min||15} envios de cada (conta só quem recebeu há 6h+)`:'você escolhe a vencedora'}</span></div>${lin('A',A)}${lin('B',B)}<details class="sm" style="margin-top:4px"><summary class="mu">Ver as mensagens</summary><div class="mu" style="margin-top:4px"><b>A:</b> ${esc(l.ab.a).replace(/\n/g,'<br>')}<br><b>B:</b> ${esc(l.ab.b).replace(/\n/g,'<br>')}</div></details></div>`}
+document.addEventListener('change',e=>{if(e.target.name==='abOn'){const x=e.target.closest('.abf')?.querySelector('.abx');if(x)x.hidden=!e.target.checked}});
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;
+  if(a!=='ag-abusar'&&a!=='ag-abreset')return;e.preventDefault();const l=ag.listas.find(x=>x.id===id);if(!l)return;const {id:_,_c,...d}=l;
+  try{if(a==='ag-abusar'){if(!confirm(`Usar a mensagem ${el.dataset.k} no resto da lista?`))return;await sbSet('ag_listas',id,{...d,ab:{...d.ab,vencedora:el.dataset.k,vencidaEm:new Date().toISOString()}});toast(`Mensagem ${el.dataset.k} escolhida.`)}
+    else{const ab={...d.ab};delete ab.vencedora;await sbSet('ag_listas',id,{...d,ab});fechar();toast('Teste A/B recomeçado.')}
+    await agCarregar()}catch(err){toast('Erro: '+(err.message||err))}});

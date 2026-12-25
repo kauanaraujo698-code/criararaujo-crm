@@ -1,0 +1,34 @@
+/* ---------- Google Agenda ---------- */
+function linkGoogle(e){const ini=(e.data||hoje()).replace(/-/g,'')+'T'+((e.hora||'09:00').replace(':','')+'00');
+  const d=new Date((e.data||hoje())+'T'+(e.hora||'09:00'));d.setMinutes(d.getMinutes()+(+e.duracao||60));
+  const fim=fmtD(d).replace(/-/g,'')+'T'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0')+'00';
+  const c=e.clienteId&&cli(e.clienteId);
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(e.titulo+(c?' – '+c.nome:''))+'&dates='+ini+'/'+fim+'&ctz=America/Sao_Paulo&location='+encodeURIComponent(e.local||'')+'&details='+encodeURIComponent(e.obs||'')}
+function linhaEvento(e,lembrar){const c=e.clienteId&&cli(e.clienteId);
+  return `<div class="li"><div><b>${esc(e.hora||'—')} · ${esc(e.titulo)}</b><div class="sm mu">${esc(lab(TIPOS_EV,e.tipo||'outro'))}${c?' · '+esc(c.nome):''}${e.local?' · '+esc(e.local):''}</div></div><div class="bar">${lembrar&&c?`<button class="btn s" data-act="ev-lembrar" data-id="${esc(e.id)}">Lembrar cliente</button>`:''}<a class="btn g s" href="${esc(linkGoogle(e))}" target="_blank" rel="noopener">Google Agenda</a>${e.tipo==='gravacao'?`<button class="btn s" data-act="ev-ficha" data-id="${esc(e.id)}">🎬 Ficha</button>`:''}<button class="btn g s" data-act="ev-edit" data-id="${esc(e.id)}">Editar</button></div></div>`}
+const EQ_PAD='Câmera e baterias carregadas\nCartões de memória vazios\nMicrofone de lapela\nLuz / refletor\nTripé e estabilizador\nDrone (se for externa)\nCarregadores e extensão';
+async function previsao(local,data){try{const cid=String(local||'').split(/[-,–]/).map(x=>x.trim()).filter(Boolean).pop()||'Campinas';
+  const g=await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=pt&country=BR&name='+encodeURIComponent(cid.replace(/\b(SP|RJ|MG|PR|SC|RS)\b/,'').trim()||'Campinas'))).json();const p=(g.results||[])[0]||{latitude:-22.9,longitude:-47.06,name:'Campinas'};
+  const w=await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.latitude}&longitude=${p.longitude}&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_probability_max&hourly=precipitation_probability&timezone=America%2FSao_Paulo&start_date=${data}&end_date=${data}`)).json();
+  if(!w.daily||!w.daily.time||!w.daily.time.length)return {erro:'Previsão disponível só para os próximos 16 dias.'};
+  const c=w.daily.weathercode[0],D={0:'☀️ Céu limpo',1:'🌤️ Poucas nuvens',2:'⛅ Parcialmente nublado',3:'☁️ Nublado',45:'🌫️ Neblina',48:'🌫️ Neblina',51:'🌦️ Garoa',53:'🌦️ Garoa',55:'🌦️ Garoa',61:'🌧️ Chuva fraca',63:'🌧️ Chuva',65:'🌧️ Chuva forte',80:'🌦️ Pancadas',81:'🌧️ Pancadas',82:'⛈️ Pancadas fortes',95:'⛈️ Tempestade',96:'⛈️ Tempestade',99:'⛈️ Tempestade'};
+  return {cidade:p.name,txt:D[c]||'Tempo variável',max:Math.round(w.daily.temperature_2m_max[0]),min:Math.round(w.daily.temperature_2m_min[0]),chuva:w.daily.precipitation_probability_max[0],hor:(w.hourly&&w.hourly.precipitation_probability)||[]}}catch(x){return {erro:'Não consegui buscar a previsão agora.'}}}
+function fichaGravacao(id){const e=S.agenda.find(x=>x.id===id);if(!e)return;const c=e.clienteId&&cli(e.clienteId);
+  const eq=String(e.equipamentos||EQ_PAD).split('\n').map(x=>x.trim()).filter(Boolean),ok=e.eqOk||{};
+  const mapa=e.local?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(e.local):'';
+  const rot=String(e.roteiro||'').trim(),rotLink=/^https:\/\/\S+$/.test(rot)?rot:'';
+  abrir(`<h2>🎬 Ficha de gravação</h2><p class="mu sm" style="margin-top:-8px">${esc(e.titulo)}${c?' · '+esc(c.nome):''}<br>${esc(new Date(e.data+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'}))}${e.hora?' às '+esc(e.hora):''}${e.duracao?' · '+esc(e.duracao)+' min':''}</p>
+   <div class="pn" style="margin-bottom:10px"><h3>📍 Local</h3>${e.local?`<p style="margin:4px 0 8px">${esc(e.local)}</p><a class="btn g s" href="${esc(mapa)}" target="_blank" rel="noopener">Abrir no mapa</a>`:'<p class="sm mu">Sem endereço. Coloque o local em Editar.</p>'}</div>
+   <div class="pn" style="margin-bottom:10px"><h3>🌦️ Previsão do tempo</h3><div id="fgTempo" class="sm mu">Buscando previsão…</div></div>
+   <div class="pn" style="margin-bottom:10px"><h3>🎒 Equipamentos <span class="sm mu" style="font-weight:400">${eq.filter((x,i)=>ok[i]).length}/${eq.length}</span></h3>${eq.map((x,i)=>`<label style="display:flex;gap:8px;align-items:center;padding:4px 0"><input type="checkbox" data-eqok="${esc(e.id)}" data-i="${i}" ${ok[i]?'checked':''} style="width:auto"> ${esc(x)}</label>`).join('')}<p class="sm mu" style="margin-top:6px">A lista vem do campo “Equipamentos” em Editar.</p></div>
+   <div class="pn"><h3>📝 Roteiro</h3>${rotLink?`<a class="btn g s" href="${esc(rotLink)}" target="_blank" rel="noopener">Abrir roteiro</a>`:rot?`<div style="white-space:pre-wrap;font-size:14px">${esc(rot)}</div>`:'<p class="sm mu">Sem roteiro. Cole o texto ou o link em Editar.</p>'}${e.obs?`<p class="sm mu" style="margin-top:8px;white-space:pre-wrap">${esc(e.obs)}</p>`:''}</div>
+   <div class="ft"><button class="btn g" data-act="ev-edit" data-id="${esc(e.id)}">Editar</button><button class="btn" data-act="fechar">Fechar</button></div>`);
+  previsao(e.local,e.data).then(p=>{const el=document.getElementById('fgTempo');if(!el)return;if(p.erro){el.textContent=p.erro;return}
+    let hora='';if(e.hora&&p.hor.length){const hh=+e.hora.slice(0,2);hora=` · chance de chuva às ${e.hora}: ${p.hor[hh]??'—'}%`}
+    el.innerHTML=`<b style="color:var(--ink);font-size:15px">${esc(p.txt)}</b> em ${esc(p.cidade)} · ${p.min}° a ${p.max}° · chuva no dia: ${p.chuva??'—'}%${esc(hora)}${(p.chuva||0)>=60?'<div style="color:var(--bad);margin-top:6px">⚠️ Chance alta de chuva. Se for gravação externa, vale ter um plano B.</div>':''}`})}
+let agVer='prox';
+function vAgenda(){const h=hoje();
+  const L=S.agenda.filter(e=>agVer==='prox'?e.data>=h:e.data<h).sort((a,b)=>(a.data+(a.hora||'')).localeCompare(b.data+(b.hora||'')));if(agVer!=='prox')L.reverse();
+  const dias={};L.slice(0,80).forEach(e=>(dias[e.data]=dias[e.data]||[]).push(e));
+  return `<div class="hd"><div><h2>Agenda</h2><p>Gravações, reuniões e entregas. Mande para o Google Agenda e lembre o cliente na véspera.</p></div><div class="bar"><button class="btn g" data-act="ag-ver">${agVer==='prox'?'Ver passados':'Ver próximos'}</button><button class="btn" data-act="novo-ev">+ Compromisso</button></div></div>
+  ${Object.keys(dias).length?Object.entries(dias).map(([d,E])=>`<div class="pn" style="margin-bottom:10px"><h3>${esc(new Date(d+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'}))}${d===h?' <span class="tag pri">hoje</span>':d===addDias(1)?' <span class="tag">amanhã</span>':''}</h3>${E.map(e=>linhaEvento(e,d>=h)).join('')}</div>`).join(''):vazio(agVer==='prox'?'Nenhum compromisso marcado.':'Nenhum compromisso passado.','novo-ev','+ Compromisso')}`}
