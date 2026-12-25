@@ -224,6 +224,27 @@ async function rotina() {
     }
     if (mud) await gravar("agenda", ag.id, e);
   }
+  // lembrete de publicação: posts aprovados com data de hoje (a partir das 8h)
+  try {
+    const hBR = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", hour: "2-digit", hour12: false }).format(new Date())) % 24;
+    if (hBR >= 8 && hBR < 20) {
+      const posts = (await ler("posts", `&data->>data=eq.${hj}`)).filter((p) => p.data.status === "aprovado" && p.data.lembrar !== "nao" && !p.data.lembradoEm);
+      if (posts.length) {
+        const cls = await ler("clientes"); const nomeCli = (id: string) => cls.find((c) => c.id === id)?.data || {};
+        const linhas = posts.sort((a, b) => String(a.data.hora || "99").localeCompare(String(b.data.hora || "99"))).map((p) => { const c = nomeCli(p.data.clienteId); return `• ${p.data.hora ? p.data.hora + " – " : ""}${c.empresa || c.nome || "Cliente"}: ${p.data.titulo || "post"} (${[p.data.rede, p.data.formato].filter(Boolean).join(" ")})${p.data.quemPublica === "cliente" ? " · o cliente publica" : ""}`; });
+        await avisarDono(`📅 *Posts para publicar hoje*\n\n${linhas.join("\n")}`);
+        for (const p of posts) {
+          const c = nomeCli(p.data.clienteId);
+          if (p.data.quemPublica === "cliente" && c.telefone) {
+            const nome = String(c.responsavel || c.nome || "").split(" ")[0];
+            await zapLead(String(c.telefone), `Oi${nome ? " " + nome : ""}! Lembrete: hoje é dia de publicar o post *${p.data.titulo || ""}*${p.data.rede ? " no " + p.data.rede : ""}${p.data.hora ? " às " + p.data.hora : ""} 📲${p.data.link ? "\n\nArte/vídeo: " + p.data.link : ""}${p.data.legenda ? "\n\nLegenda:\n" + String(p.data.legenda).slice(0, 1500) : ""}`, c.nome, p.data.clienteId);
+          }
+          await gravar("posts", p.id, { ...p.data, lembradoEm: new Date().toISOString() });
+        }
+        log.push("lembrete posts " + posts.length);
+      }
+    }
+  } catch (e) { console.error("lembrete posts", (e as Error).message); }
   // aviso no WhatsApp quando o backup semanal do CRM (feito pela função avisos) terminar
   try {
     const bk = (await ler("push_estado", "&id=eq.backup"))[0]?.data || {}, est = (await ler("site_estado", "&id=eq.backup"))[0]?.data || {};

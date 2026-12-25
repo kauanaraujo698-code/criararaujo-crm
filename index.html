@@ -648,6 +648,7 @@ const PRI=[['baixa','Baixa'],['media','Média'],['alta','Alta']];
 const MET=['Pix','Transferência','Dinheiro','Cartão','Boleto','Outro'].map(x=>[x,x]);
 const ORI=['Indicação','Instagram','Site','WhatsApp','Google','Outro'].map(x=>[x,x]);
 const lab=(arr,k)=>(arr.find(a=>a[0]===k)||[k,k||'—'])[1];
+let fBusArq='';
 let db=null,assets=null,modo='carregando',aba='trabalhos',busca='',fEtapa='',fCli='',fPag='todos',fTipo='',fPasta='';
 const PASTAS=['Entregas','Logo e identidade','Fotos','Vídeos brutos','Documentos','Enviados pelo cliente'];
 const pastaArq=a=>a.pasta||(a.doCliente?'Enviados pelo cliente':a.tipo==='pdf'?'Documentos':'Entregas');
@@ -869,14 +870,15 @@ function vLancamentos(){
 
 function gradeArq(L){
   if(!L.length)return vazio('Nenhum arquivo ainda.');
-  return `<div class="files">${L.map(a=>{const u=urlArq(a);const th=a.tipo==='foto'?`<img src="${esc(u)}" alt="" loading="lazy">`:a.tipo==='vídeo'?`<video src="${esc(u)}" preload="metadata" muted></video>`:esc(a.tipo==='link'?'LINK':(a.tipo||'arq').toUpperCase());return `<div class="fl" data-act="ver-arq" data-id="${esc(a.id)}" tabindex="0"><div class="th">${th}</div><div class="nm"><b>${esc(a.nome)}</b><div class="mu">${esc(cliNome(a.clienteId))}${a.trabalhoId&&trab(a.trabalhoId)?' · '+esc(trab(a.trabalhoId).titulo):''}</div><div class="mu" style="font-size:11px">📁 ${esc(pastaArq(a))}${a.doCliente?' · enviado pelo cliente':''}</div></div></div>`}).join('')}</div>`;
+  return `<div class="files">${L.map(a=>{const u=urlArq(a);const th=a.tipo==='foto'?`<img src="${esc(u)}" alt="" loading="lazy">`:a.tipo==='vídeo'?`<video src="${esc(u)}" preload="metadata" muted></video>`:esc(a.tipo==='link'?'LINK':(a.tipo||'arq').toUpperCase());return `<div class="fl" data-act="ver-arq" data-id="${esc(a.id)}" tabindex="0"><div class="th">${th}</div><div class="nm"><b>${esc(a.nome)}</b><div class="mu">${esc(cliNome(a.clienteId))}${a.trabalhoId&&trab(a.trabalhoId)?' · '+esc(trab(a.trabalhoId).titulo):''}</div><div class="mu" style="font-size:11px">📁 ${esc(pastaArq(a))}${a.doCliente?' · enviado pelo cliente':''}</div>${a.tags?`<div class="mu" style="font-size:11px">🏷️ ${esc(a.tags)}</div>`:''}</div></div>`}).join('')}</div>`;
 }
 function vArquivos(){
   let L=S.arquivos.slice().sort((a,b)=>(b.criado||'').localeCompare(a.criado||''));
   if(fCli)L=L.filter(a=>a.clienteId===fCli);if(fTipo)L=L.filter(a=>a.tipo===fTipo);if(fPasta)L=L.filter(a=>pastaArq(a)===fPasta);
+  if(fBusArq){const q=fBusArq.toLowerCase();L=L.filter(a=>[a.nome,a.tags,pastaArq(a),cliNome(a.clienteId),a.trabalhoId&&trab(a.trabalhoId)?trab(a.trabalhoId).titulo:''].join(' ').toLowerCase().includes(q))}
   return `<div class="hd"><div><h2>Arquivos</h2><p>Fotos, vídeos, PDFs, sites em HTML e links. Clique num site para ver a pré-visualização aqui mesmo.</p></div></div>
   ${assets?`<div class="drop" id="drop" data-cli="${esc(fCli)}" style="margin-bottom:14px"><b>Enviar imagens, vídeos, PDFs ou sites (HTML)</b><div class="sm mu" style="margin:4px 0 10px">Arraste aqui ou escolha · até 50 MB por arquivo</div><div class="bar" style="justify-content:center"><select id="upCli" data-keep style="width:auto;max-width:260px">${opts(S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1])),fCli,'Escolha o cliente')}</select><label class="btn" style="display:inline-flex;align-items:center">Escolher arquivos<input type="file" id="upl" multiple accept="image/*,video/*,application/pdf,.pdf,.html,.htm" hidden></label><button class="btn g" data-act="novo-link-geral">+ Link de site</button></div><div class="sm mu" id="uplSt" style="margin-top:8px"></div></div>`:''}
-  <div class="bar" style="margin-bottom:12px"><select id="fCli" style="flex:0 1 260px">${opts(S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1])),fCli,'Todos os clientes')}</select><select id="fTipo" style="flex:0 1 180px">${opts([['foto','Fotos'],['vídeo','Vídeos'],['pdf','PDF'],['html','HTML'],['link','Links'],['outro','Outros']],fTipo,'Todos os tipos')}</select><select id="fPasta" style="flex:0 1 200px">${opts(PASTAS.map(x=>[x,'📁 '+x+' ('+S.arquivos.filter(a=>(!fCli||a.clienteId===fCli)&&pastaArq(a)===x).length+')']),fPasta,'Todas as pastas')}</select></div>${gradeArq(L)}`;
+  <div class="bar" style="margin-bottom:12px"><select id="fCli" style="flex:0 1 260px">${opts(S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1])),fCli,'Todos os clientes')}</select><select id="fTipo" style="flex:0 1 180px">${opts([['foto','Fotos'],['vídeo','Vídeos'],['pdf','PDF'],['html','HTML'],['link','Links'],['outro','Outros']],fTipo,'Todos os tipos')}</select><input id="fBusArq" data-keep placeholder="Buscar por nome, etiqueta, pasta ou trabalho…" value="${esc(fBusArq)}" style="flex:1 1 240px"><select id="fPasta" style="flex:0 1 200px">${opts(PASTAS.map(x=>[x,'📁 '+x+' ('+S.arquivos.filter(a=>(!fCli||a.clienteId===fCli)&&pastaArq(a)===x).length+')']),fPasta,'Todas as pastas')}</select></div>${gradeArq(L)}`;
 }
 
 function vCliente(id){
@@ -1618,6 +1620,7 @@ document.addEventListener('click',e=>{
   if(a==='pr-todos'){if(prosp.sel.size)prosp.sel=new Set();else prosp.leads.filter(l=>(!prosp.soTel||l.telefone||l.whatsapp)&&!jaNoCRM(l)).forEach(l=>prosp.sel.add(l.oid));render()}
 });
 document.addEventListener('change',e=>{const t=e.target;
+  if(t.dataset&&t.dataset.eqok){const ev=S.agenda.find(x=>x.id===t.dataset.eqok);if(ev){const ok={...(ev.eqOk||{})};ok[t.dataset.i]=t.checked;salvar('agenda',{...ev,eqOk:ok});const h=t.closest('.pn')&&t.closest('.pn').querySelector('h3 span');if(h){const tot=t.closest('.pn').querySelectorAll('[data-eqok]'),n=[...tot].filter(x=>x.checked).length;h.textContent=n+'/'+tot.length}}}
   if(t.dataset&&t.dataset.pr){t.checked?prosp.sel.add(t.dataset.pr):prosp.sel.delete(t.dataset.pr);render()}
   if(t.id==='prNicho'){prosp.nicho=t.value;render()}
   if(t.id==='prSoTel'){prosp.soTel=t.checked;render()}
@@ -1761,7 +1764,7 @@ function verArq(id){
   const a=S.arquivos.find(x=>x.id===id);if(!a)return;const u=urlArq(a);if(a.tipo==='html')setTimeout(async()=>{const f=$('#pvf');if(!f)return;try{f.srcdoc=await (await fetch(u)).text()}catch(e){f.srcdoc='<p style="font:14px sans-serif;padding:20px">Não foi possível carregar o arquivo.</p>'}},0);
   let body=a.tipo==='foto'?`<img src="${esc(u)}" alt="${esc(a.nome)}">`:a.tipo==='vídeo'?`<video src="${esc(u)}" controls playsinline></video>`:a.tipo==='pdf'?`<iframe src="${esc(u)}" title="${esc(a.nome)}"></iframe>`:(a.tipo==='html'||(a.tipo==='link'&&/^https:\/\//i.test(u)))?`<div class="pvw"><button class="btn g s" data-act="pv-tam" data-t="pc">Computador</button><button class="btn g s" data-act="pv-tam" data-t="cel">Celular</button>${a.tipo==='link'?`<span class="sm mu" style="align-self:center">Se o site não aparecer, ele bloqueia pré-visualização: use “Abrir”.</span>`:''}</div><iframe class="pvf" id="pvf" title="Pré-visualização de ${esc(a.nome)}" sandbox="allow-scripts allow-forms allow-popups"${a.tipo==='link'?` src="${esc(u)}"`:''}></iframe>`:`<div class="empty">${a.tipo==='link'?'Link externo':'Arquivo '+esc((a.tipo||'').toUpperCase())}<br><span class="sm">${esc(a.nome)}</span></div>`;
   const link=a.tipo==='link'?(/^https:\/\//i.test(u)?u:''):u;
-  abrir(`<h2>${esc(a.nome)}</h2><p class="mu sm" style="margin-top:-8px">${esc(cliNome(a.clienteId))}${a.trabalhoId&&trab(a.trabalhoId)?' · '+esc(trab(a.trabalhoId).titulo):''}${a.tamanho?' · '+(a.tamanho/1048576).toFixed(1)+' MB':''} · ${esc(fd(a.criado))}</p><div class="viewer">${body}</div><label class="sm mu" style="display:flex;gap:8px;align-items:center;margin-top:10px">Pasta<select id="arqPasta" data-id="${esc(a.id)}" style="width:auto">${opts(PASTAS.map(x=>[x,x]),pastaArq(a))}</select></label><div class="ft"><button class="btn d" data-act="del-arq" data-id="${esc(a.id)}" style="margin-right:auto">Excluir</button>${link?`<a class="btn g" href="${esc(urlOk(link))}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Abrir em nova aba</a>`:''}<button class="btn" data-act="fechar">Fechar</button></div>`,true);
+  abrir(`<h2>${esc(a.nome)}</h2><p class="mu sm" style="margin-top:-8px">${esc(cliNome(a.clienteId))}${a.trabalhoId&&trab(a.trabalhoId)?' · '+esc(trab(a.trabalhoId).titulo):''}${a.tamanho?' · '+(a.tamanho/1048576).toFixed(1)+' MB':''} · ${esc(fd(a.criado))}</p><div class="viewer">${body}</div><label class="sm mu" style="display:flex;gap:8px;align-items:center;margin-top:10px">Pasta<select id="arqPasta" data-id="${esc(a.id)}" style="width:auto">${opts(PASTAS.map(x=>[x,x]),pastaArq(a))}</select></label><label class="sm mu" style="display:flex;gap:8px;align-items:center;margin-top:8px">Etiquetas<input id="arqTags" data-id="${esc(a.id)}" value="${esc(a.tags||'')}" placeholder="ex.: fachada, drone, equipe, produto" style="flex:1"></label>${(a.tipo==='foto'||a.tipo==='vídeo')&&a.clienteId?`<button class="btn g s" style="margin-top:10px" data-act="arq-post" data-id="${esc(a.id)}">📅 Usar num post</button>`:''}<div class="ft"><button class="btn d" data-act="del-arq" data-id="${esc(a.id)}" style="margin-right:auto">Excluir</button>${link?`<a class="btn g" href="${esc(urlOk(link))}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Abrir em nova aba</a>`:''}<button class="btn" data-act="fechar">Fechar</button></div>`,true);
 }
 function exemplo(){
   const h=new Date(),d=n=>{const x=new Date(h);x.setDate(x.getDate()+n);return dstr(x)};const iso=new Date().toISOString();
@@ -1822,7 +1825,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('submit',e=>{if(e.target.id!=='login'||!sb)return;e.preventDefault();const v=lval();lmsg('Entrando…');sb.auth.signInWithPassword({email:v.email,password:v.senha}).then(({error})=>{if(error)lmsg(error.message==='Invalid login credentials'?'E-mail ou senha incorretos.':error.message,1)})});
 document.addEventListener('visibilitychange',()=>{if(sb&&sbUser&&document.visibilityState==='visible')carregarSupa()});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.fl[data-act]')){verArq(e.target.dataset.id)}});
-document.addEventListener('input',e=>{if(e.target.id==='busca'){busca=e.target.value;render()}});
+document.addEventListener('input',e=>{if(e.target.id==='busca'){busca=e.target.value;render()}if(e.target.id==='fBusArq'){fBusArq=e.target.value;render()}});
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='fEtapa'){fEtapa=t.value;render()}
@@ -1830,6 +1833,7 @@ document.addEventListener('change',e=>{
   if(t.id==='fPag'){fPag=t.value;render()}
   if(t.id==='fTipo'){fTipo=t.value;render()}
   if(t.id==='fPasta'){fPasta=t.value;render()}
+  if(t.id==='arqTags'){const a=S.arquivos.find(x=>x.id===t.dataset.id);if(a){salvar('arquivos',{...a,tags:t.value.trim()});toast('Etiquetas salvas')}}
   if(t.id==='arqPasta'){const a=S.arquivos.find(x=>x.id===t.dataset.id);if(a){salvar('arquivos',{...a,pasta:t.value});toast('Movido para '+t.value)}}
   if(t.id==='etapaCli'){moverCli(t.dataset.id,t.value);toast('Etapa atualizada.')}
   if(t.id==='logoUp'&&t.files[0]&&assets){const f=t.files[0];toast('Enviando logo…');assets.upload(f).then(r=>{salvarConfig(r.supa?{logoPath:r.id,logoId:''}:{logoId:r.id,logoPath:''});toast('Logo atualizado.')},err=>toast(err.message||'Não foi possível enviar o logo.'));t.value=''}
@@ -2149,7 +2153,7 @@ const FORMATOS=[['Feed','Feed'],['Carrossel','Carrossel'],['Reels','Reels'],['St
 const ST_POST=[['ideia','Ideia'],['producao','Em produção'],['aprovacao','Aguardando aprovação'],['ajustar','Ajustar'],['aprovado','Aprovado'],['publicado','Publicado']];
 const cliOpts=()=>S.clientes.map(c=>[c.id,c.nome]).sort((a,b)=>a[1].localeCompare(b[1]));
 F.evento={t:'evento',campos:()=>[['titulo','Título*','text',1,1],['tipo','Tipo','sel',0,0,TIPOS_EV],['clienteId','Cliente','sel',0,0,cliOpts(),'—'],['data','Data*','date',1],['hora','Hora','time'],['duracao','Duração (min)','number'],['local','Local','text',0,1],['obs','Observações','area',0,1]]};
-F.post={t:'post',campos:()=>[['clienteId','Cliente*','sel',1,1,cliOpts(),'Escolha…'],['data','Data de publicação*','date',1],['rede','Rede','sel',0,0,REDES],['formato','Formato','sel',0,0,FORMATOS],['titulo','Tema / título*','text',1,1],['legenda','Legenda','area',0,1],['link','Link da arte ou vídeo (https://…)','text',0,1],['status','Status','sel',0,0,ST_POST],['comentario','Comentário do cliente','area',0,1]]};
+F.post={t:'post',campos:()=>[['clienteId','Cliente*','sel',1,1,cliOpts(),'Escolha…'],['data','Data de publicação*','date',1],['rede','Rede','sel',0,0,REDES],['formato','Formato','sel',0,0,FORMATOS],['titulo','Tema / título*','text',1,1],['legenda','Legenda','area',0,1],['link','Link da arte ou vídeo (https://…)','text',0,1],['status','Status','sel',0,0,ST_POST],['hora','Horário de publicação','time'],['quemPublica','Quem publica','sel',0,0,[['eu','Eu (Criar Araújo)'],['cliente','O próprio cliente']]],['lembrar','Lembrete no dia','sel',0,0,[['sim','Sim, avisar no WhatsApp'],['nao','Não']]],['comentario','Comentário do cliente','area',0,1]]};
 const enviarBase=enviar;
 enviar=function(){const {tipo,novo}=fCtx;
   if(tipo!=='evento'&&tipo!=='post')return enviarBase();
@@ -2198,7 +2202,27 @@ function linkGoogle(e){const ini=(e.data||hoje()).replace(/-/g,'')+'T'+((e.hora|
   const c=e.clienteId&&cli(e.clienteId);
   return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(e.titulo+(c?' – '+c.nome:''))+'&dates='+ini+'/'+fim+'&ctz=America/Sao_Paulo&location='+encodeURIComponent(e.local||'')+'&details='+encodeURIComponent(e.obs||'')}
 function linhaEvento(e,lembrar){const c=e.clienteId&&cli(e.clienteId);
-  return `<div class="li"><div><b>${esc(e.hora||'—')} · ${esc(e.titulo)}</b><div class="sm mu">${esc(lab(TIPOS_EV,e.tipo||'outro'))}${c?' · '+esc(c.nome):''}${e.local?' · '+esc(e.local):''}</div></div><div class="bar">${lembrar&&c?`<button class="btn s" data-act="ev-lembrar" data-id="${esc(e.id)}">Lembrar cliente</button>`:''}<a class="btn g s" href="${esc(linkGoogle(e))}" target="_blank" rel="noopener">Google Agenda</a><button class="btn g s" data-act="ev-edit" data-id="${esc(e.id)}">Editar</button></div></div>`}
+  return `<div class="li"><div><b>${esc(e.hora||'—')} · ${esc(e.titulo)}</b><div class="sm mu">${esc(lab(TIPOS_EV,e.tipo||'outro'))}${c?' · '+esc(c.nome):''}${e.local?' · '+esc(e.local):''}</div></div><div class="bar">${lembrar&&c?`<button class="btn s" data-act="ev-lembrar" data-id="${esc(e.id)}">Lembrar cliente</button>`:''}<a class="btn g s" href="${esc(linkGoogle(e))}" target="_blank" rel="noopener">Google Agenda</a>${e.tipo==='gravacao'?`<button class="btn s" data-act="ev-ficha" data-id="${esc(e.id)}">🎬 Ficha</button>`:''}<button class="btn g s" data-act="ev-edit" data-id="${esc(e.id)}">Editar</button></div></div>`}
+const EQ_PAD='Câmera e baterias carregadas\nCartões de memória vazios\nMicrofone de lapela\nLuz / refletor\nTripé e estabilizador\nDrone (se for externa)\nCarregadores e extensão';
+async function previsao(local,data){try{const cid=String(local||'').split(/[-,–]/).map(x=>x.trim()).filter(Boolean).pop()||'Campinas';
+  const g=await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=pt&country=BR&name='+encodeURIComponent(cid.replace(/\b(SP|RJ|MG|PR|SC|RS)\b/,'').trim()||'Campinas'))).json();const p=(g.results||[])[0]||{latitude:-22.9,longitude:-47.06,name:'Campinas'};
+  const w=await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.latitude}&longitude=${p.longitude}&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_probability_max&hourly=precipitation_probability&timezone=America%2FSao_Paulo&start_date=${data}&end_date=${data}`)).json();
+  if(!w.daily||!w.daily.time||!w.daily.time.length)return {erro:'Previsão disponível só para os próximos 16 dias.'};
+  const c=w.daily.weathercode[0],D={0:'☀️ Céu limpo',1:'🌤️ Poucas nuvens',2:'⛅ Parcialmente nublado',3:'☁️ Nublado',45:'🌫️ Neblina',48:'🌫️ Neblina',51:'🌦️ Garoa',53:'🌦️ Garoa',55:'🌦️ Garoa',61:'🌧️ Chuva fraca',63:'🌧️ Chuva',65:'🌧️ Chuva forte',80:'🌦️ Pancadas',81:'🌧️ Pancadas',82:'⛈️ Pancadas fortes',95:'⛈️ Tempestade',96:'⛈️ Tempestade',99:'⛈️ Tempestade'};
+  return {cidade:p.name,txt:D[c]||'Tempo variável',max:Math.round(w.daily.temperature_2m_max[0]),min:Math.round(w.daily.temperature_2m_min[0]),chuva:w.daily.precipitation_probability_max[0],hor:(w.hourly&&w.hourly.precipitation_probability)||[]}}catch(x){return {erro:'Não consegui buscar a previsão agora.'}}}
+function fichaGravacao(id){const e=S.agenda.find(x=>x.id===id);if(!e)return;const c=e.clienteId&&cli(e.clienteId);
+  const eq=String(e.equipamentos||EQ_PAD).split('\n').map(x=>x.trim()).filter(Boolean),ok=e.eqOk||{};
+  const mapa=e.local?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(e.local):'';
+  const rot=String(e.roteiro||'').trim(),rotLink=/^https:\/\/\S+$/.test(rot)?rot:'';
+  abrir(`<h2>🎬 Ficha de gravação</h2><p class="mu sm" style="margin-top:-8px">${esc(e.titulo)}${c?' · '+esc(c.nome):''}<br>${esc(new Date(e.data+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'}))}${e.hora?' às '+esc(e.hora):''}${e.duracao?' · '+esc(e.duracao)+' min':''}</p>
+   <div class="pn" style="margin-bottom:10px"><h3>📍 Local</h3>${e.local?`<p style="margin:4px 0 8px">${esc(e.local)}</p><a class="btn g s" href="${esc(mapa)}" target="_blank" rel="noopener">Abrir no mapa</a>`:'<p class="sm mu">Sem endereço. Coloque o local em Editar.</p>'}</div>
+   <div class="pn" style="margin-bottom:10px"><h3>🌦️ Previsão do tempo</h3><div id="fgTempo" class="sm mu">Buscando previsão…</div></div>
+   <div class="pn" style="margin-bottom:10px"><h3>🎒 Equipamentos <span class="sm mu" style="font-weight:400">${eq.filter((x,i)=>ok[i]).length}/${eq.length}</span></h3>${eq.map((x,i)=>`<label style="display:flex;gap:8px;align-items:center;padding:4px 0"><input type="checkbox" data-eqok="${esc(e.id)}" data-i="${i}" ${ok[i]?'checked':''} style="width:auto"> ${esc(x)}</label>`).join('')}<p class="sm mu" style="margin-top:6px">A lista vem do campo “Equipamentos” em Editar.</p></div>
+   <div class="pn"><h3>📝 Roteiro</h3>${rotLink?`<a class="btn g s" href="${esc(rotLink)}" target="_blank" rel="noopener">Abrir roteiro</a>`:rot?`<div style="white-space:pre-wrap;font-size:14px">${esc(rot)}</div>`:'<p class="sm mu">Sem roteiro. Cole o texto ou o link em Editar.</p>'}${e.obs?`<p class="sm mu" style="margin-top:8px;white-space:pre-wrap">${esc(e.obs)}</p>`:''}</div>
+   <div class="ft"><button class="btn g" data-act="ev-edit" data-id="${esc(e.id)}">Editar</button><button class="btn" data-act="fechar">Fechar</button></div>`);
+  previsao(e.local,e.data).then(p=>{const el=document.getElementById('fgTempo');if(!el)return;if(p.erro){el.textContent=p.erro;return}
+    let hora='';if(e.hora&&p.hor.length){const hh=+e.hora.slice(0,2);hora=` · chance de chuva às ${e.hora}: ${p.hor[hh]??'—'}%`}
+    el.innerHTML=`<b style="color:var(--ink);font-size:15px">${esc(p.txt)}</b> em ${esc(p.cidade)} · ${p.min}° a ${p.max}° · chuva no dia: ${p.chuva??'—'}%${esc(hora)}${(p.chuva||0)>=60?'<div style="color:var(--bad);margin-top:6px">⚠️ Chance alta de chuva. Se for gravação externa, vale ter um plano B.</div>':''}`})}
 let agVer='prox';
 function vAgenda(){const h=hoje();
   const L=S.agenda.filter(e=>agVer==='prox'?e.data>=h:e.data<h).sort((a,b)=>(a.data+(a.hora||'')).localeCompare(b.data+(b.hora||'')));if(agVer!=='prox')L.reverse();
@@ -2277,11 +2301,13 @@ document.addEventListener('change',e=>{
   if(e.target.id==='pcCli'){pcCli=e.target.value;render()}});
 document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;
   if(a==='novo-ev')form('evento',null,{data:hoje(),tipo:'gravacao',duracao:60});
+  if(a==='ev-ficha')fichaGravacao(id);
   if(a==='ev-edit'){const o=S.agenda.find(x=>x.id===id);if(o)form('evento',o)}
   if(a==='del-evento'){confirmar('Excluir este compromisso?',()=>{remover('agenda',id);fechar()})}
   if(a==='ag-ver'){agVer=agVer==='prox'?'pass':'prox';render()}
   if(a==='ev-lembrar'){const o=S.agenda.find(x=>x.id===id);const c=o&&cli(o.clienteId);if(!c)return;el.disabled=true;
     try{await mandarPartes(c.id,[`Oi ${pNome(c.responsavel||c.nome)}! Passando pra lembrar 😊`,`${lab(TIPOS_EV,o.tipo||'outro')} amanhã${o.hora?' às '+o.hora:''}${o.local?' em '+o.local:''}. Tudo certo por aí?`]);toast('Lembrete enviado.')}catch(err){toast('WhatsApp: '+(err.message||err))}el.disabled=false}
+  if(a==='arq-post'){const f=S.arquivos.find(x=>x.id===id);if(f){fechar();form('post',null,{clienteId:f.clienteId||'',data:hoje(),rede:'Instagram',formato:f.tipo==='vídeo'?'Reels':'Feed',status:'producao',link:urlArq(f),titulo:f.nome.replace(/\.[a-z0-9]+$/i,'')})}}
   if(a==='novo-post')form('post',null,{clienteId:pcCli||'',data:el.dataset.d||hoje(),rede:'Instagram',formato:'Feed',status:'ideia'});
   if(a==='post-edit'){const o=S.posts.find(x=>x.id===id);if(o)form('post',o)}
   if(a==='del-post'){confirmar('Excluir este post?',()=>{remover('posts',id);fechar()})}
@@ -2326,7 +2352,7 @@ const MSG_AG='Oi {nome}! 😊\n\nDeixei agendada nossa {tipo} pra {dia}, {data}{
 function msgAgenda(e){const c=cli(e.clienteId)||{};const d=new Date(e.data+'T12:00');
   const v={nome:pNome(c.responsavel||c.nome),tipo:({gravacao:'gravação',reuniao:'reunião',entrega:'entrega'})[e.tipo]||'conversa',dia:d.toLocaleDateString('pt-BR',{weekday:'long'}),data:d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}),hora:e.hora?' às '+e.hora:'',local:e.local?' em '+e.local:'',titulo:e.titulo||''};
   return String(S.config.msgAgenda||MSG_AG).replace(/\{(\w+)\}/g,(m,k)=>k in v?v[k]:m).split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean)}
-F.evento.campos=(old=>()=>[...old(),['avisar','Avisar o cliente no WhatsApp','sel',0,0,[['sim','Sim, mandar mensagem automática'],['nao','Não']]]])(F.evento.campos);
+F.evento.campos=(old=>()=>[...old(),['equipamentos','Equipamentos para a gravação (um por linha)','area',0,1],['roteiro','Roteiro ou link do roteiro','area',0,1],['avisar','Avisar o cliente no WhatsApp','sel',0,0,[['sim','Sim, mandar mensagem automática'],['nao','Não']]]])(F.evento.campos);
 const enviarRotina=enviar;
 enviar=function(){const {tipo,novo,obj}=fCtx;
   if(tipo!=='evento')return enviarRotina();
