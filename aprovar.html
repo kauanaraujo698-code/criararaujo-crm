@@ -8,26 +8,40 @@ main{max-width:720px;margin:0 auto;padding:18px}h1{font-size:22px;margin:4px 0 2
 .tag.ok{background:#173d2a;color:var(--ok)}.tag.aj{background:#3d1a1a;color:var(--bad)}.tag.ag{background:#3a3313;color:var(--pri)}
 .leg{white-space:pre-wrap;background:#111;border-radius:10px;padding:10px;margin:10px 0}a.lk{color:var(--pri)}
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px 16px;cursor:pointer}
-.ap{background:var(--pri);color:#111}.aj2{background:#2a2a2e;color:var(--ink)}textarea{width:100%;min-height:70px;background:#111;color:var(--ink);border:1px solid var(--ln);border-radius:10px;padding:10px;font:inherit;margin-top:8px}
+.ap{background:var(--pri);color:#111}.aj2{background:#2a2a2e;color:var(--ink)}.med{margin:10px 0;border-radius:12px;overflow:hidden;background:#000}.med video,.med img{display:block;width:100%;max-height:70vh;object-fit:contain;background:#000}.med iframe{display:block;width:100%;aspect-ratio:9/16;max-height:70vh;border:0}
+.th{margin:10px 0;display:grid;gap:6px}.cm{background:#111;border-radius:10px;padding:8px 10px;font-size:14px}.cm small{color:var(--mu);display:block;font-size:12px}.cm.eu{border-left:3px solid var(--pri)}
+.ts{background:#26262a;color:var(--pri);border-radius:6px;padding:1px 6px;font-weight:700;cursor:pointer;border:0;font:inherit;font-size:13px}.mk{background:#26262a;color:var(--ink);font-weight:600;padding:7px 12px;font-size:13px}
+textarea{width:100%;min-height:70px;background:#111;color:var(--ink);border:1px solid var(--ln);border-radius:10px;padding:10px;font:inherit;margin-top:8px}
 </style></head><body><header><img src="logo.png" alt="Criar Araújo"></header><main id="m"><p class="mu">Carregando…</p></main>
 <script>
 const URL_F='https://aacqnlqoodsqnoitoesn.supabase.co/functions/v1/aprovacao',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhY3FubHFvb2RzcW5vaXRvZXNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5ODM4NzgsImV4cCI6MjExMjU1OTg3OH0.gthGZWKdTd0tjx5En-yef7HTh1uLk9O57ouAtwU3I2A',t=new URLSearchParams(location.search).get('t')||'';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const okUrl=u=>/^https:\/\//i.test(String(u||''))?u:'';
+function midia(u,id){if(!u)return '';
+  if(/\.(mp4|mov|webm|m4v)(\?|#|$)/i.test(u)||/\/storage\/v1\/object\/.*\.(mp4|mov|webm)/i.test(u))return `<div class="med"><video id="v_${esc(id)}" src="${esc(u)}" controls playsinline preload="metadata"></video></div><button type="button" class="mk" data-mk="${esc(id)}">⏱ Comentar neste momento do vídeo</button>`;
+  if(/\.(jpe?g|png|webp|gif)(\?|#|$)/i.test(u))return `<div class="med"><img src="${esc(u)}" alt="Arte para aprovação" loading="lazy"></div>`;
+  let m=u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]{10,})/);if(m)return `<div class="med"><iframe src="https://drive.google.com/file/d/${m[1]}/preview" allow="autoplay" loading="lazy"></iframe></div>`;
+  m=u.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([\w-]{6,})/);if(m)return `<div class="med"><iframe src="https://www.youtube.com/embed/${m[1]}" allowfullscreen loading="lazy"></iframe></div>`;
+  return '';}
+const mmss=s=>{s=Math.floor(s||0);return String(Math.floor(s/60))+':'+String(s%60).padStart(2,'0')};
+const linkTempo=(t,id)=>esc(t).replace(/\[(\d{1,2}):(\d{2})\]/g,(x,a,b)=>`<button type="button" class="ts" data-ir="${esc(id)}" data-s="${+a*60+ +b}">${a}:${b}</button>`);
 const fd=d=>d?new Date(d+'T12:00').toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'}):'';
 async function api(b){const r=await fetch(URL_F,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+KEY},body:JSON.stringify({t,...b})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Erro');return j}
 const TAG={aprovacao:['ag','Aguardando sua aprovação'],ajustar:['aj','Ajuste pedido'],aprovado:['ok','Aprovado']};
 async function carregar(){const m=document.getElementById('m');
   try{const d=await api({acao:'listar'});
-    m.innerHTML=`<h1>Olá, ${esc(d.cliente)}! 👋</h1><p class="mu">Confira os posts abaixo. Aprove ou peça ajuste com um comentário.</p>`+(d.posts.length?d.posts.map(p=>{const tg=TAG[p.status]||['','—'];const lk=okUrl(p.link);
+    m.innerHTML=`<h1>Olá, ${esc(d.cliente)}! 👋</h1><p class="mu">Confira os posts abaixo. Aprove, peça ajuste ou deixe um comentário. Nos vídeos, dá para marcar o momento exato do comentário.</p>`+(d.posts.length?d.posts.map(p=>{const tg=TAG[p.status]||['','—'];const lk=okUrl(p.link);
       return `<div class="card"><span class="tag ${tg[0]}">${tg[1]}</span><span class="tag">${esc(p.rede||'')} · ${esc(p.formato||'')}</span><span class="tag">${esc(fd(p.data))}</span>
-      <h3 style="margin:10px 0 4px">${esc(p.titulo)}</h3>${lk?`<a class="lk" href="${esc(lk)}" target="_blank" rel="noopener">Ver arte / vídeo ↗</a>`:''}${p.legenda?`<div class="leg">${esc(p.legenda)}</div>`:''}
-      ${p.comentario?`<p class="mu">Seu comentário: “${esc(p.comentario)}”</p>`:''}
-      <textarea id="c_${esc(p.id)}" placeholder="Comentário (opcional para aprovar, obrigatório para ajuste)"></textarea>
-      <div class="bar"><button class="ap" data-a="aprovar" data-id="${esc(p.id)}">✅ Aprovar</button><button class="aj2" data-a="ajustar" data-id="${esc(p.id)}">✏️ Pedir ajuste</button></div></div>`}).join(''):'<div class="card">Nenhum post aguardando aprovação no momento. 🙌</div>');
+      <h3 style="margin:10px 0 4px">${esc(p.titulo)}</h3>${midia(lk,p.id)}${lk?`<a class="lk" style="display:inline-block;margin-top:8px" href="${esc(lk)}" target="_blank" rel="noopener">Abrir em outra aba ↗</a>`:''}${p.legenda?`<div class="leg">${esc(p.legenda)}</div>`:''}
+      ${(p.comentarios||[]).length?`<div class="th">${p.comentarios.map(c=>`<div class="cm${c.de==='eu'?' eu':''}"><small>${c.de==='eu'?'Criar Araújo':'Você'} · ${esc(c.em?new Date(c.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'')}</small>${linkTempo(c.texto,p.id)}</div>`).join('')}</div>`:''}
+      <textarea id="c_${esc(p.id)}" placeholder="Comentário (opcional para aprovar, obrigatório para ajuste). No vídeo, use o botão ⏱ para marcar o momento."></textarea>
+      <div class="bar"><button class="ap" data-a="aprovar" data-id="${esc(p.id)}">✅ Aprovar</button><button class="aj2" data-a="ajustar" data-id="${esc(p.id)}">✏️ Pedir ajuste</button><button class="aj2" data-a="comentar" data-id="${esc(p.id)}">💬 Só comentar</button></div></div>`}).join(''):'<div class="card">Nenhum post aguardando aprovação no momento. 🙌</div>');
   }catch(e){m.innerHTML=`<div class="card">${esc(e.message)}</div>`}}
+document.addEventListener('click',e=>{const k=e.target.closest('[data-mk]');if(k){const v=document.getElementById('v_'+k.dataset.mk),ta=document.getElementById('c_'+k.dataset.mk);if(v&&ta){v.pause();ta.value=(ta.value?ta.value.replace(/\s*$/,'\n'):'')+'['+mmss(v.currentTime)+'] ';ta.focus();}return}
+  const j=e.target.closest('[data-ir]');if(j){const v=document.getElementById('v_'+j.dataset.ir);if(v){v.currentTime=+j.dataset.s;v.play().catch(()=>{});v.scrollIntoView({behavior:'smooth',block:'center'})}}});
 document.addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b)return;const c=document.getElementById('c_'+b.dataset.id).value.trim();
   if(b.dataset.a==='ajustar'&&!c){alert('Escreva o que precisa ajustar.');return}
+  if(b.dataset.a==='comentar'&&!c){alert('Escreva o comentário.');return}
   b.disabled=true;b.textContent='Enviando…';try{await api({acao:b.dataset.a,id:b.dataset.id,comentario:c});await carregar()}catch(err){alert(err.message);b.disabled=false}});
 if(t)carregar();else document.getElementById('m').innerHTML='<div class="card">Link inválido.</div>';
 </script></body></html>

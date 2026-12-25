@@ -224,6 +224,15 @@ async function rotina() {
     }
     if (mud) await gravar("agenda", ag.id, e);
   }
+  // aviso no WhatsApp quando o backup semanal do CRM (feito pela função avisos) terminar
+  try {
+    const bk = (await ler("push_estado", "&id=eq.backup"))[0]?.data || {}, est = (await ler("site_estado", "&id=eq.backup"))[0]?.data || {};
+    if (bk.ultimo && bk.ultimo !== est.avisado) {
+      if (est.avisado) { const dr = bk.drive || {}, n = (bk.lista || []).slice(-1)[0]?.registros;
+        await avisarDono(`🗂️ *Backup semanal do CRM feito*${n ? "\n" + n + " registros salvos." : ""}` + (dr.url && !dr.erro && String(dr.em || "") >= String(bk.ultimo).slice(0, 10) ? `\n📁 Cópia no seu Google Drive: ${dr.url}` : dr.erro ? `\n⚠️ A cópia no Google Drive falhou (${dr.erro}). O backup ficou salvo no servidor.` : "")); }
+      await gravar("site_estado", "backup", { avisado: bk.ultimo }); log.push("backup avisado");
+    }
+  } catch (e) { console.error("aviso backup", (e as Error).message); }
   return { ok: true, log };
 }
 const ips = new Map<string, number[]>();

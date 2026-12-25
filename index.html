@@ -3,6 +3,7 @@
 <head>
 <meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
+<script>try{if(localStorage.getItem("crm-tema")==="claro")document.documentElement.dataset.tema="claro"}catch(e){}</script>
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self' https:">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Criar Araújo CRM</title>
@@ -104,6 +105,7 @@ main{padding:22px clamp(14px,2.4vw,32px) 60px;max-width:1400px;width:100%}
 <header class="top">
   <h1><img id="logoImg" src="logo.png" alt="Criar Araújo"></h1>
   <span class="modo" id="modo">Carregando…</span>
+  <button class="sino tema-bt" data-act="tema" aria-label="Alternar tema claro/escuro" title="Tema claro/escuro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
   <button class="sino" id="ntSino" data-act="nt-abrir" aria-label="Notificações" title="Notificações"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><i id="ntBadge" hidden></i></button>
   <button class="mnovo" data-act="m-novo">+ Novo</button>
   <div class="qa">
@@ -353,6 +355,9 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 #waFu .wafuc{margin:0}
 /* ===== Tema profissional Criar Araújo ===== */
 :root{--bg:#0b0b0c;--pn:#121213;--zn:#18181a;--ln:#232326;--ink:#ededeb;--mu:#8b8b86;--pri:#ffdd5e;--strip:#0b0b0c;--ok:#34c77b;--bad:#f25555;--wa:#e8b33a}
+:root[data-tema="claro"]{color-scheme:light;--bg:#f4f3ef;--pn:#ffffff;--zn:#efede7;--ln:#dedbd3;--ink:#1b1b1d;--mu:#6c6a64;--pri:#f5c518;--strip:#0b0b0c;--ok:#1f9d5c;--bad:#d93b3b;--wa:#c98a12}
+:root[data-tema="claro"] .bnav{background:#fff}:root[data-tema="claro"] .wafu{background:#fff;border-color:var(--ln)}:root[data-tema="claro"] a{color:inherit}:root[data-tema="claro"] .top{background:#0b0b0c!important;border-bottom-color:var(--pri)}:root[data-tema="claro"] .top .modo{color:#a19e96}:root[data-tema="claro"] .top button:not(.mnovo){background:#16161a!important;color:#f3f1ec!important;border-color:#2b2b31!important}:root[data-tema="claro"] .li{border-bottom-color:var(--ln)!important}
+.tema-bt svg{width:20px;height:20px}
 body{background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif;font-feature-settings:"cv11","ss01","tnum";-webkit-font-smoothing:antialiased}
 h1,h2,h3{font-family:Inter,system-ui,sans-serif}
 /* topo */
@@ -1701,6 +1706,7 @@ function vSite(){
    <div class="ft" style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button class="btn g" data-act="site-padrao">Voltar ao texto padrão</button><button class="btn" data-act="site-salvar">Salvar assistente</button></div>
   </div>`}
 document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
+  if(a==='tema'){const c=document.documentElement.dataset.tema==='claro'?'':'claro';if(c)document.documentElement.dataset.tema=c;else delete document.documentElement.dataset.tema;try{localStorage.setItem('crm-tema',c||'escuro')}catch(x){}toast(c?'Tema claro ativado':'Tema escuro ativado')}
   if(a==='site-atualizar'){SITE.ok=false;siteCarregar()}
   if(a==='site-padrao'){const t=document.getElementById('siteSobre');if(t)t.value=SITE_SOBRE_PAD;const l=document.getElementById('siteMsgLead');if(l)l.value=SITE_MSG_LEAD;const g=document.getElementById('siteMsgAg');if(g)g.value=SITE_MSG_AG;const f=document.getElementById('siteMsgFU');if(f)f.value=SITE_MSG_FU;toast('Texto padrão colocado. Clique em Salvar para aplicar.')}
   if(a==='site-salvar'){const v=id=>(document.getElementById(id)||{}).value||'';const ck=id=>!!(document.getElementById(id)||{}).checked;

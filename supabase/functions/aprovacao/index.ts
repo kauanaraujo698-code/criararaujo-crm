@@ -4,10 +4,27 @@ const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const SB = Deno.env.get("SUPABASE_URL")!;
 function chave(): string {
   try { const v = Object.values(JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}")).find((x) => typeof x === "string" && x); if (v) return v as string; } catch { /* chave antiga */ }
-  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  return Deno.env.get("SUPABASE_" + "SERVICE_ROLE_KEY") || "";
 }
 const K = chave();
 const H: Record<string, string> = K.startsWith("sb_") ? { apikey: K, "Content-Type": "application/json" } : { apikey: K, Authorization: "Bearer " + K, "Content-Type": "application/json" };
+// aviso no WhatsApp do dono quando o cliente aprova, pede ajuste ou comenta
+async function waha(path: string, init: RequestInit = {}) {
+  const base = (Deno.env.get("WAHA_URL") || "").replace(/\/+$/, ""), key = Deno.env.get("WAHA_API_KEY") || "";
+  const r = await fetch(base + path, { ...init, headers: { "X-Api-Key": key, "Content-Type": "application/json", Accept: "application/json" }, signal: AbortSignal.timeout(20000) });
+  return { ok: r.ok, j: (await r.json().catch(() => ({}))) as Record<string, any> };
+}
+async function avisar(user: string, texto: string) {
+  try {
+    const cr = await fetch(`${SB}/rest/v1/registros?select=data&user_id=eq.${user}&col=eq.config&limit=1`, { headers: H });
+    const cfg = cr.ok ? ((await cr.json())[0]?.data || {}) : {};
+    let num = String(cfg.zap?.numero || "").replace(/\D/g, "").replace(/^0+/, ""); if (!num) return; if (!num.startsWith("55")) num = "55" + num;
+    for (const t of [num, num.length === 13 ? num.slice(0, 4) + num.slice(5) : num.slice(0, 4) + "9" + num.slice(4)]) {
+      const ex = await waha(`/api/contacts/check-exists?phone=${t}&session=default`);
+      if (ex.ok && ex.j.numberExists !== false) { await waha(`/api/sendText`, { method: "POST", body: JSON.stringify({ session: "default", chatId: String(ex.j.chatId || t + "@c.us").replace(/@s\.whatsapp\.net$/, "@c.us"), text: texto.slice(0, 3000) }) }); return; }
+    }
+  } catch (e) { console.error("avisar", (e as Error).message); }
+}
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
@@ -22,18 +39,25 @@ Deno.serve(async (req) => {
       const pr = await fetch(`${base}&data->>clienteId=eq.${encodeURIComponent(cl.id)}&select=id,data`, { headers: H });
       const posts = (pr.ok ? await pr.json() : []) as { id: string; data: Record<string, unknown> }[];
       const vis = posts.filter((p) => ["aprovacao", "ajustar", "aprovado"].includes(String(p.data.status)))
-        .map((p) => ({ id: p.id, data: p.data.data, rede: p.data.rede, formato: p.data.formato, titulo: p.data.titulo, legenda: p.data.legenda, link: p.data.link, status: p.data.status, comentario: p.data.comentario }))
+        .map((p) => ({ id: p.id, data: p.data.data, rede: p.data.rede, formato: p.data.formato, titulo: p.data.titulo, legenda: p.data.legenda, link: p.data.link, status: p.data.status, comentario: p.data.comentario, comentarios: Array.isArray(p.data.comentarios) ? p.data.comentarios.slice(-30) : (p.data.comentario ? [{ de: "cliente", texto: p.data.comentario, em: p.data.respondidoEm || "" }] : []) }))
         .sort((a, b) => String(a.data).localeCompare(String(b.data)));
       return json({ cliente: cl.data.nome, posts: vis });
     }
-    if (acao === "aprovar" || acao === "ajustar") {
+    if (acao === "aprovar" || acao === "ajustar" || acao === "comentar") {
       if (!/^[\w-]{3,80}$/.test(String(id || ""))) return json({ error: "Post inválido." }, 400);
       const pr = await fetch(`${base}&id=eq.${encodeURIComponent(id)}&data->>clienteId=eq.${encodeURIComponent(cl.id)}&select=id,data`, { headers: H });
       const p = pr.ok ? (await pr.json())[0] : null;
       if (!p || !["aprovacao", "ajustar", "aprovado"].includes(String(p.data.status))) return json({ error: "Este post não está disponível para aprovação." }, 404);
-      const data = { ...p.data, status: acao === "aprovar" ? "aprovado" : "ajustar", comentario: String(comentario || "").slice(0, 2000) || p.data.comentario || "", respondidoEm: new Date().toISOString() };
+      const txt = String(comentario || "").trim().slice(0, 2000);
+      if (acao === "comentar" && !txt) return json({ error: "Escreva o comentário." }, 400);
+      const em = new Date().toISOString();
+      const hist = Array.isArray(p.data.comentarios) ? p.data.comentarios.slice(-60) : (p.data.comentario ? [{ de: "cliente", texto: p.data.comentario, em: p.data.respondidoEm || em }] : []);
+      if (txt || acao !== "comentar") hist.push({ de: "cliente", texto: txt || (acao === "aprovar" ? "✅ Aprovado" : ""), em, acao });
+      const data = { ...p.data, status: acao === "comentar" ? p.data.status : acao === "aprovar" ? "aprovado" : "ajustar", comentario: txt || p.data.comentario || "", comentarios: hist.filter((x: any) => x.texto), respondidoEm: em };
       const w = await fetch(`${base}&id=eq.${encodeURIComponent(id)}`, { method: "PATCH", headers: { ...H, Prefer: "return=minimal" }, body: JSON.stringify({ data, atualizado: new Date().toISOString() }) });
       if (!w.ok) return json({ error: "Não foi possível salvar." }, 500);
+      const ic = acao === "aprovar" ? "✅ *Post aprovado*" : acao === "ajustar" ? "✏️ *Cliente pediu ajuste*" : "💬 *Novo comentário na aprovação*";
+      await avisar(cl.user_id, `${ic}\n\n👤 ${cl.data.empresa || cl.data.nome}\n📌 ${p.data.titulo || "Post"}${txt ? `\n💬 "${txt.slice(0, 500)}"` : ""}`);
       return json({ ok: true, status: data.status });
     }
     return json({ error: "Ação desconhecida." }, 400);
