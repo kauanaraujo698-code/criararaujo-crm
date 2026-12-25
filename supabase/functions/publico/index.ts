@@ -29,6 +29,7 @@ async function gravar(user: string, col: string, id: string, data: unknown) {
   const r = await fetch(`${SB}/rest/v1/registros?on_conflict=user_id,col,id`, { method: "POST", headers: { ...H, Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ user_id: user, col, id, data, atualizado: new Date().toISOString() }) });
   if (!r.ok) throw new Error("Falha ao salvar");
 }
+import { portalAuth } from "./portal.ts";
 const icsTxt = (s: unknown) => String(s ?? "").replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -64,6 +65,7 @@ Deno.serve(async (req) => {
     }
     // ---------- Briefing ----------
     const corpo = await req.json();
+    if (String(corpo.acao || "").startsWith("portal") && ["portalLogin", "portalDefinirSenha", "portalTrocarSenha"].includes(corpo.acao)) return await portalAuth(corpo, req, { SB, q1, gravar, json });
     const t = String(corpo.t || "");
     if (!/^[a-f0-9]{36}$/.test(t)) return json({ error: "Link inválido." }, 400);
     // ---------- Proposta comercial (ver, aceitar com aceite eletrônico, recusar) ----------
@@ -167,7 +169,19 @@ Deno.serve(async (req) => {
       const rc = await fetch(`${SB}/rest/v1/registros?select=id,data&user_id=eq.${c.user_id}&col=eq.contratos&data->>clienteId=eq.${c.id}`, { headers: H });
       const contratos = ((rc.ok ? await rc.json() : []) as { id: string; data: Record<string, any> }[]).filter((x) => x.data.status !== "cancelado").map((x) => ({ id: x.id, titulo: x.data.titulo || (x.data.modelo ? "Contrato – " + x.data.modelo : "Contrato"), status: x.data.status || "", em: x.data.criado || "" }));
       const onb = c.data.onb && Array.isArray(c.data.onb.itens) ? c.data.onb.itens.map((x: any) => ({ t: x.t, ok: !!x.ok })) : [];
-      return json({ recibos, contratos, onb, cliente: c.data.nome, trabalhos, pagamentos, pagos, posts, arquivos, aprovar: c.data.aprovToken || "", briefing: c.data.briefToken || "", aval: c.data.avalToken || "", pix: e.pix ? { chave: e.pix, nome: e.pixNome || e.razao || "Criar Araujo", cidade: e.pixCidade || "Campinas" } : null, contato: e.tel || "" });
+      const pagosAll = de("pagamentos").filter((x: any) => x.status === "pago");
+      const ymd = (x: any) => String(x.pagoEm || x.vencimento || "").slice(0, 10);
+      const mesAtual = hj.slice(0, 7);
+      const porMesMap: Record<string, number> = {};
+      for (const x of pagosAll as any[]) { const m = ymd(x).slice(0, 7); if (m) porMesMap[m] = (porMesMap[m] || 0) + (+x.valor || 0); }
+      const porMes = Object.entries(porMesMap).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 12).map(([mes, total]) => ({ mes, total }));
+      const TR = de("trabalhos") as any[];
+      const porProjeto = TR.map((x) => { const P = de("pagamentos").filter((p: any) => p.trabalhoId === x.id) as any[]; const pago = P.filter((p) => p.status === "pago").reduce((s, p) => s + (+p.valor || 0), 0), aberto = P.filter((p) => p.status !== "pago").reduce((s, p) => s + (+p.valor || 0), 0); return { titulo: x.titulo || "Trabalho", valor: +x.valor || 0, pago, aberto, concluido: x.status === "concluido" }; }).filter((x) => x.valor || x.pago || x.aberto);
+      const semProj = (pagosAll as any[]).filter((p) => !p.trabalhoId || !TR.some((x) => x.id === p.trabalhoId)).reduce((s, p) => s + (+p.valor || 0), 0);
+      if (semProj) porProjeto.push({ titulo: "Mensalidades e outros", valor: 0, pago: semProj, aberto: 0, concluido: false });
+      const financeiro = { pagoMes: porMesMap[mesAtual] || 0, mesAtual, porMes, porProjeto, totalPago: (pagosAll as any[]).reduce((s, p) => s + (+p.valor || 0), 0), totalAberto: (de("pagamentos") as any[]).filter((p) => p.status !== "pago").reduce((s, p) => s + (+p.valor || 0), 0) };
+      const temLogin = !!c.data.portalSenha;
+      return json({ financeiro, temLogin, login: c.data.portalLogin || "", recibos, contratos, onb, cliente: c.data.nome, trabalhos, pagamentos, pagos, posts, arquivos, aprovar: c.data.aprovToken || "", briefing: c.data.briefToken || "", aval: c.data.avalToken || "", pix: e.pix ? { chave: e.pix, nome: e.pixNome || e.razao || "Criar Araujo", cidade: e.pixCidade || "Campinas" } : null, contato: e.tel || "" });
     }
     // ---------- Avaliação ----------
     if (corpo.acao === "aval" || corpo.acao === "avaliar") {
