@@ -76,7 +76,48 @@ async function avisarDono(texto: string) {
 // ---------- tempo (horário de Brasília) ----------
 function agoraBR() {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short", hour12: false }).formatToParts(new Date()).map((x) => [x.type, x.value]));
-  return { dia: `${p.year}-${p.month}-${p.day}`, hm: `${p.hour === "24" ? "00" : p.hour}:${p.minute}`, util: !["Sat", "Sun"].includes(p.weekday) };
+  return { dia: `${p.year}-${p.month}-${p.day}`, hm: `${p.hour === "24" ? "00" : p.hour}:${p.minute}`, util: !["Sat", "Sun"].includes(p.weekday) && !feriado(`${p.year}-${p.month}-${p.day}`) };
+}
+// feriados nacionais (e vésperas de Natal/Ano Novo): não prospecta, não faz follow-up e não oferece horário
+const FERIADOS = new Set(["01-01", "04-21", "05-01", "09-07", "10-12", "11-02", "11-15", "11-20", "12-24", "12-25", "12-31"]);
+const feriado = (dia: string) => FERIADOS.has(String(dia).slice(5, 10));
+const DSL = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+const hTxt = (s: string) => { const [h, m] = s.split(":"); return `${Number(h)}h${m === "00" ? "" : m}`; };
+// "2026-12-29T14:00" -> "hoje às 14h" / "amanhã às 10h" / "segunda (29/12) às 14h"
+function slotTxt(k: string) {
+  const [ds, s] = k.split("T"); const { dia } = agoraBR();
+  const dif = Math.round((Date.parse(ds + "T12:00:00Z") - Date.parse(dia + "T12:00:00Z")) / 864e5);
+  const wd = new Date(ds + "T12:00:00Z").getUTCDay();
+  return `${dif === 0 ? "hoje" : dif === 1 ? "amanhã" : `${DSL[wd]} (${ds.slice(8, 10)}/${ds.slice(5, 7)})`} às ${hTxt(s)}`;
+}
+// troca códigos de horário que escaparam da IA ([2026-12-29T14:00] …) pelo texto bonito
+const limparSlots = (t: string) => String(t || "").replace(/\[?(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})\]?(\s+(dom|seg|ter|qua|qui|sex|s[áa]b)\w*\.?\s+\d{2}\/\d{2}\s+[àa]s\s+\d{2}:\d{2})?/g, (_m, k) => slotTxt(k));
+// quebra resposta grande em no máximo 3 balões: abertura, conteúdo (listas em linhas próprias) e a pergunta final
+function quebrar(partes: string[]): string[] {
+  const LI = /^([1-9]\uFE0F?\u20E3|[1-9][).]|•|-)\s*/;
+  const frases = (x: string) => (x.match(/[^.!?]+[.!?]+(\s|$)|[^.!?]+$/g) || [x]).map((y) => y.trim()).filter(Boolean);
+  const un: string[] = [];
+  for (const p of partes.map(limparSlots)) {
+    const t = p.replace(/\s*(?=(?:[1-9]\uFE0F?\u20E3|\b[1-9][).]\s|•\s|-\s(?=[A-ZÁÉÍÓÚ])))/g, "\n").split(/\n+/).map((x) => x.trim()).filter(Boolean);
+    for (const x of t) {
+      if (LI.test(x)) { const f = frases(x); un.push(f[0]); un.push(...f.slice(1)); continue; } // item da lista = 1ª frase; o resto volta a ser texto
+      if (x.length <= 170) un.push(x); else un.push(...frases(x));
+    }
+  }
+  if (!un.length) return [];
+  const iL = un.findIndex((x) => LI.test(x));
+  if (iL >= 0) { // com lista: abertura | itens (um por linha) | fechamento/pergunta
+    let jL = un.length - 1; while (!LI.test(un[jL])) jL--;
+    return [un.slice(0, iL).join(" "), un.slice(iL, jL + 1).join("\n"), un.slice(jL + 1).join(" ")].filter(Boolean);
+  }
+  if (un.length <= 3 && un.every((x) => x.length <= 260)) return un;
+  let fim = ""; // a pergunta final fica sozinha no último balão
+  while (un.length > 1 && (/\?\s*$/.test(un[un.length - 1]) || (fim && fim.length < 90 && (un[un.length - 1] + " " + fim).length < 160)) && (un[un.length - 1] + " " + fim).length < 220) fim = (un.pop() + " " + fim).trim();
+  const out: string[] = []; let cur = ""; const limite = fim ? 2 : 3;
+  const total = un.join(" ").length, alvo = total / limite;
+  for (const x of un) { if (cur && out.length < limite - 1 && cur.length + x.length > Math.max(120, alvo)) { out.push(cur); cur = x; } else cur = cur ? cur + " " + x : x; }
+  if (cur) out.push(cur); if (fim) out.push(fim);
+  return out.slice(0, 3);
 }
 const DS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 function janelaAgente(cfg: Record<string, any>) {
@@ -89,12 +130,11 @@ function horariosLivres(cfg: Record<string, any>, agenda: Row[]) {
   const ocup = new Set(agenda.map((e) => `${e.data.data}T${e.data.hora || ""}`));
   const { dia, hm } = agoraBR(); const out: { k: string; txt: string }[] = [];
   for (let i = 0; out.length < 8 && i < 10; i++) {
-    const d = new Date(dia + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + i); const wd = d.getUTCDay(); if (wd === 0 || wd === 6) continue;
-    const ds = d.toISOString().slice(0, 10);
+    const d = new Date(dia + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + i); const wd = d.getUTCDay(); const ds = d.toISOString().slice(0, 10); if (wd === 0 || wd === 6 || feriado(ds)) continue;
     for (const s of slots) {
       if (i === 0 && s <= String(Number(hm.slice(0, 2)) + 2).padStart(2, "0") + hm.slice(2)) continue;
       if (ocup.has(`${ds}T${s}`)) continue;
-      out.push({ k: `${ds}T${s}`, txt: `${DS[wd]} ${ds.slice(8, 10)}/${ds.slice(5, 7)} às ${s}` });
+      out.push({ k: `${ds}T${s}`, txt: slotTxt(`${ds}T${s}`) });
     }
   }
   return out.slice(0, 8);
@@ -150,7 +190,7 @@ PROIBIDO (soa robô): "Entendo", "Entendi, sem problema(s)", "Compreendo", "Pode
 COERÊNCIA: responda PRIMEIRO exatamente o que o lead acabou de dizer ou perguntar, com sentido; não mude de assunto nem jogue uma ideia solta. Se ele cumprimentou ("bom dia", "oi, tudo bem?"), responda o cumprimento antes ("Bom dia! Tudo ótimo, e aí?"). Não chame a empresa pelo nome como se fosse uma pessoa ("Oi Janaína Store"). Se ele respondeu uma pergunta rápida nossa (uma nota de 0 a 10, "vídeo ou anúncio", "cliente novo ou cliente voltar", "depois do Natal"), comente a resposta dele com interesse genuíno e avance A PARTIR dela (ex.: nota baixa → "faz sentido, a maioria tá assim"; escolheu vídeo → explique a ideia em 1–2 frases e ofereça mostrar). Se a pessoa disse o nome dela, use o nome de vez em quando.
 BONS EXEMPLOS (só o tom, não copie): "Ah, massa! E hoje os clientes chegam mais pelo Insta ou pelo boca a boca?" / "Faz sentido. Tem barbearia aqui no Centro bombando com vídeo de antes e depois, dá pra fazer algo nessa linha pra vocês" / "Fechado! Te chamo amanhã às 10h então 👊" / "Tranquilo, sem pressa. Ele costuma estar aí que horas?"
 CONDUÇÃO: 1) reaja ao que a pessoa disse; 2) faça uma pergunta para entender a situação (como os clientes chegam, o que já tentou, o que quer melhorar); 3) quando houver abertura, proponha a conversa com o ${quem} oferecendo 2 horários da lista. Não passe preço: diga que depende do que ela precisa e que na conversa ele monta algo sob medida.
-HORÁRIOS LIVRES (use só estes, com o texto exato): ${livres.map((l) => `[${l.k}] ${l.txt}`).join("; ") || "nenhum — peça o melhor dia e horário da pessoa e use acao humano"}.
+HORÁRIOS LIVRES (escreva para o lead só o texto depois do código, ex.: "amanhã às 10h"; NUNCA escreva o código entre colchetes): ${livres.map((l) => `[${l.k}] ${l.txt}`).join("; ") || "nenhum — peça o melhor dia e horário da pessoa e use acao humano"}.
 RESPOSTA AUTOMÁTICA: se a última mensagem do lead for claramente automática (boas-vindas de robô, menu, cardápio, link de pedidos, "em breve retornaremos", horário de funcionamento), NÃO trate como interesse e não repita a apresentação: responda uma mensagem curta e simpática pedindo para falar com o dono ou com quem cuida do marketing/Instagram. Se já pediu isso antes e veio outra automática, use acao "humano" com partes vazias.
 PERMISSÃO PARA MANDAR: se perguntamos "posso te mandar?" e o lead respondeu algo como "pode", "manda", "pode mandar", "chama lá", "pode falar", "sim", "claro", "ok", "manda aí", isso é um SIM: mande AGORA, nesta resposta, 2 ou 3 ideias curtas e práticas para o ramo dele (sem inventar números nem detalhes do perfil) e termine propondo uma conversa rápida. NUNCA peça e-mail ou outro WhatsApp — a conversa já está acontecendo no WhatsApp.
 RECEPÇÃO / RESPONSÁVEL AUSENTE: muitas vezes quem responde é atendente ou funcionário. Se disserem que o dono/responsável não está, não pode atender, está ocupado, só vem mais tarde, ou que "vão passar o recado", NÃO aceite passivamente e NÃO encerre: agradeça e peça UMA destas coisas: o melhor horário/dia para falar com ele OU o número/WhatsApp direto dele (e o nome dele, se ainda não souber). Se a pessoa passar um número, agradeça e diga que vai chamar por lá (acao "humano", resumo com o número e o nome). Se passar um horário, confirme que volta a chamar nesse horário (acao "humano", resumo com o horário). Se ela mesma for a responsável, siga a condução normal.
@@ -293,7 +333,7 @@ async function responder(cfg: Record<string, any>, emp: Record<string, any>, cha
     }
   }
 
-  const partes = (Array.isArray(res.partes) ? res.partes : [res.partes]).map((x: unknown) => humanizar(String(x || "").trim())).filter(Boolean).slice(0, 3);
+  const partes = quebrar((Array.isArray(res.partes) ? res.partes : [res.partes]).map((x: unknown) => humanizar(String(x || "").trim())).filter(Boolean));
   { const hojeBR = agoraBR().dia; const falamosHoje = ms.some((m: Record<string, any>) => m.de === "eu" && new Date(m.em).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }) === hojeBR);
     if (partes.length && !falamosHoje && !temSaudacao(partes[0])) { if (partes.length < 3) partes.unshift(saudacao(true)); else partes[0] = saudacao(true) + " " + partes[0]; } }
   let acao = ["continuar", "agendar", "humano", "encerrar", "indicou", "ano"].includes(res.acao) ? res.acao : "continuar";
@@ -387,7 +427,7 @@ async function gerarFU(cfg: Record<string, any>, emp: Record<string, any>, chat:
     ][n] as unknown as string[][];
     const livR = mR.filter((m) => !m.some((x) => nossas.some((o) => parecida(x, o))));
     const escR = (livR.length ? livR : mR)[Math.floor(Math.random() * (livR.length || mR.length))];
-    return { partes: Math.random() < 0.5 ? [saudacao(true) + " " + escR[0], ...escR.slice(1)] : [saudacao(), ...escR], pular: false, motivo: `follow-up ${n + 1} (repasse pr${art} ${quemR})` };
+    return { partes: (Math.random() < 0.5 && escR[0].length <= 70 ? [saudacao(true) + " " + escR[0], ...escR.slice(1)] : [saudacao(), ...escR]).slice(0, 3), pular: false, motivo: `follow-up ${n + 1} (repasse pr${art} ${quemR})` };
   }
   if (ultLead && (PARAR.test(ultLead) || /\b(depois|semana que vem|m[eê]s que vem|ano que vem|outra hora|mais tarde|retorno|te chamo|volto a falar|vou ver|vou pensar)\b/i.test(ultLead))) return { partes: [], pular: true, motivo: "lead pediu para falar depois ou recusou" };
   const empresa = String(lead.nome || c.nome || "").replace(/\s+[-–|].*$/, "").trim();
@@ -408,8 +448,8 @@ async function gerarFU(cfg: Record<string, any>, emp: Record<string, any>, chat:
   const livres = modelos.filter((m) => !m.some((x) => nossas.some((o) => parecida(x, o))));
   const esc = (livres.length ? livres : modelos)[Math.floor(Math.random() * (livres.length || modelos.length))];
   // às vezes junta a saudação com a primeira frase, como gente faz
-  const partes = Math.random() < 0.5 ? [saudacao(true) + " " + esc[0], ...esc.slice(1)] : [saudacao(), ...esc];
-  return { partes, pular: false, motivo: `follow-up ${n + 1} (modelo)` };
+  const partes = Math.random() < 0.5 && esc[0].length <= 70 ? [saudacao(true) + " " + esc[0], ...esc.slice(1)] : [saudacao(), ...esc];
+  return { partes: partes.slice(0, 3), pular: false, motivo: `follow-up ${n + 1} (modelo)` };
 }
 // ---------- bloqueio: antes chegava ✓✓/visualizada, agora fica só ✓ há mais de 24h ----------
 async function checarEntrega(chatId: string): Promise<"ok" | "bloqueio" | "nao_entregue" | "?"> {
@@ -440,6 +480,10 @@ async function varrerBloqueios(log: string[]) {
     else await gravar("wa_chats", c.id, { ...c.data, agEntregaEm: new Date().toISOString() });
   }
 }
+async function encerrarSemResposta(c: Row, log: string[]) {
+  const d = c.data; await gravar("wa_chats", c.id, { ...d, agente: "parado", agFuFim: new Date().toISOString(), etiquetas: [...new Set([...(d.etiquetas || []), "Sem resposta"])] });
+  log.push("encerrado após 3 follow-ups (sem resposta): " + c.id);
+}
 async function followUps(cfg: Record<string, any>, emp: Record<string, any>, log: string[]) {
   if (cfg.fuAtivo === false) return;
   const est = (await ler("ag_estado", "&id=eq.estado"))[0]?.data || {};
@@ -447,41 +491,43 @@ async function followUps(cfg: Record<string, any>, emp: Record<string, any>, log
   if (est.fuDia !== dia) { est.fuDia = dia; est.fuEnviados = 0; }
   if ((est.fuEnviados || 0) >= Math.max(1, Math.min(60, Number(cfg.fuLimite) || 20))) return log.push("follow-up: limite diário atingido");
   if (est.fuProximo && new Date(est.fuProximo) > new Date()) return log.push("follow-up: aguardando intervalo");
+  { const { hm, util } = agoraBR(); if (!util || !((hm >= "09:00" && hm < "11:30") || (hm >= "14:00" && hm < "17:30"))) return log.push("follow-up: fora da janela (dias úteis, 9h–11h30 e 14h–17h30)"); }
   const E = etapasFU(cfg), agora = Date.now();
   const chats = (await ler("wa_chats", "&data->>agente=eq.ativo")).filter((c) => c.data.ultimaDe === "eu" && !c.data.agRasc);
   const cand: { c: Row; n: number; atraso: number }[] = [];
   for (const c of chats) {
     const d = c.data, et: string[] = d.etiquetas || [];
     if (et.some((x) => /Sem interesse|Agendado|Precisa de você|Sem resposta|Possível bloqueio|Não entregue/.test(x))) continue;
-    const n = Number(d.agFu) || 0, base = Date.parse(n ? d.agFuBase || d.ultimaEm : d.ultimaEm);
+    const n = Number(d.agFu) || 0, base = Date.parse(d.ultimaEm || ""); // conta sempre a partir da nossa última mensagem
     if (!base) continue;
-    if (n >= 3) { // depois do 3º follow-up, espera mais 4 dias e encerra como "Sem resposta"
-      if (agora - base > E[2] + 4 * DIA) { await gravar("wa_chats", c.id, { ...d, agente: "parado", etiquetas: [...new Set([...et, "Sem resposta"])] }); log.push("sem resposta: " + c.id); }
-      continue;
-    }
+    if (n >= 3) { await encerrarSemResposta(c, log); continue; } // 3 follow-ups feitos: encerra
+    const ult = Date.parse(d.agFuEm || "");
+    if (ult && (agora - ult < 20 * 3600e3 || new Date(ult).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }) === agoraBR().dia)) continue; // nunca 2 no mesmo dia
     if (agora - base >= E[n]) cand.push({ c, n, atraso: agora - base - E[n] });
   }
   if (!cand.length) return;
   cand.sort((a, b) => b.atraso - a.atraso);
   const { c, n } = cand[0], d = c.data;
-  const base = n ? d.agFuBase || d.ultimaEm : d.ultimaEm;
+  const base = d.ultimaEm;
   { const st = await checarEntrega(c.id); if (st === "bloqueio" || st === "nao_entregue") { await marcarEntrega(c, st, log); return; } }
   let res: Record<string, any>;
   try { res = await gerarFU(cfg, emp, c, n); } catch (e) { log.push("follow-up: IA falhou " + (e as Error).message); est.fuProximo = new Date(agora + 5 * 60000).toISOString(); await gravar("ag_estado", "estado", est); return; }
   if (res.pular) { await gravar("wa_chats", c.id, { ...d, agFu: 3, agFuBase: base, agFuMotivo: String(res.motivo || "").slice(0, 200) }); log.push(`follow-up pulado ${c.id}: ${res.motivo || ""}`); return; }
   if (res.pularEtapa) { await gravar("wa_chats", c.id, { ...d, agFu: n + 1, agFuBase: base, agFuMotivo: "etapa pulada: " + String(res.motivo || "") }); log.push(`follow-up ${n + 1} pulado (repetiria pergunta): ${c.id}`); return; }
-  const partes = (Array.isArray(res.partes) ? res.partes : [res.partes]).map((x: unknown) => humanizar(String(x || "").trim())).filter(Boolean).slice(0, 3);
+  const partes = quebrar((Array.isArray(res.partes) ? res.partes : [res.partes]).map((x: unknown) => humanizar(String(x || "").trim())).filter(Boolean));
   if (!partes.length) return log.push("follow-up: resposta vazia");
   const resumo = `Follow-up ${n + 1}/3 — ${String(res.motivo || "").slice(0, 120)}`;
   if (cfg.modo !== "auto") {
     await gravar("ag_rasc", c.id, { chatId: c.id, nome: d.nome || "", partes, acao: "continuar", slot: "", slotTxt: "", resumo, lead: "", tipo: "followup", etapa: n + 1, criado: new Date().toISOString() });
-    await gravar("wa_chats", c.id, { ...d, agRasc: true, agFu: n + 1, agFuBase: base });
+    await gravar("wa_chats", c.id, { ...d, agRasc: true, agFu: n + 1, agFuBase: base, agFuEm: new Date().toISOString() });
     log.push(`follow-up ${n + 1} em rascunho: ${c.id}`);
   } else {
     let em = d.ultimaEm;
     for (let i = 0; i < partes.length; i++) { if (i) await dorme(600 + Math.random() * 1400); em = await enviar(c.id, partes[i]); }
-    await gravar("wa_chats", c.id, { ...d, agFu: n + 1, agFuBase: base, agVisto: em, ultima: partes[partes.length - 1], ultimaEm: em, ultimaDe: "eu", naoLidas: 0 });
+    const nd = { ...d, agFu: n + 1, agFuBase: base, agFuEm: new Date().toISOString(), agVisto: em, ultima: partes[partes.length - 1], ultimaEm: em, ultimaDe: "eu", naoLidas: 0 };
+    await gravar("wa_chats", c.id, nd);
     log.push(`follow-up ${n + 1} enviado: ${c.id}`);
+    if (n + 1 >= 3) await encerrarSemResposta({ ...c, data: nd }, log);
   }
   const fMin = Math.max(1, Number(cfg.fuMin) || 8), fMax = Math.max(fMin, Number(cfg.fuMax) || 20);
   est.fuEnviados = (est.fuEnviados || 0) + 1; est.fuProximo = new Date(Date.now() + (fMin + Math.random() * (fMax - fMin)) * 60000).toISOString();
