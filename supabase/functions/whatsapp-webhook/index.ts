@@ -109,8 +109,6 @@ async function transcrever(p: Record<string, any>): Promise<string> {
   }
   return "";
 }
-// respostas automáticas (robô do lead) não contam como resposta para o ciclo de follow-up
-const AUTO_RE = /(bem[- ]?vind|card[aá]pio|\bmenu\b|fa[çc]a seu pedido|hor[aá]rios? de (atendimento|funcionamento)|em breve (retorn|respond)|mensagem autom|whatsmenu|cardapioweb|link (de|para) pedido|agradece(mos)? (o |seu )?contato|agende seu hor[aá]rio|selecione uma op[çc][aã]o|op[çc][aã]o inv[aá]lida|digite o n[uú]mero|n[aã]o estamos dispon[ií]veis|assistente virtual|atendimento autom|recebemos sua mensagem|responda com o n[uú]mero|escolha uma op|\b[0-9]\uFE0F?\u20E3|novo contato \*?clica)/i;
 Deno.serve(async (req) => {
   const ok = () => new Response("ok");
   try {
@@ -166,7 +164,7 @@ Deno.serve(async (req) => {
     if (numero && !chat.numero) chat.numero = numero;
     chat.ultima = texto; chat.ultimaEm = em; chat.ultimaDe = fromMe ? "eu" : "contato";
     chat.naoLidas = fromMe ? 0 : (Number(chat.naoLidas) || 0) + 1;
-    if (!fromMe && !AUTO_RE.test(String(texto || ""))) { chat.agFu = 0; chat.agFuBase = ""; chat.agFuEm = ""; } // lead respondeu de verdade (não robô): zera o ciclo de follow-ups
+    if (!fromMe) { chat.agFu = 0; chat.agFuBase = ""; } // lead respondeu: zera o ciclo de follow-ups do agente
     // você assumiu a conversa pelo celular: o agente para de responder e de fazer follow-up nesse contato
     if (manual && atual && ["ativo", "humano"].includes(String(atual.agente || ""))) {
       chat.agente = "pausado"; chat.agManual = em; chat.agFu = 3;

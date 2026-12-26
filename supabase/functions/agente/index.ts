@@ -237,7 +237,7 @@ async function varrerAno(log: string[]) {
   }
   // volta a conversar no começo do ano com quem pediu
   for (const ch of (await ler("wa_chats", "&data->>agente=eq.pausado")).filter((c) => c.data.agRetomarEm && c.data.agRetomarEm <= agora)) {
-    await gravar("wa_chats", ch.id, { ...ch.data, agente: "ativo", agRetomarEm: null, agFu: 0, agFuBase: agora });
+    await gravar("wa_chats", ch.id, { ...ch.data, agente: "ativo", agRetomarEm: null, agFu: 0, agFuN: 0, agFuEm: "", agFuBase: agora });
   }
   await gravar("ag_estado", "ano", { em: agora });
   if (n) log.push(`${n} lead(s) movido(s) para a coluna ${anoAlvo()}`);
@@ -348,7 +348,7 @@ async function responder(cfg: Record<string, any>, emp: Record<string, any>, cha
   }
   let em = c.ultimaEm;
   for (let i = 0; i < partes.length; i++) { if (i) await dorme(600 + Math.random() * 1400); em = await enviar(chatId, partes[i]); }
-  const novo: Record<string, any> = { ...marca, agFu: 0, agFuBase: "", agVisto: em, agResumo: res.resumo || c.agResumo || "", agRasc: false };
+  const novo: Record<string, any> = { ...marca, agFu: 0, agFuN: soAuto ? Number(c.agFuN) || 0 : 0, agFuEm: soAuto ? c.agFuEm || "" : "", agFuBase: "", agVisto: em, agResumo: res.resumo || c.agResumo || "", agRasc: false };
   if (partes.length) Object.assign(novo, { ultima: partes[partes.length - 1], ultimaEm: em, ultimaDe: "eu", naoLidas: 0 });
   if (acao === "indicou" && indicado) await indicar(indicado, novo, chatId, cfg, emp);
   else if (acao !== "continuar") await finalizar(acao, slot, cfg, novo, chatId);
@@ -498,7 +498,7 @@ async function followUps(cfg: Record<string, any>, emp: Record<string, any>, log
   for (const c of chats) {
     const d = c.data, et: string[] = d.etiquetas || [];
     if (et.some((x) => /Sem interesse|Agendado|Precisa de você|Sem resposta|Possível bloqueio|Não entregue/.test(x))) continue;
-    const n = Number(d.agFu) || 0, base = Date.parse(d.ultimaEm || ""); // conta sempre a partir da nossa última mensagem
+    const n = Math.max(Number(d.agFu) || 0, Number(d.agFuN) || 0), base = Date.parse(d.ultimaEm || ""); // agFuN não é zerado por resposta automática (robô)
     if (!base) continue;
     if (n >= 3) { await encerrarSemResposta(c, log); continue; } // 3 follow-ups feitos: encerra
     const ult = Date.parse(d.agFuEm || "");
@@ -519,12 +519,12 @@ async function followUps(cfg: Record<string, any>, emp: Record<string, any>, log
   const resumo = `Follow-up ${n + 1}/3 — ${String(res.motivo || "").slice(0, 120)}`;
   if (cfg.modo !== "auto") {
     await gravar("ag_rasc", c.id, { chatId: c.id, nome: d.nome || "", partes, acao: "continuar", slot: "", slotTxt: "", resumo, lead: "", tipo: "followup", etapa: n + 1, criado: new Date().toISOString() });
-    await gravar("wa_chats", c.id, { ...d, agRasc: true, agFu: n + 1, agFuBase: base, agFuEm: new Date().toISOString() });
+    await gravar("wa_chats", c.id, { ...d, agRasc: true, agFu: n + 1, agFuN: n + 1, agFuBase: base, agFuEm: new Date().toISOString() });
     log.push(`follow-up ${n + 1} em rascunho: ${c.id}`);
   } else {
     let em = d.ultimaEm;
     for (let i = 0; i < partes.length; i++) { if (i) await dorme(600 + Math.random() * 1400); em = await enviar(c.id, partes[i]); }
-    const nd = { ...d, agFu: n + 1, agFuBase: base, agFuEm: new Date().toISOString(), agVisto: em, ultima: partes[partes.length - 1], ultimaEm: em, ultimaDe: "eu", naoLidas: 0 };
+    const nd = { ...d, agFu: n + 1, agFuN: n + 1, agFuBase: base, agFuEm: new Date().toISOString(), agVisto: em, ultima: partes[partes.length - 1], ultimaEm: em, ultimaDe: "eu", naoLidas: 0 };
     await gravar("wa_chats", c.id, nd);
     log.push(`follow-up ${n + 1} enviado: ${c.id}`);
     if (n + 1 >= 3) await encerrarSemResposta({ ...c, data: nd }, log);
@@ -622,7 +622,7 @@ async function reativar(cfg: Record<string, any>, log: string[]) {
     [`Oi${nome ? ", " + nome : ""}! ${saudacao(true)}`, `Passando rapidinho pra saber como andam as coisas aí`, `Se ainda fizer sentido melhorar o Instagram ou os anúncios esse ano, eu tenho uma condição boa pra quem já conversou comigo. Quer saber?`],
   ][Math.floor(Math.random() * 3)];
   let em = ""; for (const t of v) { em = await enviar(c.id, t); await dorme(900 + Math.random() * 1200); }
-  await gravar("wa_chats", c.id, { ...c.data, agente: "ativo", agFu: 0, agFuBase: em, agVisto: em, agReat: Number(c.data.agReat || 0) + 1, agReatEm: em, ultima: v[v.length - 1], ultimaEm: em, ultimaDe: "eu", etiquetas: [...new Set([...(c.data.etiquetas || []), "Reativado"])] });
+  await gravar("wa_chats", c.id, { ...c.data, agente: "ativo", agFu: 0, agFuN: 0, agFuEm: "", agFuBase: em, agVisto: em, agReat: Number(c.data.agReat || 0) + 1, agReatEm: em, ultima: v[v.length - 1], ultimaEm: em, ultimaDe: "eu", etiquetas: [...new Set([...(c.data.etiquetas || []), "Reativado"])] });
   est.n = (est.n || 0) + 1; est.ultimo = new Date().toISOString(); await gravar("ag_estado", "reativar", est);
   log.push(`reativou ${c.data.nome || c.id}`);
 }
