@@ -13,3 +13,6 @@ A Criar IA e o agente de tendências usam o **Google Gemini (plano gratuito)** p
 - A chave fica no segredo `GEMINI_API_KEY` do Supabase, nunca no navegador.
 - Só usuários logados no CRM conseguem chamar a função.
 - Modelo padrão: `gemini-flash-lite-latest` (troque com o segredo `GEMINI_MODEL`, se quiser).
+
+## Controle financeiro (`/financeiro/`)
+App pessoal de controle financeiro, mês a mês. Usa o mesmo login do CRM e a tabela `financeiro` do Supabase, com regras que só deixam cada conta ver os próprios dados. Nenhum dado financeiro fica neste repositório.
