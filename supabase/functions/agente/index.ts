@@ -81,6 +81,9 @@ function agoraBR() {
 // feriados nacionais (e vésperas de Natal/Ano Novo): não prospecta, não faz follow-up e não oferece horário
 const FERIADOS = new Set(["01-01", "04-21", "05-01", "09-07", "10-12", "11-02", "11-15", "11-20", "12-24", "12-25", "12-31"]);
 const feriado = (dia: string) => FERIADOS.has(String(dia).slice(5, 10));
+// época do ano (para não citar Natal depois do Natal etc.)
+function epoca() { const md = agoraBR().dia.slice(5); return md >= "12-01" && md <= "12-23" ? "preNatal" : (md >= "12-24" || md <= "01-06") ? "festas" : md >= "11-15" ? "fimAno" : "normal"; }
+const boasFestas = () => epoca() === "festas" || epoca() === "preNatal" ? ["Boas festas!"] : [];
 const DSL = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 const hTxt = (s: string) => { const [h, m] = s.split(":"); return `${Number(h)}h${m === "00" ? "" : m}`; };
 // "2026-12-29T14:00" -> "hoje às 14h" / "amanhã às 10h" / "segunda (29/12) às 14h"
@@ -176,6 +179,7 @@ function sistema(cfg: Record<string, any>, emp: Record<string, any>, livres: { k
   const quem = String(emp.rep || "Kauan").split(" ")[0], marca = emp.razao || "Criar Araújo";
   const tipo = cfg.tipo === "ligacao" ? "uma ligação rápida" : cfg.tipo === "ambos" ? "uma ligação ou reunião online (o lead escolhe)" : "uma reunião online";
   return `Você conversa no WhatsApp em nome de ${quem}, da ${marca} (marketing e tecnologia: tráfego pago, social media, audiovisual, sites e sistemas). As mensagens saem do número do ${quem}.
+HOJE: ${(() => { const d = agoraBR().dia; return DSL[new Date(d + "T12:00:00Z").getUTCDay()] + ", " + d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4); })()}. Fale de datas e épocas coerentes com hoje: não cite feriado ou data comemorativa que já passou (ex.: depois de 25/12 não fale "antes/depois do Natal").
 OBJETIVO: entender o negócio e a dor do lead e marcar ${tipo} de ${cfg.dur || 30} minutos com o ${quem}.
 ${cfg.sobre ? "INFORMAÇÕES EXTRAS: " + cfg.sobre + "\n" : ""}${CEREBRO ? "CÉREBRO DO NEGÓCIO (informações oficiais do dono; siga com prioridade, sem copiar literalmente):\n" + CEREBRO + "\n" : ""}SERVIÇOS (use como base quando perguntarem "como funciona", "o que vocês fazem" ou sobre um item; explique UM item por vez, com suas palavras, curto, ligando ao negócio do lead, e pergunte qual faz mais sentido pra ele):
 - Vídeos para redes: gravamos e editamos vídeos curtos do negócio, feitos para prender a atenção no Reels, no TikTok e no Status.
@@ -317,7 +321,7 @@ async function responder(cfg: Record<string, any>, emp: Record<string, any>, cha
   const jaReagiuAuto = ms.slice(0, iNosso + 1).some((m, i, a) => m.de !== "eu" && eAuto(String(m.texto)) && a.slice(i + 1).some((x) => x.de === "eu" && Date.parse(x.em) - Date.parse(m.em) > 15000));
   if (soAuto && (jaReagiuAuto || Number(c.agFu) > 0)) res = { partes: [], acao: "humano", resumo: "Só respondeu mensagem automática de novo — falar com o responsável por outro meio" };
   else if (ultimaDele && PARAR.test(String(ultimaDele.texto))) res = { partes: ["Tranquilo, sem problema! Obrigado pelo retorno e sucesso aí 🙏"], acao: "encerrar", resumo: "Pediu para parar / sem interesse" };
-  else if (anoTxt) { const t = semAcento(anoTxt); const quando = /carnaval/.test(t) ? "depois do Carnaval" : /festas|natal|reveillon|ano novo|fim de ano|final de ano/.test(t) ? "depois das festas" : /janeiro|inicio do ano|comeco do ano|virada/.test(t) ? "em janeiro" : `em ${anoAlvo()}`; res = { partes: [`Combinado, obrigado pelo retorno! Te retorno ${quando} então 🙏`, "Boas festas!"], acao: "ano", resumo: `Pediu para conversar ${quando}` }; }
+  else if (anoTxt) { const t = semAcento(anoTxt); const quando = /carnaval/.test(t) ? "depois do Carnaval" : /festas|natal|reveillon|ano novo|fim de ano|final de ano/.test(t) ? "depois das festas" : /janeiro|inicio do ano|comeco do ano|virada/.test(t) ? "em janeiro" : `em ${anoAlvo()}`; res = { partes: [`Combinado, obrigado pelo retorno! Te retorno ${quando} então 🙏`, ...boasFestas()], acao: "ano", resumo: `Pediu para conversar ${quando}` }; }
   else if (ind) { indicado = ind; res = { partes: [ind.nome ? `Perfeito, muito obrigado! Vou falar com ${ind.nome} por lá então 🙏` : "Perfeito, muito obrigado pelo contato! Vou falar por lá então 🙏"], acao: "indicou", resumo: `Indicou outro contato: ${ind.nome || "responsável"} (${ind.numero})` }; }
   else {
     const hist = ms.map((m) => `${m.de === "eu" ? "VOCÊ" : "LEAD"}: ${String(m.texto).slice(0, 600)}`).join("\n");
@@ -398,7 +402,7 @@ const temSaudacao = (t: string) => /^\W*(oi|ol[aá]|opa|e a[ií]|fala|bom dia|bo
 function valorNicho(nicho: string) {
   const n = semAcento(nicho || "");
   if (/hamburg|lanch|restaur|pizz|acai|sorvet|pastel|bar\b|comida|delivery/.test(n)) return "um vídeo curtinho mostrando o lanche sendo montado costuma trazer bastante pedido novo pra quem é de comida";
-  if (/padar|doce|confeit|cafe|bolo/.test(n)) return "foto e vídeo bem feitos dos doces e do café costumam encher o balcão, ainda mais no fim de ano";
+  if (/padar|doce|confeit|cafe|bolo/.test(n)) return `foto e vídeo bem feitos dos doces e do café costumam encher o balcão${epoca() === "fimAno" || epoca() === "preNatal" ? ", ainda mais no fim de ano" : ""}`;
   if (/barb|salao|beleza|estet|unha|cabel/.test(n)) return "vídeo de antes e depois é o que mais enche agenda de salão e barbearia hoje";
   if (/odont|dent|clinic/.test(n)) return "conteúdo mostrando a equipe e o atendimento passa muita confiança pra paciente novo";
   if (/imob|imove|corret/.test(n)) return "vídeo bem feito do imóvel faz o anúncio render muito mais contato";
@@ -438,12 +442,12 @@ async function gerarFU(cfg: Record<string, any>, emp: Record<string, any>, chat:
     [["Passei aqui rapidinho porque fiquei pensando em vocês", "Hoje o que pesa mais aí: atrair cliente novo ou fazer quem já é cliente voltar mais vezes?"],
      ["Pergunta rápida, pode responder só com um número 😄", "De 0 a 10, quanto o Instagram ajuda a trazer cliente pra vocês hoje?"],
      ["Fiquei curioso com uma coisa", "Vocês já fazem vídeo pro Instagram ou ainda não deu tempo de começar?"],
-     ["Sei que o fim de ano é corrido demais", "Fica melhor eu te chamar depois do Natal ou ainda essa semana?"]],
+     ...(epoca() === "preNatal" ? [["Sei que o fim de ano é corrido demais", "Fica melhor eu te chamar depois do Natal ou ainda essa semana?"]] : epoca() === "festas" ? [["Sei que essa semana entre as festas é corrida", "Fica melhor eu te chamar no começo de janeiro ou ainda essa semana?"]] : [])],
     [[`Tive uma ideia que funciona muito bem pra ${alvo}: ${v}`, "Quer que eu te mande um exemplo de como ficaria?"],
      ["Separei 2 ideias rápidas pra vocês: uma de vídeo e uma de anúncio pra quem tá por perto", "Qual você prefere ver primeiro: o vídeo ou o anúncio?"],
      [`${V}`, "Se eu te mandar um exemplo de 30 segundos, você dá uma olhada?"]],
     [["Vou parar de te mandar mensagem pra não ficar chato 😅", "Só me diz uma coisa: faz sentido eu te procurar mais pra frente, ou posso tirar vocês da minha lista?"],
-     ["Última mensagem, prometo 🙂", "Se um dia quiserem dar um gás no Instagram ou nos anúncios, é só me chamar. Posso te procurar de novo em janeiro?"]],
+     ["Última mensagem, prometo 🙂", `Se um dia quiserem dar um gás no Instagram ou nos anúncios, é só me chamar. Posso te procurar de novo ${["11", "12"].includes(agoraBR().dia.slice(5, 7)) ? "em janeiro" : "mais pra frente"}?`]],
   ][n] as unknown as string[][];
   const livres = modelos.filter((m) => !m.some((x) => nossas.some((o) => parecida(x, o))));
   const esc = (livres.length ? livres : modelos)[Math.floor(Math.random() * (livres.length || modelos.length))];
@@ -911,7 +915,7 @@ Responda SÓ em JSON: {"texto":"...","humano":false}`;
     const agenda = (await ler("agenda")).filter((e) => e.data && e.data.data);
     if (corpo.acao === "anoCorrigir" && corpo.chatId) {
       const ch = (await ler("wa_chats", `&id=eq.${encodeURIComponent(String(corpo.chatId))}`))[0]; if (!ch) return json({ error: "chat não encontrado" }, 404);
-      const quando = String(corpo.quando || `em ${anoAlvo()}`); const partes = [String(corpo.texto || `Combinado, obrigado pelo retorno! Te retorno ${quando} então 🙏`), "Boas festas!"];
+      const quando = String(corpo.quando || `em ${anoAlvo()}`); const partes = [String(corpo.texto || `Combinado, obrigado pelo retorno! Te retorno ${quando} então 🙏`), ...boasFestas()];
       let em = ch.data.ultimaEm; for (let i = 0; i < partes.length; i++) { if (i) await dorme(900); em = await enviar(ch.id, partes[i]); }
       const novo: Record<string, any> = { ...ch.data, agFu: 0, agFuBase: "", agVisto: em, agResumo: `Pediu para conversar ${quando}`, agRasc: false, ultima: partes[1], ultimaEm: em, ultimaDe: "eu", naoLidas: 0, etiquetas: (ch.data.etiquetas || []).filter((x: string) => x !== "Precisa de você") };
       await finalizar("ano", undefined, cfg, novo, ch.id); await gravar("wa_chats", ch.id, novo); return json({ ok: true, partes });
