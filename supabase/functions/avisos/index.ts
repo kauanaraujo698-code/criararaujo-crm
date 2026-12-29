@@ -168,7 +168,21 @@ async function geminiJson(system: string, contents: { role: string; parts: { tex
 const uidA = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 async function executar(a: Record<string, any>, ctx: Awaited<ReturnType<typeof retrato>>) {
   const agora = new Date().toISOString(), { dia } = br();
-  const cl = (id: string) => ctx.cli.find((c) => c.id === id);
+  const sa = (x: unknown) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  const bi = (x: string) => { const r: string[] = []; for (let i = 0; i < x.length - 1; i++) r.push(x.slice(i, i + 2)); return r; };
+  const dice = (x: string, y: string) => { const A = bi(x), B = bi(y); if (!A.length || !B.length) return 0; let n = 0; const C = [...B]; for (const p of A) { const k = C.indexOf(p); if (k >= 0) { n++; C.splice(k, 1); } } return 2 * n / (A.length + B.length); };
+  const cl = (id: string) => {
+    const k = String(id || "").replace(/^cli:/, "").trim(); if (!k) return undefined;
+    const porId = ctx.cli.find((c) => c.id === k); if (porId) return porId;
+    const q = sa(k); let best: any, nota = 0;
+    for (const c of ctx.cli) for (const nm of [c.data.nome, c.data.empresa].map(sa).filter(Boolean)) {
+      const sc = nm === q ? 1 : nm.includes(q) || q.includes(nm) ? 0.9 : Math.max(dice(q, nm), ...nm.split(" ").filter((w: string) => w.length > 2).map((w: string) => dice(q, w) * 0.95));
+      if (sc > nota) { nota = sc; best = c; }
+    }
+    return nota >= 0.68 ? best : undefined;
+  };
+  if (!a.clienteId && a.cliente) a.clienteId = a.cliente;
+  { const c = cl(a.clienteId); if (c) a.clienteId = c.id; }
   const tipo = String(a.tipo || "");
   if (tipo === "agendar") {
     const c = cl(String(a.clienteId || "").replace(/^cli:/, "")); if (!c) throw new Error("cliente não encontrado");
@@ -179,6 +193,19 @@ async function executar(a: Record<string, any>, ctx: Awaited<ReturnType<typeof r
     if (+quando < Date.now()) throw new Error("esse horário já passou");
     await gravar("wa_agendadas", "ag_" + uidA(), { chatId, texto: String(a.texto || "").trim(), quando: quando.toISOString(), status: "pendente", criado: agora, porWhats: true });
     return `⏰ Agendado para ${quando.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} – ${c.data.empresa || c.data.nome} ✅`;
+  }
+  if (tipo === "mensagem") {
+    const c = cl(a.clienteId); if (!c) throw new Error("cliente não encontrado");
+    const texto = String(a.texto || "").trim(); if (!texto) throw new Error("mensagem vazia");
+    let chatId = ""; const fim = soDig(c.data.telefone).slice(-8);
+    const ch = fim ? (await ler("wa_chats")).find((x) => x.id.replace(/\D/g, "").endsWith(fim)) : undefined;
+    if (ch) chatId = ch.id; else { let n = soDig(c.data.telefone); if (!n) throw new Error(`*${c.data.nome}* está sem telefone no CRM`); if (!n.startsWith("55")) n = "55" + n; chatId = n + "@c.us"; }
+    const id = "ag_" + uidA();
+    await gravar("wa_agendadas", id, { chatId, texto, quando: agora, status: "pendente", criado: agora, porWhats: true });
+    const lg: string[] = []; await enviarAgendadas(lg);
+    const st = (await ler("wa_agendadas", `&id=eq.${id}`))[0]?.data;
+    if (st?.status !== "enviada") throw new Error("o WhatsApp não enviou" + (st?.erro ? ` (${String(st.erro).slice(0, 80)})` : ""));
+    return `📤 Mandei pro *${c.data.nome || c.data.empresa}*:\n\n${texto}`;
   }
   if (tipo === "cerebro") {
     const SEC: Record<string, string> = { empresa: "Sobre a empresa", servicos: "Serviços e preços", publico: "Público e nichos", tom: "Tom de voz", regras: "Regras do agente", objecoes: "Objeções e respostas", faq: "Perguntas frequentes", processos: "Processos", metas: "Metas e prioridades", notas: "Anotações" };
@@ -245,12 +272,13 @@ AÇÕES: se ele pedir para criar/registrar/alterar algo e der para deduzir os da
 - nota: {clienteId, texto}
 - etapa: {clienteId, etapa: lead|contato|proposta|negociacao|fechado|perdido}
 - trabalho: atualizar {trabalhoId, status? (chave do kanban), prazo?, valor?} ou criar {clienteId, titulo, servico?, prazo?, valor?}
+- mensagem (MANDA AGORA uma mensagem de WhatsApp para o cliente, sem pedir confirmação — use quando ele disser "cobra o X", "manda lembrete pro X", "avisa o X", "fala pro X que…"): {clienteId, texto (a mensagem pronta para o CLIENTE, curta, no tom dele, sem assinatura formal; numa cobrança cite valor e vencimento dos DADOS)}. NUNCA escreva a mensagem do cliente só no "texto" para ele: para enviar, preencha a ação. Se ele pedir cobrança/lembrete E ainda não existir o lançamento, crie a cobranca e, depois de confirmada, mande a mensagem quando ele pedir.
 - agendar (agenda uma mensagem de WhatsApp para um cliente/lead, sem pedir confirmação): {clienteId, texto (a mensagem pronta, no tom dele), quando: "AAAA-MM-DDTHH:MM" no horário de Brasília}. Se ele não disser a hora, use 09:00.
 - cerebro (anota no Cérebro do CRM, sem pedir confirmação, quando ele disser "anota/guarda no cérebro…" ou passar uma regra/preço/informação do negócio para lembrar): {secao: empresa|servicos|publico|tom|regras|objecoes|faq|processos|metas|notas, texto}
 - documento (gera o PDF e manda aqui no WhatsApp, sem pedir confirmação): {doc: recibo|comprovante|contrato, pagamentoId? (de PAGAMENTOS RECEBIDOS), clienteId?, valor?, descricao?, data?, metodo?, contratoId?, modelo? (trafego|social|audiovisual|site|marketing|pacote, para contrato NOVO), vars? (ex.: {"v_gestao":"1500","meses":"6","inicio":"2027-01-10"})}. Recibo/comprovante: use o pagamento recebido que bate; se ele disser valor e cliente sem lançamento, mande clienteId+valor+descricao. Contrato: se já existe para o cliente use contratoId; senão modelo + clienteId (+ vars que ele disser). No "texto" diga algo curto tipo "Gerando o recibo… já te mando o PDF".
 TAREFAS DO DIA (sem pedir confirmação, grava direto): quando ele listar coisas para fazer ("hoje: ligar pro Lauro, editar vídeo do Jorge às 14h", "amanhã preciso mandar proposta"), devolva em "tarefas" cada item separado {titulo curto no infinitivo, data AAAA-MM-DD (padrão: hoje), hora HH:MM se ele disse}. Para marcar como feita ("feito o vídeo do Jorge", "já liguei pro Lauro") use "concluir" com os ids [tar:...]. Para adiar use "adiar":[{"id":"...","data":"AAAA-MM-DD"}]. Para apagar, "excluir":[ids]. No "texto", confirme de forma curta o que ficou registrado (pode listar).
 ENTENDA O CONTEXTO: leia as mensagens anteriores da conversa; respostas curtas como "todos", "tem sim", "e ontem?" se referem ao assunto anterior — nunca responda "não entendi" se dá para deduzir pelo contexto. Se ainda assim for ambíguo, faça UMA pergunta objetiva com as opções.
-Se faltar algo essencial (ex.: qual cliente, quando), pergunte em vez de montar a ação. Datas relativas ("quinta", "amanhã") calcule a partir de HOJE.
+Se faltar algo essencial (ex.: qual cliente, quando), pergunte em vez de montar a ação. Em clienteId use o id entre colchetes; se não achar o id, coloque o nome do cliente como ele escreveu (o sistema encontra mesmo com erro de digitação). Datas relativas ("quinta", "amanhã") calcule a partir de HOJE.
 RESPONDA SÓ EM JSON: {"texto":"mensagem para ele","acao":null,"feito":"","tarefas":[],"concluir":[],"adiar":[],"excluir":[]} ou {"texto":"pedido de confirmação curto, ex.: Registro *R$ 600* recebidos da *Dheangellys* hoje (Pix)? Confirma?","acao":{"tipo":"...", ...campos}}
 
 DADOS DO CRM:
@@ -265,7 +293,7 @@ ${txt}`;
       for (const id of (Array.isArray(r.excluir) ? r.excluir : [])) { const t = ctx.tarefas.find((x) => x.id === String(id).replace(/^tar:/, "")); if (t) await apagar("tarefas", t.id); }
       if (r.acao && r.acao.tipo) {
         if (["receber", "cobranca", "despesa"].includes(String(r.acao.tipo))) { await gravar("push_estado", "pendente", { acao: r.acao, em: new Date().toISOString() }); if (!/confirm|\?\s*$/i.test(resp)) resp += "\n\nConfirma? (sim / não)"; }
-        else { try { const feito = await executar(r.acao, ctx); if (r.acao.tipo === "documento") { resp = feito + " ✅"; } else resp = (r.feito ? String(r.feito) : resp.replace(/\s*confirma\??\s*$/i, "")).trim() + (/✅/.test(resp) ? "" : "\n" + feito); } catch (e) { resp = "Não consegui registrar: " + (e as Error).message + ". Me passa de novo?"; } }
+        else { try { const feito = await executar(r.acao, ctx); if (r.acao.tipo === "documento") { resp = feito + " ✅"; } else if (r.acao.tipo === "mensagem") { resp = feito; } else resp = (r.feito ? String(r.feito) : resp.replace(/\s*confirma\??\s*$/i, "")).trim() + (/✅/.test(resp) ? "" : "\n" + feito); } catch (e) { resp = "Não consegui registrar: " + (e as Error).message + ". Me passa de novo?"; } }
       }
     } catch { resp = "A IA não respondeu agora 😕 tenta de novo em 1 minutinho."; }
     if (!resp) resp = "Não entendi bem. Pode falar de outro jeito?";
